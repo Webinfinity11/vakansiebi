@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
 import {
+  fromOurDomain,
   negatedRemoval,
   providerUnsubscribe,
   removalHeaders,
@@ -284,3 +285,10 @@ void test(
     }
   },
 );
+
+void test('our own mail copied to the removals inbox is never a request', () => {
+  assert.equal(fromOurDomain('hr@jobx.ge'), true);
+  assert.equal(fromOurDomain('HR@JOBX.GE'), true);
+  assert.equal(fromOurDomain('info@easy.com.ge'), false);
+  assert.equal(fromOurDomain('hr@jobx.ge.evil.com'), false);
+});

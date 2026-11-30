@@ -5,6 +5,7 @@ import { safeEmail } from '../application-contact';
 import {
   authoredReply,
   explicitRemoval,
+  fromOurDomain,
   negatedRemoval,
   providerUnsubscribe,
   removalSender,
@@ -229,7 +230,7 @@ export async function processReceivedRemoval(
   )
     return { ignored: true };
   const sender = removalSender(String(mail.from || ''));
-  if (!sender) return { ignored: true };
+  if (!sender || fromOurDomain(sender)) return { ignored: true };
   // Authentication comes from the provider's receiving server, not a forgeable message header.
   const authenticated =
     mail.authentication?.dmarc === 'pass' ||

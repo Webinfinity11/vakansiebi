@@ -6,6 +6,9 @@ export function removalSender(from: string) {
   const address = from.match(/<([^<>]+)>\s*$/)?.[1] || from;
   return safeEmail(address)?.toLowerCase() || null;
 }
+// Our own mail (admin notifications to hr@jobx.ge are copied to the removals inbox)
+// is never an employer's request, whatever words a quoted vacancy contains.
+export const fromOurDomain = (sender: string) => /@jobx\.ge$/i.test(sender);
 // The signed token travels in the mailto subject and the one-click URL, so a
 // click identifies our original e-mail even when it comes from another address.
 export function removalHeaders(url: string) {
