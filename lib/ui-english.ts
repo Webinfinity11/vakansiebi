@@ -1066,6 +1066,7 @@ export const englishUi: Readonly<Record<string, string>> = {
   'სტატიები სამსახურის ძიების, ანაზღაურებისა და სამუშაო გრაფიკის შესახებ.':
     'Articles about finding a job, pay and work schedules.',
   '{0} ნახვა': '{0} views',
+  '{0} ვაკანსიის ნახვა': 'Show {0} jobs',
   წაკითხვა: 'Read article',
   'ვაკანსიების ნახვა': 'View jobs',
   'ვაკანსიები საქართველოში': 'Jobs in Georgia',
