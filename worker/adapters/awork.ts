@@ -104,7 +104,12 @@ export const awork: SourceModule = {
     });
     return {
       title: text(
-        root.find('.vacancy-info .vacancy-content h4').first().text(),
+        root
+          .find(
+            '.vacancy-info .vacancy-content h1, .vacancy-info .vacancy-content h4',
+          )
+          .first()
+          .text(),
       ),
       company: text(root.find('business-card .company-info h4').first().text()),
       city: explicitWorkCity({
