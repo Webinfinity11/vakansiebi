@@ -73,4 +73,20 @@ void test('address and radius matching retain only the matching branches', () =>
     filterMapVacancies([vacancy], { ...options, area: 'ბათუმი' }),
     [],
   );
+  // The one search box also finds a district, alone or after the role.
+  for (const query of ['ვაკე', 'მოლარე ვაკე', 'Market გლდანი'])
+    assert.equal(
+      filterMapVacancies([vacancy], { ...options, query, area: '' })[0].places
+        .length,
+      1,
+      query,
+    );
+  assert.deepEqual(
+    filterMapVacancies([vacancy], {
+      ...options,
+      query: 'მზარეული ვაკე',
+      area: '',
+    }),
+    [],
+  );
 });

@@ -225,6 +225,7 @@ export const englishUi: Readonly<Record<string, string>> = {
   'ვაკანსიის ძებნა': 'Job search',
   'მოძებნე ვაკანსია ან კომპანია': 'Search for a job or company',
   'პოზიცია ან კომპანია': 'Job title or company',
+  'პოზიცია ან უბანი': 'Job or district',
   'საძიებო ტექსტის გასუფთავება': 'Clear search text',
   'ყველა ქალაქი': 'All cities',
   'მოძებნე ვაკანსია': 'Find a job',

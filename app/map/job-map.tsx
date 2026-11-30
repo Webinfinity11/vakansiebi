@@ -791,6 +791,16 @@ export function JobMap() {
       document.removeEventListener('pointerdown', close);
     };
   }, [filtersOpen]);
+  const pickCity = (name: string) => {
+    const place = cities.find(([n]) => n === name);
+    if (!place) return;
+    pickStation('');
+    setNear(null);
+    setCity(name);
+    trackAction('map_city');
+    setFiltersOpen(false);
+    map.current?.easeTo({ center: place[1], zoom: place[2] });
+  };
   const clearFilters = () => {
     changeSearch('q', '');
     changeSearch('place', '');
@@ -852,9 +862,9 @@ export function JobMap() {
           <Search size={16} aria-hidden="true" />
           <input
             type="search"
-            aria-label={ui('პოზიცია ან კომპანია')}
+            aria-label={ui('პოზიცია ან უბანი')}
             value={query}
-            placeholder={ui('პოზიცია ან კომპანია')}
+            placeholder={ui('პოზიცია ან უბანი')}
             onChange={(e) => changeSearch('q', e.target.value)}
             // Counted once a search is left behind, not on every keystroke.
             onBlur={(e) => {
@@ -875,6 +885,13 @@ export function JobMap() {
             <b className="job-map-filter-count">{activeFilters}</b>
           )}
         </button>
+        {filtersOpen && (
+          <div
+            className="job-map-filters-backdrop"
+            aria-hidden="true"
+            onClick={() => setFiltersOpen(false)}
+          />
+        )}
         {/* On a wide screen these stand in the bar; on a phone they open from the button. */}
         <div
           data-open={filtersOpen}
@@ -883,6 +900,18 @@ export function JobMap() {
           role="group"
           aria-label={ui('ფილტრები')}
         >
+          {/* Phone only: the sheet's own title and a way to close it. */}
+          <div className="job-map-filters-head">
+            <h2>{ui('ფილტრები')}</h2>
+            <button
+              type="button"
+              className="ds-btn ds-btn--ghost ds-btn--icon"
+              aria-label={ui('დახურვა')}
+              onClick={() => setFiltersOpen(false)}
+            >
+              <X aria-hidden="true" />
+            </button>
+          </div>
           <label className="job-map-search">
             <MapPin size={16} aria-hidden="true" />
             <input
@@ -955,21 +984,27 @@ export function JobMap() {
                 setCategory(v === 'ყველა' ? '' : v);
               }}
               options={categories.map(([name]) => name)}
+            mobile
             />
-            {cities.map(([name, center, zoom]) => (
+            {/* A phone picks the city from a list; a wide screen shows the three as chips. */}
+            <span className="job-map-city-choice">
+              <Choice
+                label={ui('ქალაქი')}
+                value={city || 'ყველა'}
+                onChange={(v) => {
+                  if (v !== 'ყველა') pickCity(v);
+                }}
+                options={cities.map(([name]) => name)}
+                mobile
+              />
+            </span>
+            {cities.map(([name]) => (
               <button
                 key={name}
                 type="button"
                 className="ds-chip job-map-city"
                 aria-pressed={city === name}
-                onClick={() => {
-                  pickStation('');
-                  setNear(null);
-                  setCity(name);
-                  trackAction('map_city');
-                  setFiltersOpen(false);
-                  map.current?.easeTo({ center, zoom });
-                }}
+                onClick={() => pickCity(name)}
               >
                 <MapPin aria-hidden="true" />
                 {name}

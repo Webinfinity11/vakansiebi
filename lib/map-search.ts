@@ -20,18 +20,22 @@ export function filterMapVacancies(
   const matchesArea = textSearch(options.area);
   return list.flatMap((v) => {
     if (
-      !matchesRole(`${v.title} ${v.company}`) ||
       (options.category && v.category !== options.category) ||
       (options.paid && !v.salary)
     )
       return [];
-    const places = v.places.filter(
-      ([lat, lon, label]) =>
-        matchesArea(`${label} ${v.placeDistricts?.[label] || ''}`) &&
+    /* One box finds a role, a company, a district or any mix of them ("მზარეული ვაკე"): every
+       word must appear in the vacancy or in this one workplace's address. */
+    const places = v.places.filter(([lat, lon, label]) => {
+      const place = `${label} ${v.placeDistricts?.[label] || ''}`;
+      return (
+        matchesRole(`${v.title} ${v.company} ${place}`) &&
+        matchesArea(place) &&
         (!options.near ||
           distanceMeters(options.near.lat, options.near.lon, lat, lon) <=
-            (options.radius ?? 1000)),
-    );
+            (options.radius ?? 1000))
+      );
+    });
     return places.length ? [{ ...v, places }] : [];
   });
 }
