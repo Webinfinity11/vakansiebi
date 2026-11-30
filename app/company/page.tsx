@@ -6,7 +6,7 @@ import { CompanyPortal } from './portal';
 import { ContentPage } from '../content-page';
 export const dynamic = 'force-dynamic';
 export const metadata: Metadata = {
-  title: 'კომპანიის სივრცე | ჯობიქსი',
+  title: 'კომპანიის სივრცე – JOBX',
   robots: { index: false, follow: false },
 };
 export default async function CompanyPage() {

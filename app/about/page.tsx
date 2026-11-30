@@ -6,7 +6,7 @@ import { contentMetadata } from '@/lib/content-seo';
 export const metadata = contentMetadata(
   '/about',
   'ჩვენ შესახებ',
-  'ჯობიქსი აერთიანებს ვაკანსიებს დასაქმების საიტებიდან და დამსაქმებლებისგან. გაიგე, როგორ მუშაობს ძიება და სად უნდა გააგზავნო განაცხადი.',
+  'JOBX აერთიანებს ვაკანსიებს დასაქმების საიტებიდან და დამსაქმებლებისგან. გაიგე, როგორ მუშაობს ძიება და სად უნდა გააგზავნო განაცხადი.',
 );
 export default function AboutPage() {
   return (
@@ -14,7 +14,7 @@ export default function AboutPage() {
       path="/about"
       title={{ ka: 'ჩვენ შესახებ', en: 'About Jobx' }}
       intro={{
-        ka: 'ჯობიქსი სამსახურის ძიების პლატფორმაა. აქ სხვადასხვა წყაროს ვაკანსიებს ერთ ადგილას ნახავ და პირობების მიხედვით შეადარებ.',
+        ka: 'JOBX სამსახურის ძიების პლატფორმაა. აქ სხვადასხვა წყაროს ვაკანსიებს ერთ ადგილას ნახავ და პირობების მიხედვით შეადარებ.',
         en: 'Jobx brings job listings from different sources together so you can find and compare opportunities.',
       }}
     >

@@ -1,6 +1,6 @@
-/** Public Georgian name; the Latin brand and domain remain recognizable aliases. */
-export const siteName = 'ჯობიქსი';
-export const siteAlternateNames = ['JOBX', 'jobx.ge'];
+/** Primary public brand; Georgian spelling remains a structured-data alias. */
+export const siteName = 'JOBX';
+export const siteAlternateNames = ['ჯობიქსი', 'jobx.ge'];
 
 /** Official social accounts: shown in the footer and listed as the site's sameAs. */
 export const siteSocialProfiles = [

@@ -70,10 +70,10 @@ export function confirmationEmail(
   origin: string,
 ): AlertEmail {
   return {
-    from: `ჯობიქსი <${invoiceContact.email}>`,
+    from: `JOBX <${invoiceContact.email}>`,
     to: [email],
     reply_to: invoiceContact.email,
-    subject: 'ჯობიქსი — დაადასტურე ვაკანსიების გამოწერა',
+    subject: 'JOBX – დაადასტურე ვაკანსიების გამოწერა',
     text: `გამოწერის პირობები: ${label}\n\nყოველდღე მიიღებ მხოლოდ ახალ ვაკანსიებს, რომლებიც ამ პირობებს შეესაბამება.\n\nგამოწერის დადასტურება: ${link}\n\nბმული მოქმედებს 24 საათის განმავლობაში. თუ გამოწერა არ მოგითხოვია, წერილს ყურადღება არ მიაქციო.`,
     html: emailLayout(
       origin,
@@ -99,10 +99,10 @@ export function digestEmail(
   const cancel = new URL('/api/job-alerts/manage', emailOrigin(origin));
   cancel.search = new URL(unsubscribe).search;
   return {
-    from: `ჯობიქსი <${invoiceContact.email}>`,
+    from: `JOBX <${invoiceContact.email}>`,
     to: [email],
     reply_to: invoiceContact.email,
-    subject: `ჯობიქსი — ${jobs.length} ახალი ვაკანსია`,
+    subject: `JOBX – ${jobs.length} ახალი ვაკანსია`,
     headers: {
       'List-Unsubscribe': `<${cancel.href}>`,
       'List-Unsubscribe-Post': 'List-Unsubscribe=One-Click',

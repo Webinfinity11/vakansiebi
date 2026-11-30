@@ -1,0 +1,124 @@
+[
+  {
+    "pageType": "home (/en)",
+    "current": "Jobs in Georgia",
+    "recommendedTitle": "Jobs in Georgia: Tbilisi, Batumi, Kutaisi | JOBX",
+    "recommendedH1": "Jobs in Georgia",
+    "descriptionTemplate": "{N}+ current job vacancies in Georgia (Tbilisi, Batumi, Kutaisi and more). Salary, schedule and requirements. Updated daily.",
+    "evidence": [
+      "Autocomplete (gl=ge): 'jobs in georgia' -> 'jobs in georgia tbilisi', 'jobs in georgia country', 'jobs in georgia for foreigners', 'jobs in georgia for english speakers'",
+      "SERP (gl=ge) for 'jobs in georgia': jobs.ge/en, myjobs.ge/en, jobs.ss.ge/en, findjobs.ge/en, LinkedIn, expathub.ge, Indeed",
+      "Country ambiguity: 'jobs in georgia' also surfaces US-state queries (careers in georgia -> Amazon, Walmart, USPS). Put Tbilisi/Batumi in the title and 'country of Georgia' in on-page text",
+      "Competitor home titles are weak (jobs.ge: 'JOBS.GE - Jobs,Competitions, Trainings'; hr.ge: 'Vacancies, CV database | HR.ge')"
+    ]
+  },
+  {
+    "pageType": "city (/en?city=Tbilisi)",
+    "current": "Jobs in Tbilisi · (no category) / 'Jobs in Georgia' fallback",
+    "recommendedTitle": "Jobs in Tbilisi, Georgia: {N} Vacancies | JOBX",
+    "recommendedH1": "Jobs in Tbilisi",
+    "descriptionTemplate": "{N} current job vacancies in Tbilisi, Georgia: {top 3 categories}. Compare salary, schedule and requirements. Updated daily.",
+    "evidence": [
+      "Autocomplete: 'jobs in tbilisi' is the first suggestion for 'jobs in'; 'jobs in tbilisi georgia' also present",
+      "findjobs.ge city page title uses count + 'new today' pattern; hr.ge gives every city page the same generic title (weak)",
+      "LinkedIn title pattern: 'Jobs in Tbilisi (1,000+ Open Roles)'",
+      "Own supply (prod, 2026-11-30): Tbilisi 7,846 live; Batumi 673; Kutaisi 396; Rustavi 139"
+    ]
+  },
+  {
+    "pageType": "city (/en?city=Batumi) and Kutaisi",
+    "current": "Jobs in Batumi",
+    "recommendedTitle": "Jobs in Batumi, Georgia: {N} Vacancies | JOBX",
+    "recommendedH1": "Jobs in Batumi",
+    "descriptionTemplate": "{N} current job vacancies in Batumi, Georgia: {top 3 categories}. Hotel, sales, service and more. Updated daily.",
+    "evidence": [
+      "Autocomplete 'jobs in batumi' -> 'for english speakers', 'for foreigners', 'casino jobs', 'remote jobs', 'part time jobs'",
+      "SERP gl=ge 'jobs in batumi': jobs.ge, hr.ge, infobatumi.ge, findjobs.ge, jobox.ge, Facebook group, crawljobs",
+      "Own supply: Batumi 673, Kutaisi 396 live. Kutaisi autocomplete is thin ('jobs in kutaisi', 'part time jobs in kutaisi')"
+    ]
+  },
+  {
+    "pageType": "category + city (e.g. sales, Tbilisi)",
+    "current": "Sales jobs in Tbilisi · Salary listed",
+    "recommendedTitle": "Sales Jobs in Tbilisi, Georgia: {N} Vacancies | JOBX",
+    "recommendedH1": "Sales jobs in Tbilisi",
+    "descriptionTemplate": "{N} sales vacancies in Tbilisi, Georgia, including {example roles}. Salary, schedule, requirements. Updated daily.",
+    "evidence": [
+      "Query shape '<profession> jobs in <city>' confirmed by autocomplete: 'english teacher jobs in tbilisi', 'accounting jobs tbilisi', 'it jobs tbilisi', 'driver jobs in georgia', 'delivery jobs in georgia'",
+      "Trait suffix ' · Salary listed' has no search evidence; move salary info to description/body",
+      "findjobs.ge uses /en/vacancies/{city}/{category}/ combinations (about 190 English landing URLs in its sitemap)",
+      "Own supply (>=50 live): Tbilisi - service 1933, sales 1837, logistics 811, admin 667, production 359, finance 339, medical 287, construction 239, marketing 143, security 126, beauty 98, education 97, IT 74; Batumi - sales 211, service 122, admin 86, logistics 69; Kutaisi - service 88, sales 81"
+    ]
+  },
+  {
+    "pageType": "category names (English wording)",
+    "current": "literal translation of Georgian category labels",
+    "recommendedTitle": "see mapping in recommendedH1",
+    "recommendedH1": "ტექნოლოგიები -> IT jobs; ფინანსები -> Finance and accounting jobs; ლოჯისტიკა -> Logistics and driver jobs; მომსახურება -> Hospitality and customer service jobs; ადმინისტრაცია -> Office and administrative jobs; გაყიდვები -> Sales jobs; სამედიცინო -> Medical jobs; განათლება -> Teaching and education jobs; მშენებლობა -> Construction jobs; წარმოება -> Manufacturing jobs; დაცვა -> Security jobs; სილამაზე -> Beauty jobs; იურიდიული -> Legal jobs; მარკეტინგი -> Marketing jobs",
+    "descriptionTemplate": "n/a",
+    "evidence": [
+      "Autocomplete: 'it jobs tbilisi', 'accounting jobs tbilisi' (not 'finance'), 'driver jobs', 'call center jobs in tbilisi', 'english teacher jobs'",
+      "findjobs.ge H1 'IT and programming jobs'",
+      "Not volume-verified; wording choices are inferred from autocomplete and SERP titles"
+    ]
+  },
+  {
+    "pageType": "IT jobs (country or Tbilisi)",
+    "current": "Technologies jobs in Tbilisi",
+    "recommendedTitle": "IT Jobs in Georgia: Developer and Tech Vacancies | JOBX",
+    "recommendedH1": "IT jobs in Georgia",
+    "descriptionTemplate": "{N} IT and programming vacancies in Georgia. Developer, support, QA and more. Updated daily.",
+    "evidence": [
+      "SERP gl=ge 'it jobs in tbilisi': jobs.ge category page, myjobs.ge category page, company career pages (SoftSwiss, ITConnect, ISSoft), LinkedIn, MeetFrank, Wellfound",
+      "Own supply: technologies 135 live in Georgia, 74 in Tbilisi (competitor findjobs.ge shows 232)",
+      "Verdict: go for one country-level page; Tbilisi-level page only because 74 is above the 50 threshold"
+    ]
+  },
+  {
+    "pageType": "remote jobs",
+    "current": "Remote jobs in Georgia",
+    "recommendedTitle": "Remote Jobs in Georgia (Tbilisi-based Employers) | JOBX",
+    "recommendedH1": "Remote jobs in Georgia",
+    "descriptionTemplate": "{N} remote and work-from-home vacancies from Georgian employers. Updated daily.",
+    "evidence": [
+      "SERP gl=ge 'remote jobs in georgia': MeetFrank, Indeed, WeWorkRemotely, Glassdoor (title with count and month), Upwork, DynamiteJobs - global boards, strongest competition; ambiguous with US state",
+      "Own supply: only about 53 live vacancies have a remote work mode (full-text mentions about 267 but loose)",
+      "Verdict: no-go as an indexed landing now (thin, heavy competition); keep as a filter, revisit at 100+"
+    ]
+  },
+  {
+    "pageType": "English-speaking / foreigners",
+    "current": "none",
+    "recommendedTitle": "Jobs for English Speakers in Georgia | JOBX",
+    "recommendedH1": "Jobs for English speakers in Georgia",
+    "descriptionTemplate": "{N} vacancies in Georgia where English is required or the ad is written in English. Updated daily.",
+    "evidence": [
+      "Autocomplete: 'jobs in tbilisi for english speakers' is the 2nd suggestion after 'jobs in tbilisi'; 'jobs in tbilisi for foreigners', 'jobs in batumi for english speakers' also present",
+      "findjobs.ge has /en/vacancies/english/ ('Jobs for English speakers in Georgia 2026: 2,021 vacancies'); jobs.ge has an English-only filter",
+      "Own supply: about 1,527 live ads state English language requirement, about 2,950 mention English at all, but they are written in Georgian; only about 70 titles are Latin script and some of these are transliterated Georgian",
+      "Verdict: go only if ads get an English summary; otherwise visitors who cannot read Georgian land on Georgian text"
+    ]
+  },
+  {
+    "pageType": "part-time / students",
+    "current": "Part-time jobs in Georgia",
+    "recommendedTitle": "Part-Time Jobs in Tbilisi, Georgia | JOBX",
+    "recommendedH1": "Part-time jobs in Tbilisi",
+    "descriptionTemplate": "{N} part-time and student-friendly vacancies in Tbilisi, Georgia. Updated daily.",
+    "evidence": [
+      "Autocomplete: 'part time jobs in tbilisi for students' is the top suggestion; many related 'for english speakers', 'for international students'",
+      "Own supply not measured separately in this study (search_part_time flag exists in jobs table)"
+    ]
+  },
+  {
+    "pageType": "employers (/en/business)",
+    "current": "business page translation",
+    "recommendedTitle": "Post a Job in Georgia | JOBX for Employers",
+    "recommendedH1": "Post a job in Georgia",
+    "descriptionTemplate": "Publish a vacancy on JOBX, reach candidates in Tbilisi, Batumi and across Georgia. Plans from {price}.",
+    "evidence": [
+      "INFERRED: autocomplete for 'hiring in tbilisi' returned nothing relevant (car/driver hire), no employer-intent English query evidence found",
+      "Low volume expected; keep simple and clear"
+    ]
+  }
+]

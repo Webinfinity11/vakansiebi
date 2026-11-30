@@ -6,7 +6,7 @@ import { BlogEditor } from '../blog-editor';
 import '../admin.css';
 export const dynamic = 'force-dynamic';
 export const metadata: Metadata = {
-  title: 'ბლოგის მართვა | ჯობიქსი',
+  title: 'ბლოგის მართვა – JOBX',
   robots: { index: false, follow: false },
 };
 export default async function AdminBlog() {

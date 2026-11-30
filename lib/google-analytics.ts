@@ -54,21 +54,21 @@ export function analyticsTitle(page: string, documentTitle: string) {
   const url = new URL(page);
   if (url.pathname !== '/') return documentTitle.trim();
   const landing = landingFor(url.searchParams);
-  return landing ? `${landingHeading(landing)} | ${siteName}` : homeTitle;
+  return landing ? `${landingHeading(landing)} – ${siteName}` : homeTitle;
 }
 
 /** Only used if a visit ends or metadata fails to arrive within five seconds. */
 export function analyticsFallbackTitle(page: string) {
   const path = new URL(page).pathname;
-  if (path.startsWith('/vacancies/')) return `ვაკანსია | ${siteName}`;
+  if (path.startsWith('/vacancies/')) return `ვაკანსია – ${siteName}`;
   if (path.startsWith('/companies/'))
-    return `კომპანიის ვაკანსიები | ${siteName}`;
+    return `კომპანიის ვაკანსიები – ${siteName}`;
   const titles: Record<string, string> = {
-    '/companies': `კომპანიები და მათი აქტიური ვაკანსიები | ${siteName}`,
+    '/companies': `კომპანიები და მათი აქტიური ვაკანსიები – ${siteName}`,
     '/post-job': `განცხადების დამატება — ${siteName}`,
-    '/business': `უფასო ვაკანსიის განთავსება — ბიზნესისთვის | ${siteName}`,
+    '/business': `ვაკანსიის უფასო განთავსება დამსაქმებლებისთვის – ${siteName}`,
     '/map': `ვაკანსიები რუკაზე — ${siteName}`,
-    '/cv': `CV-ის შექმნა | ${siteName}`,
+    '/cv': `CV-ის შექმნა – ${siteName}`,
   };
   return titles[path] ?? analyticsTitle(page, siteName);
 }

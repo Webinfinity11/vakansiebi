@@ -6,7 +6,7 @@ import { ApiError } from '@/lib/server/auth';
 import { ExtendDeadline } from './extend-deadline';
 import '../../../portal.css';
 export const dynamic = 'force-dynamic';
-export const metadata: Metadata = { title: 'ვადის გაგრძელება | ჯობიქსი', robots: { index: false, follow: false } };
+export const metadata: Metadata = { title: 'ვადის გაგრძელება – JOBX', robots: { index: false, follow: false } };
 export default async function ExtendPage({ params }: { params: Promise<{ id: string }> }) {
   if (process.env.COMPANY_PORTAL_ENABLED !== 'true') redirect('/company');
   const company = await currentCompany();

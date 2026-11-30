@@ -4,7 +4,7 @@ import { AlertConfirmation } from './confirmation';
 import { siteName } from '@/lib/site-brand';
 import '../job-alerts.css';
 export const metadata: Metadata = {
-  title: `ვაკანსიების გამოწერა | ${siteName}`,
+  title: `ვაკანსიების გამოწერა – ${siteName}`,
   robots: { index: false, follow: false },
   referrer: 'no-referrer',
 };

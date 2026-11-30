@@ -5,7 +5,7 @@ export default function NotFound() {
   return (
     <main className="vacancy-unavailable">
       {/* A title must be plain text; a component inside it printed [object Object]. */}
-      <title>{`ვაკანსია აღარ არის ხელმისაწვდომი | ${siteName}`}</title>
+      <title>{`ვაკანსია აღარ არის ხელმისაწვდომი – ${siteName}`}</title>
       <h1>
         <UiText>{"ვაკანსია აღარ არის ხელმისაწვდომი"}</UiText>
       </h1>

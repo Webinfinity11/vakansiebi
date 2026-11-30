@@ -1,5 +1,6 @@
 import { safeEmail } from '../application-contact';
-import { adminReviewEmail } from '../admin-review-email';
+import type { PoolClient } from 'pg';
+import { adminReviewEmail, adminSubmissionEmail, type AdminSubmission } from '../admin-review-email';
 import { transaction } from './db';
 import { queueNotification } from './notification-email';
 
@@ -20,8 +21,9 @@ export async function queueAdminNotifications(now = new Date()): Promise<void> {
     }
     const sentToday = state.day === day ? state.sentToday : 0;
     if (sentToday >= limit || now <= new Date(state.since)) return;
-    const jobs = (await c.query(`SELECT j.draft->>'title' AS name FROM job_submissions s JOIN jobs j ON j.id=s.job_id
-      WHERE NOT s.is_test AND j.status='pending' AND s.created_at>$1 AND s.created_at<=$2 ORDER BY s.created_at`, [state.since, now])).rows;
+    // New vacancies are announced one by one the moment they arrive (queueAdminSubmission),
+    // so the summary no longer repeats them.
+    const jobs: { name: string }[] = [];
     const companies = (await c.query(`SELECT p.name FROM company_profiles p WHERE p.approval_status='pending'
       AND EXISTS(SELECT 1 FROM company_accounts a WHERE a.company_key=p.company_key AND a.role='owner' AND a.created_at>$1 AND a.created_at<=$2)
       ORDER BY p.company_key`, [state.since, now])).rows;
@@ -31,5 +33,17 @@ export async function queueAdminNotifications(now = new Date()): Promise<void> {
     await queueNotification(c, { kind: 'admin_review', dedupeKey: `admin:${day}:${sentToday + 1}`,
       payload: adminReviewEmail({ jobs: jobs.map(r => r.name), companies: companies.map(r => r.name), autoPublished: autoPublished.map(r => r.name) }, recipient, process.env.APP_URL || 'https://jobx.ge') });
     await c.query("UPDATE notification_state SET value=$1,updated_at=now() WHERE key='admin_review'", [{ since: now.toISOString(), day, sentToday: sentToday + 1 }]);
+  });
+}
+
+/* The owner wants a message for every new vacancy as soon as it arrives. Uses the
+   existing 'admin_review' kind (no migration); the dedupe key is per vacancy. */
+export async function queueAdminSubmission(c: PoolClient, jobId: string, job: AdminSubmission) {
+  const recipient = safeEmail(process.env.ADMIN_NOTIFY_EMAIL || '');
+  if (!recipient) return false;
+  return queueNotification(c, {
+    kind: 'admin_review',
+    dedupeKey: `admin-submission:${jobId}`,
+    payload: adminSubmissionEmail(job, recipient, process.env.APP_URL || 'https://jobx.ge'),
   });
 }

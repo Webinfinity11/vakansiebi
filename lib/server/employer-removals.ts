@@ -195,7 +195,10 @@ export async function removedVacancies(page = 0) {
       FROM employer_suppressions WHERE active ORDER BY created_at DESC LIMIT 100`),
     db().query('SELECT count(*)::int total FROM removed_vacancies'),
     db().query(
-      `SELECT id,sender,excerpt,company_names "companyNames",status,note,confirmation_status "confirmationStatus",created_at "createdAt" FROM employer_removal_requests WHERE status<>'ignored' ORDER BY created_at DESC LIMIT 50`,
+      `SELECT r.id,r.sender,r.source,r.excerpt,r.company_names "companyNames",r.status,r.note,
+      r.confirmation_status "confirmationStatus",r.created_at "createdAt",
+      (SELECT count(*)::int FROM removed_vacancies v WHERE v.suppression_id=r.suppression_id) removed
+      FROM employer_removal_requests r WHERE r.status<>'ignored' ORDER BY r.created_at DESC LIMIT 50`,
     ),
   ]);
   return {
@@ -205,4 +208,19 @@ export async function removedVacancies(page = 0) {
     total: count.rows[0].total,
     requests: requests.rows,
   };
+}
+
+// Company names an admin can pick for a request whose sender matched none.
+export async function searchRemovalCompanies(query: string) {
+  const q = query.trim().slice(0, 100);
+  if (q.length < 2) return [];
+  return (
+    await db().query(
+      `SELECT draft->>'company' name, count(*)::int total,
+        count(*) FILTER (WHERE status='published' AND published IS NOT NULL)::int published
+      FROM jobs WHERE draft->>'company' ILIKE '%'||$1||'%' ESCAPE '\\'
+      GROUP BY 1 ORDER BY 3 DESC,2 DESC,1 LIMIT 10`,
+      [q.replace(/[\\%_]/g, (c) => `\\${c}`)],
+    )
+  ).rows as { name: string; total: number; published: number }[];
 }

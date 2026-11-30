@@ -3,12 +3,13 @@ import type { Metadata } from 'next';
 import { siteName } from '@/lib/site-brand';
 import Link from 'next/link';
 import { ArrowUpRight } from 'lucide-react';
-import { blogReadingMinutes } from '@/lib/blog';
+import { blogViewsLabel } from '@/lib/blog';
+import { blogViewCounts } from '@/lib/server/blog-views';
 import { siteUrl, shareImage } from '@/lib/seo';
 import { UiText } from '../ui-language';
 import { BlogCover } from './blog-cover';
 
-const title = `ბლოგი — სამსახურის ძიება და სამუშაო პირობები | ${siteName}`;
+const title = `ბლოგი: სამსახურის ძიება და სამუშაო პირობები – ${siteName}`;
 const description =
   'სტატიები სამსახურის ძიების, დღიური ანაზღაურებისა და ნახევარ განაკვეთზე მუშაობის შესახებ. სამუშაო პირობების განმარტებები და პრაქტიკული რჩევები.';
 export const metadata: Metadata = {
@@ -29,6 +30,7 @@ export const metadata: Metadata = {
 export const dynamic = 'force-dynamic';
 export default async function BlogPage() {
   const blogPosts = await publicBlogPosts();
+  const views = await blogViewCounts(blogPosts.map((post) => post.slug));
   return (
     <main className="blog-main">
       <header className="blog-intro">
@@ -44,6 +46,7 @@ export default async function BlogPage() {
       </header>
       <div className="blog-grid">
         {blogPosts.map((post, index) => {
+          const viewsLabel = blogViewsLabel(views[post.slug]);
           return (
             <article className="blog-card" key={post.slug}>
               <div className="blog-card-cover">
@@ -54,11 +57,11 @@ export default async function BlogPage() {
                   <span className="blog-category">
                     <UiText>{post.category}</UiText>
                   </span>
-                  <span>
-                    <UiText values={[blogReadingMinutes(post)]}>
-                      {'{0} წთ წასაკითხად'}
-                    </UiText>
-                  </span>
+                  {viewsLabel && (
+                    <span>
+                      <UiText values={[viewsLabel]}>{'{0} ნახვა'}</UiText>
+                    </span>
+                  )}
                 </div>
                 <div className="blog-card-copy" lang="ka">
                   <h2>

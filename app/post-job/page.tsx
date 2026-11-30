@@ -7,7 +7,7 @@ import { PostJobForm } from './post-job-form';
 import { placementTiers, type PlacementTier } from '@/lib/placement';
 const title = `განცხადების დამატება — ${siteName}`;
 const description =
-  'დაამატე ვაკანსია ჯობიქსზე და იპოვე შენი გუნდის ახალი წევრი.';
+  'დაამატე ვაკანსია JOBX-ზე და იპოვე შენი გუნდის ახალი წევრი.';
 // Not indexed, but employers share this link, so a messenger should name the page.
 export const metadata: Metadata = {
   title,

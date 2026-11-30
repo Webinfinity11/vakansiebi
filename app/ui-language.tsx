@@ -8,6 +8,8 @@ import {
   useMemo,
   type ReactNode,
 } from 'react';
+import { usePathname, useRouter } from 'next/navigation';
+import { languageUrl, routeLocale } from '@/lib/locale-path';
 import { translateUi, type UiLanguage } from '@/lib/ui-language';
 import { englishLandingLink } from '@/lib/ui-landings';
 import {
@@ -22,11 +24,17 @@ const storageKey = 'jobx-ui-language';
 const LanguageContext = createContext({
   locale: 'ka' as UiLanguage,
   setLocale: (_locale: UiLanguage) => {},
+  localHref: (path: string) => path,
 });
 
-/** A UI preference only: vacancy data, search URLs and CV document language stay intact. */
+/** Supported routes determine the first render; other pages retain the saved UI preference.
+ * Merely visiting /en never writes a preference to localStorage. */
 export function UiLanguageProvider({ children }: { children: ReactNode }) {
-  const [locale, setLanguage] = useState<UiLanguage>('ka');
+  const pathname = usePathname();
+  const router = useRouter();
+  const fixedLocale = routeLocale(pathname);
+  const [preference, setLanguage] = useState<UiLanguage>('ka');
+  const locale = fixedLocale ?? preference;
   useEffect(() => {
     const read = () => {
       try {
@@ -48,6 +56,10 @@ export function UiLanguageProvider({ children }: { children: ReactNode }) {
   const value = useMemo(
     () => ({
       locale,
+      localHref: (path: string) =>
+        routeLocale(pathname) === 'en'
+          ? (languageUrl(path, 'en') ?? path)
+          : path,
       setLocale(next: UiLanguage) {
         setLanguage(next);
         try {
@@ -55,9 +67,14 @@ export function UiLanguageProvider({ children }: { children: ReactNode }) {
         } catch {
           /* Still works for this visit. */
         }
+        const target = languageUrl(
+          pathname + window.location.search + window.location.hash,
+          next,
+        );
+        if (target) router.push(target);
       },
     }),
-    [locale],
+    [locale, pathname, router],
   );
   return (
     <LanguageContext.Provider value={value}>
@@ -82,12 +99,15 @@ export function useUi() {
 export function UiText({
   children,
   values,
+  english,
 }: {
   children: string;
   values?: readonly (string | number)[];
+  /** Page-specific editorial copy; ordinary UI labels use the shared dictionary. */
+  english?: string;
 }) {
-  const { ui } = useUi();
-  return ui(children, values);
+  const { ui, locale } = useUi();
+  return locale === 'en' && english !== undefined ? english : ui(children, values);
 }
 
 export function UiLandingLinkLabel({

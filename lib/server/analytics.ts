@@ -26,6 +26,8 @@ export const eventKinds = [
   'resume',
   /* Which public control was used or which error was met, by code name. */
   'action',
+  /* A blog article read, by slug. */
+  'blog',
 ] as const;
 export type EventKind = (typeof eventKinds)[number];
 
@@ -58,6 +60,10 @@ export function normalizeEvent(
     kind === 'apply'
   )
     return uuid.test(value) ? { kind, value: value.toLowerCase() } : null;
+  if (kind === 'blog')
+    return /^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(value) && value.length <= 80
+      ? { kind, value }
+      : null;
   // Which filter was used, which stage was chosen, how far the posting form got:
   // a short code name, never reader text.
   if (

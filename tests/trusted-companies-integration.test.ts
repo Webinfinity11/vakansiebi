@@ -141,12 +141,14 @@ void test('trusted companies and admin notification queue (local database only)'
       await Promise.all([queueAdminNotifications(now), queueAdminNotifications(now)]);
       assert.equal((await db().query('SELECT 1 FROM notification_emails WHERE dedupe_key=$1', [queueKeys[0]])).rowCount, 1);
       const email = (await db().query('SELECT payload FROM notification_emails WHERE dedupe_key=$1', [queueKeys[0]])).rows[0].payload;
-      assert.match(email.text, /1 ახალი ვაკანსია და 1 კომპანიის ანგარიში/);
+      // New vacancies get their own message at submission; the summary does not repeat them.
+      assert.match(email.text, /1 კომპანიის ანგარიში/);
+      assert.doesNotMatch(email.text, /ახალი ვაკანსია/);
       assert.match(email.text, /1 ავტომატურად/);
       assert.equal((await state()).since, now.toISOString());
       await db().query("UPDATE company_profiles SET approval_status='approved' WHERE company_key=$1", [key]);
       const backlog = await fixture();
-      await db().query("UPDATE job_submissions SET created_at='2098-06-10T09:30:00Z' WHERE job_id=$1", [backlog]);
+      await db().query("UPDATE jobs SET auto_published_at='2098-06-10T09:30:00Z',auto_publish_reviewed_at=NULL WHERE id=$1", [backlog]);
       await queueAdminNotifications(new Date('2098-06-10T10:00:00Z'));
       assert.equal((await state()).since, now.toISOString());
       await queueAdminNotifications(new Date('2098-06-11T08:00:00Z'));
@@ -154,7 +156,7 @@ void test('trusted companies and admin notification queue (local database only)'
       assert.equal((await db().query('SELECT 1 FROM notification_emails WHERE dedupe_key=$1', [queueKeys[1]])).rowCount, 1);
     });
   } finally {
-    await db().query('DELETE FROM notification_emails WHERE dedupe_key=ANY($1::text[])', [queueKeys]);
+    await db().query('DELETE FROM notification_emails WHERE dedupe_key=ANY($1::text[])', [[...queueKeys, ...ids.map(id => `admin-submission:${id}`)]]);
     if (oldState) await db().query("INSERT INTO notification_state(key,value,updated_at) VALUES('admin_review',$1,$2) ON CONFLICT(key) DO UPDATE SET value=excluded.value,updated_at=excluded.updated_at", [oldState.value, oldState.updated_at]);
     else await db().query("DELETE FROM notification_state WHERE key='admin_review'");
     if (oldBilling) await db().query('UPDATE billing_settings SET payee_name=$1,bank_name=$2,iban=$3,updated_at=$4 WHERE id=true', [oldBilling.payee_name, oldBilling.bank_name, oldBilling.iban, oldBilling.updated_at]);

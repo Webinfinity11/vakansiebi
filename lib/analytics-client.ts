@@ -26,7 +26,8 @@ export type TrackedKind =
   | 'apply'
   | 'post'
   | 'resume'
-  | 'action';
+  | 'action'
+  | 'blog';
 
 /* A vacancy read, a save, and each way of reaching its employer, counts once per visit (one tab
    session): a reload, a return from the mail app or a second tap is the same person doing
@@ -39,6 +40,7 @@ const oncePerVisit = new Set<TrackedKind>([
   'cv',
   'email',
   'apply',
+  'blog',
 ]);
 function seenThisVisit(kind: TrackedKind, value: string) {
   if (!oncePerVisit.has(kind)) return false;

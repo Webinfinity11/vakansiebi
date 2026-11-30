@@ -45,7 +45,7 @@ void test('English landing labels and salary statistics retain the same meaning 
   )!;
   assert.equal(
     englishLandingHeading(landing),
-    'Dishwasher jobs in Tbilisi · Daily pay',
+    'Daily pay dishwasher jobs in Tbilisi, Georgia',
   );
   const facts = {
     total: 10,

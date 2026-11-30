@@ -17,7 +17,7 @@ export default function ContactPage() {
       path="/contact"
       title={{ ka: 'კონტაქტი', en: 'Contact' }}
       intro={{
-        ka: 'დაგვიკავშირდი ჯობიქსზე განცხადების განთავსებისა და მომსახურების საკითხებზე.',
+        ka: 'დაგვიკავშირდი JOBX-ზე განცხადების განთავსებისა და მომსახურების საკითხებზე.',
         en: 'Contact us about posting a job or using Jobx services.',
       }}
     >

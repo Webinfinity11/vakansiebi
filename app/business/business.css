@@ -52,17 +52,17 @@
   justify-content: center;
   gap: 6px 12px;
   padding: 9px 16px;
-  background: #fff6d6;
-  border-bottom: 1px solid #f3dd8a;
-  color: #4a3500;
+  background: #eef3ff;
+  border-bottom: 1px solid #c8d7ff;
+  color: #203e82;
   font-size: 13px;
   line-height: 1.6;
   text-align: center;
 }
 :root[data-theme='dark'] .business-beta-bar {
-  background: #3a2f0b;
-  border-color: #5c4a12;
-  color: #fde9a8;
+  background: #152442;
+  border-color: #2d4875;
+  color: #d6e3ff;
 }
 .business-hero h1 {
   margin: 22px 0 18px;

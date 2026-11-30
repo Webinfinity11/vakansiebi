@@ -210,7 +210,7 @@ export async function generateMetadata(props: Props): Promise<Metadata> {
   const named = `${heading}${page > 1 ? ` — გვერდი ${page}` : ""}`;
   // A long official name already fills the visible title; the brand gives way.
   const title =
-    named.length + siteName.length + 3 <= 70 ? `${named} | ${siteName}` : named;
+    named.length + siteName.length + 3 <= 70 ? `${named} – ${siteName}` : named;
   const description = [
     `${heading}: ${result.total} აქტიური განცხადება`,
     employer.cities

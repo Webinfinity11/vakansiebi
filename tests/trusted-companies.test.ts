@@ -11,7 +11,8 @@ void test('trust requires three publications and no rejection', () => {
 });
 void test('admin summary has counts, at most five names per group, safe admin link and no phone', () => {
   const email = adminReviewEmail({ jobs: ['<script>მოლარე</script>', 'ორი', 'სამი', 'ოთხი'], companies: ['კომპანია', 'დამალული კომპანია'], autoPublished: ['გამოქვეყნებული ვაკანსია'] }, 'admin@example.com', 'https://jobx.ge/ignored');
-  assert.match(email.text, /4 ახალი ვაკანსია და 2 კომპანიის ანგარიში/);
+  assert.match(email.text, /4 ახალი ვაკანსია\./);
+  assert.match(email.text, /2 კომპანიის ანგარიში\./);
   assert.match(email.text, /1 ავტომატურად/);
   assert.match(email.text, /და კიდევ 1/);
   assert.match(email.html, /href="https:\/\/jobx.ge\/admin"/);

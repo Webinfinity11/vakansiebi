@@ -139,10 +139,14 @@ async function loadPublicJobs(
   const limit = listPageSize;
   // The public listing shows one row per identical posting; a lookup by id
   // (detail page, saved list) keeps every row reachable, sources folded either way.
-  const { where, args, ordering, metrics, filters } = searchPlan(
+  const { listingRows, args, ordering, metrics, filters } = searchPlan(
     params,
     preview,
-    { grouped: true, jobIds: options.jobIds },
+    {
+      grouped: true,
+      jobIds: options.jobIds,
+      interleaveEmployers: params.get("countsOnly") !== "1",
+    },
   );
   const summary = params.get("summary") === "1";
   /* The snapshot itself is read from the table, for the twenty rows of this page
@@ -178,7 +182,7 @@ async function loadPublicJobs(
   const statement = countsOnly
     ? metrics
     : metrics.slice(0, cut) +
-      `, ranked AS (SELECT j.id, row_number() OVER (ORDER BY ${priority}${ordering},j.id) AS ord FROM searchable j WHERE ${where}), page AS (SELECT r.ord,j.id,j.promotion_rank,j.placement_expires_at,${boosted ? "j.promotion_rank>0" : "false"} AS priority_placement,(j.needs_review AND EXISTS(SELECT 1 FROM audit_log changed WHERE changed.job_id=j.id AND changed.action='source.changed' AND changed.created_at>j.published_at)) AS source_changed,${projection} AS published,j.created_at,${sources} AS sources${canonicalFields} FROM ranked r JOIN searchable j ON j.id=r.id JOIN jobs record ON record.id=r.id ${canonicalJoin} WHERE r.ord > $${args.length + 2} AND r.ord <= $${args.length + 2} + $${args.length + 1})` +
+      `, ranked AS (SELECT j.id, row_number() OVER (ORDER BY ${priority}${ordering},j.id) AS ord FROM ${listingRows}), page AS (SELECT r.ord,j.id,j.promotion_rank,j.placement_expires_at,${boosted ? "j.promotion_rank>0" : "false"} AS priority_placement,(j.needs_review AND EXISTS(SELECT 1 FROM audit_log changed WHERE changed.job_id=j.id AND changed.action='source.changed' AND changed.created_at>j.published_at)) AS source_changed,${projection} AS published,j.created_at,${sources} AS sources${canonicalFields} FROM ranked r JOIN searchable j ON j.id=r.id JOIN jobs record ON record.id=r.id ${canonicalJoin} WHERE r.ord > $${args.length + 2} AND r.ord <= $${args.length + 2} + $${args.length + 1})` +
       metrics.slice(cut) +
       `, (SELECT COALESCE(jsonb_agg(to_jsonb(pg) - 'ord' ORDER BY pg.ord),'[]'::jsonb) FROM page pg) AS page_rows`;
   const measured = (

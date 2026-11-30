@@ -14,7 +14,7 @@ void test("the same position in two cities gets two titles", () => {
     city: "თბილისი",
   });
   assert.notEqual(a, b);
-  assert.equal(a, "ავტო სესხის ოფიცერი, გორი — ლიდერ კრედიტი | ჯობიქსი");
+  assert.equal(a, "ავტო სესხის ოფიცერი, გორი — ლიდერ კრედიტი – JOBX");
 });
 
 void test("long titles stay within the visible length, keeping the city", () => {
@@ -36,6 +36,6 @@ void test("long titles stay within the visible length, keeping the city", () => 
 void test("a city already named in the position is not repeated", () => {
   assert.equal(
     vacancyTitle({ title: "კურიერი ბათუმში", company: "X", city: "ბათუმი" }),
-    "კურიერი ბათუმში — X | ჯობიქსი",
+    "კურიერი ბათუმში — X – JOBX",
   );
 });

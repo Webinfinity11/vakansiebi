@@ -26,7 +26,7 @@ export function vacancyTitle(job: {
   const where =
     city && stem && !title.includes(stem) ? `${title}, ${city}` : title;
   const options = [
-    company ? `${where} — ${company} | ${siteName}` : `${where} | ${siteName}`,
+    company ? `${where} — ${company} – ${siteName}` : `${where} – ${siteName}`,
     company ? `${where} — ${company}` : where,
     where,
   ];

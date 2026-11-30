@@ -1,3 +1,4 @@
+import { englishRouteFilters, languageUrl } from './locale-path';
 import { clearBoard } from './board-return-cache';
 import { latinUrl } from './latin-url';
 import { searchParams, readSearch } from './search-state';
@@ -69,10 +70,18 @@ function companyReturnPath(value: string) {
     return null;
   }
 }
-export function safeReturnPath(value?: string) {
+export function safeReturnPath(value?: string): string {
   const company =
     value && value.length <= 4000 ? companyReturnPath(value) : null;
   if (company) return company;
+  if (value && value.length <= 4000 && englishRouteFilters(value.split('?')[0])) {
+    const ka = languageUrl(value, 'ka');
+    return languageUrl(safeReturnPath(ka ?? '/'), 'en') ?? '/en';
+  }
+  if (value === '/en' || value?.startsWith('/en?')) {
+    const clean = safeReturnPath('/' + value.slice(3));
+    return '/en' + clean.slice(1);
+  }
   if (
     !value ||
     (value !== '/' && !value.startsWith('/?')) ||

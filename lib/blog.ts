@@ -249,26 +249,9 @@ export const blogPosts: readonly BlogPost[] = [
 
 export const blogPost = (slug: string) =>
   blogPosts.find((post) => post.slug === slug);
-export const blogReadingMinutes = (post: BlogPost) =>
-  Math.max(
-    1,
-    Math.ceil(
-      [
-        post.takeaway,
-        ...post.sections.flatMap((section) => [
-          section.title,
-          ...section.paragraphs.map((paragraph) => paragraph.text),
-          ...(section.checklist || []),
-          ...(section.table
-            ? [
-                section.table.caption,
-                ...section.table.rows.flat(),
-                section.table.note,
-              ]
-            : []),
-        ]),
-      ]
-        .join(' ')
-        .split(/\s+/).length / 180,
-    ),
-  );
+/* A handful of reads looks worse than no number, so the count appears from this many. */
+export const blogViewsShownFrom = 10;
+export const blogViewsLabel = (views: number | undefined) =>
+  views && views >= blogViewsShownFrom
+    ? new Intl.NumberFormat('ka-GE').format(views)
+    : null;

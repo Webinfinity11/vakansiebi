@@ -16,7 +16,7 @@ import {
   savedLimitMessage,
   subscribeSavedVacancies,
 } from "@/lib/saved-vacancies";
-import { englishSearchHeading } from "@/lib/ui-landings";
+import { englishPageCopy, englishSearchHeading } from "@/lib/ui-landings";
 import { landingOf, searchHeading } from "@/lib/seo-landing";
 import { nearestCity } from "@/lib/nearest-city";
 import { paginationPages } from "@/lib/pagination";
@@ -39,7 +39,8 @@ import {
   type AdvancedFilters,
 } from "./advanced-filters";
 import type { SearchMeta, FilterKey } from "@/lib/server/search-plan";
-import { useSearchParams } from "next/navigation";
+import { useSearchParams, usePathname } from "next/navigation";
+import { englishSearchParams } from "@/lib/locale-path";
 import {
   memo,
   Fragment,
@@ -56,7 +57,7 @@ export { Brand } from "./brand";
 import { formatDate } from "./vacancy-text";
 import {
   vacancyPath,
-  searchReturnPath,
+  searchReturnPath as baseSearchReturnPath,
   rememberSearch,
   rememberListOrder,
   restoreSearch,
@@ -375,8 +376,15 @@ export default function JobBoard({
   initial?: BoardInitial;
   pendingInitial?: boolean;
 } = {}) {
-  const { ui, locale } = useUi();
-  const params = useSearchParams();
+  const { ui, locale, localHref } = useUi();
+  const searchReturnPath = useCallback(
+    (...args: Parameters<typeof baseSearchReturnPath>) =>
+      localHref(baseSearchReturnPath(...args)),
+    [localHref],
+  );
+  const queryParams = useSearchParams();
+  const pathname = usePathname();
+  const params = englishSearchParams(pathname, new URLSearchParams(queryParams.toString()));
   const demo = params.get("preview") === "1";
   // The admin's preview of the board is not a reader using it.
   const act = useCallback(
@@ -634,7 +642,7 @@ export default function JobBoard({
         window.history.replaceState(
           window.history.state,
           "",
-          "/" + (address.size ? "?" + address.toString() : ""),
+          localHref("/" + (address.size ? "?" + address.toString() : "")),
         );
         const cached =
           retry === 0 && !savedOnly && !demo
@@ -734,6 +742,8 @@ export default function JobBoard({
     activity.ready,
     pendingInitial,
     act,
+    localHref,
+    searchReturnPath,
   ]);
   useEffect(() => {
     if (!appendPage || appendPage.key !== filterKey || resultsPending) return;
@@ -1314,13 +1324,13 @@ export default function JobBoard({
                 <HeroHeading text={heading} shell={pendingInitial} />
               ) : pendingInitial ? (
                 <div className="hero-title">
-                  {ui("ვაკანსიები ")}
-                  <em>{ui("საქართველოში")}</em>
+                  {locale === "en" ? englishPageCopy.home.headingLead : ui("ვაკანსიები ")}
+                  <em>{locale === "en" ? englishPageCopy.home.headingEmphasis : ui("საქართველოში")}</em>
                 </div>
               ) : (
                 <h1 id="search-heading">
-                  {ui("ვაკანსიები ")}
-                  <em>{ui("საქართველოში")}</em>
+                  {locale === "en" ? englishPageCopy.home.headingLead : ui("ვაკანსიები ")}
+                  <em>{locale === "en" ? englishPageCopy.home.headingEmphasis : ui("საქართველოში")}</em>
                 </h1>
               )}
             </div>

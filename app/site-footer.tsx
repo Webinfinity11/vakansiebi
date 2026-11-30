@@ -24,7 +24,7 @@ export function SiteFooter({
   onSaved?: () => void;
   showDirectory?: boolean;
 }) {
-  const { ui } = useUi();
+  const { ui, localHref } = useUi();
   return (
     <>
       {/* Reader-facing, and the only way a crawler reaches these lists by
@@ -73,7 +73,13 @@ export function SiteFooter({
               <p className="jx-footer-title">{ui('სამუშაოს მაძიებლებს')}</p>
               <ul>
                 <li>
-                  <a href={onSaved ? '#search-heading' : '/#search-heading'}>
+                  <a
+                    href={
+                      onSaved
+                        ? '#search-heading'
+                        : localHref('/#search-heading')
+                    }
+                  >
                     {ui('ვაკანსიების ძიება')}
                   </a>
                 </li>
@@ -83,7 +89,7 @@ export function SiteFooter({
                       {ui('შენახული ვაკანსიები')}
                     </button>
                   ) : (
-                    <Link href="/?saved=1" prefetch={false}>
+                    <Link href={localHref('/?saved=1')} prefetch={false}>
                       {ui('შენახული ვაკანსიები')}
                     </Link>
                   )}
@@ -107,7 +113,7 @@ export function SiteFooter({
               <p className="jx-footer-title">{ui('დამსაქმებლებს')}</p>
               <ul>
                 <li>
-                  <Link href="/business" prefetch={false}>
+                  <Link href={localHref('/business')} prefetch={false}>
                     {ui('ვაკანსიის უფასო განთავსება')}
                   </Link>
                 </li>
@@ -131,6 +137,8 @@ export function SiteFooter({
                   ['/blog', 'ბლოგი', 'Blog'],
                   ['/help', 'დახმარება', 'Help'],
                   ['/contact', 'კონტაქტი', 'Contact'],
+                  ['/terms', 'წესები და პირობები', 'Terms of use'],
+                  ['/privacy', 'კონფიდენციალურობის პოლიტიკა', 'Privacy policy'],
                 ].map(([href, ka, en]) => (
                   <li key={href}>
                     <Link href={href} prefetch={false}>
@@ -145,7 +153,7 @@ export function SiteFooter({
         <details id="how-it-works" className="jx-footer-help">
           <summary>
             <CircleHelp size={16} aria-hidden="true" />
-            {ui(' როგორ მუშაობს ჯობიქსი?')}
+            {ui('როგორ მუშაობს JOBX?')}
           </summary>
           <p>
             {ui(
@@ -164,7 +172,7 @@ export function SiteFooter({
         <div className="jx-footer-bottom">
           <span>
             © {new Date().getFullYear()}{' '}
-            {ui('ჯობიქსი (JOBX) — ვაკანსიები საქართველოში')}
+            {ui('JOBX – ვაკანსიები საქართველოში')}
           </span>
           <div className="jx-footer-credit">
             <a

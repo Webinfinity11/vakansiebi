@@ -26,6 +26,8 @@ type Rule = {
 type Request = {
   id: string;
   sender: string;
+  source: string;
+  removed: number;
   excerpt: string;
   companyNames: string[];
   status: string;
@@ -265,54 +267,12 @@ export function RemovalsPanel() {
               ) : (
                 <ul className="reports-list">
                   {data.requests.map((r) => (
-                    <li
+                    <RequestItem
                       key={r.id}
-                      className="reports-item"
-                      data-review={r.status === 'review' || undefined}
-                    >
-                      <div className="reports-details">
-                        <strong>{r.sender}</strong>
-                        <p className="removal-excerpt">{r.excerpt}</p>
-                        <div className="reports-meta">
-                          <span>
-                            {r.status === 'review'
-                              ? 'შესამოწმებელია'
-                              : 'ამოღებულია'}
-                          </span>
-                          <span>
-                            {r.confirmationStatus === 'sent'
-                              ? 'დამადასტურებელი მეილი გაგზავნილია'
-                              : r.confirmationStatus === 'pending' ||
-                                  r.confirmationStatus === 'sending'
-                                ? 'დამადასტურებელი მეილი რიგშია'
-                                : r.confirmationStatus === 'failed'
-                                  ? 'მეილის გაგზავნა შესამოწმებელია'
-                                  : r.note}
-                          </span>
-                          <time dateTime={r.createdAt}>
-                            {adminTime(r.createdAt)}
-                          </time>
-                        </div>
-                      </div>
-                      {r.status === 'review' && (
-                        <div className="reports-actions">
-                          <button
-                            className="ds-btn ds-btn--primary ds-btn--sm"
-                            disabled={busy || !r.companyNames.length}
-                            onClick={() => void act('approve', { id: r.id })}
-                          >
-                            დადასტურება და ამოღება
-                          </button>
-                          <button
-                            className="ds-btn ds-btn--secondary ds-btn--sm"
-                            disabled={busy}
-                            onClick={() => void act('ignore', { id: r.id })}
-                          >
-                            გამოტოვება
-                          </button>
-                        </div>
-                      )}
-                    </li>
+                      request={r}
+                      busy={busy}
+                      act={act}
+                    />
                   ))}
                 </ul>
               )}
@@ -406,5 +366,149 @@ export function RemovalsPanel() {
         )
       )}
     </div>
+  );
+}
+
+// Old rows keep the wording they were stored with; show one plain sentence.
+const reasons: Record<string, string> = {
+  'მოთხოვნის მნიშვნელობა შესამოწმებელია':
+    'წერილში ამოღების მკაფიო თხოვნა ვერ ვიპოვეთ — წაიკითხე ტექსტი.',
+  'გამგზავნის ავთენტურობა შესამოწმებელია':
+    'გამგზავნის მისამართი ვერ დადასტურდა — შეიძლება ყალბი იყოს.',
+  'გამგზავნი ცნობილ დამსაქმებელს ვერ დაუკავშირდა':
+    'ეს მისამართი ჩვენს არცერთ ვაკანსიას არ უკავშირდება — აირჩიე კომპანია.',
+};
+type Company = { name: string; total: number; published: number };
+
+function RequestItem({
+  request: r,
+  busy,
+  act,
+}: {
+  request: Request;
+  busy: boolean;
+  act: (action: string, body: Record<string, unknown>) => Promise<boolean>;
+}) {
+  const review = r.status === 'review';
+  const [query, setQuery] = useState(''),
+    [found, setFound] = useState<Company[] | null>(null),
+    [picked, setPicked] = useState<string[]>([]);
+  const needsCompany = review && !r.companyNames.length;
+  useEffect(() => {
+    if (!needsCompany || query.trim().length < 2) return;
+    const abort = new AbortController();
+    const timer = setTimeout(() => {
+      fetch(
+        `/api/admin/removals?${new URLSearchParams({ companies: query.trim() })}`,
+        { cache: 'no-store', signal: abort.signal },
+      )
+        .then((response) => (response.ok ? response.json() : []))
+        .then((rows: Company[]) => {
+          if (!abort.signal.aborted) setFound(rows);
+        })
+        .catch(() => {});
+    }, 300);
+    return () => {
+      clearTimeout(timer);
+      abort.abort();
+    };
+  }, [needsCompany, query]);
+  const companies = needsCompany ? picked : r.companyNames;
+  return (
+    <li className="reports-item" data-review={review || undefined}>
+      <div className="reports-details">
+        <strong>{r.sender}</strong>
+        {review ? (
+          <p className="removal-why">{reasons[r.note] || r.note}</p>
+        ) : (
+          <p>
+            {r.companyNames.join(' · ') || 'კომპანია'} — ამოღებულია{' '}
+            {r.removed} ვაკანსია
+          </p>
+        )}
+        {r.excerpt && <p className="removal-excerpt">{r.excerpt}</p>}
+        {review && !needsCompany && (
+          <p>კომპანია: {r.companyNames.join(' · ')}</p>
+        )}
+        {needsCompany && (
+          <div className="removal-company">
+            <label>
+              კომპანია
+              <input
+                type="search"
+                value={query}
+                onChange={(e) => setQuery(e.target.value)}
+                placeholder="მოძებნე სახელით"
+              />
+            </label>
+            {query.trim().length >= 2 && found && (
+              <ul>
+                {!found.length ? (
+                  <li>ასეთი კომპანია ვერ მოიძებნა.</li>
+                ) : (
+                  found.map((c) => (
+                    <li key={c.name}>
+                      <label>
+                        <input
+                          type="checkbox"
+                          checked={picked.includes(c.name)}
+                          onChange={(e) =>
+                            setPicked((v) =>
+                              e.target.checked
+                                ? [...v, c.name]
+                                : v.filter((n) => n !== c.name),
+                            )
+                          }
+                        />
+                        {c.name} — გამოქვეყნებული {c.published}
+                      </label>
+                    </li>
+                  ))
+                )}
+              </ul>
+            )}
+            {!!picked.length && <p>არჩეული: {picked.join(' · ')}</p>}
+          </div>
+        )}
+        <div className="reports-meta">
+          {!review && (
+            <span>
+              {r.confirmationStatus === 'sent'
+                ? 'დამადასტურებელი მეილი გაგზავნილია'
+                : r.confirmationStatus === 'pending' ||
+                    r.confirmationStatus === 'sending'
+                  ? 'დამადასტურებელი მეილი რიგშია'
+                  : r.confirmationStatus === 'failed'
+                    ? 'მეილის გაგზავნა შესამოწმებელია'
+                    : r.note}
+            </span>
+          )}
+          <time dateTime={r.createdAt}>{adminTime(r.createdAt)}</time>
+        </div>
+      </div>
+      {review && (
+        <div className="reports-actions">
+          <button
+            className="ds-btn ds-btn--primary ds-btn--sm"
+            disabled={busy || !companies.length}
+            onClick={() =>
+              void act('approve', {
+                id: r.id,
+                ...(needsCompany ? { companyNames: picked } : {}),
+              })
+            }
+          >
+            ამოღება
+          </button>
+          <button
+            className="ds-btn ds-btn--secondary ds-btn--sm"
+            disabled={busy}
+            onClick={() => void act('ignore', { id: r.id })}
+          >
+            უგულებელყოფა
+          </button>
+        </div>
+      )}
+    </li>
   );
 }

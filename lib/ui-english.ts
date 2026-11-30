@@ -18,7 +18,7 @@ export const englishUi: Readonly<Record<string, string>> = {
   'შეამოწმეთ ველის მნიშვნელობა': 'Check this field',
 
   'ვაკანსიის გაგზავნის შემდეგ განცხადებას ადმინისტრატორი ამოწმებს. საიტზე ის დამტკიცების შემდეგ გამოჩნდება. VIP და სუპერ VIP განთავსებისთვის გადახდის დადასტურებაც საჭიროა.':
-    'An administrator reviews your job before publication. VIP and premium placements also require payment confirmation.',
+    'An administrator reviews your job before publication. VIP and Super VIP placements also require payment confirmation.',
   'აირჩიეთ ქალაქი': 'Choose a city',
   'სცადეთ მოგვიანებით.': 'Try again later.',
   'ყველაფერი': 'Everything',
@@ -118,7 +118,7 @@ export const englishUi: Readonly<Record<string, string>> = {
   'სხვა პოზიციები ({0})': 'More roles ({0})',
   'ნაკლები პოზიცია': 'Fewer roles',
   'განაცხადის გაგზავნის შემდეგ განცხადებას ადმინისტრატორი ამოწმებს. საიტზე ის დამტკიცების შემდეგ გამოჩნდება. VIP და სუპერ VIP განთავსებისთვის გადახდის დადასტურებაც საჭიროა.':
-    'An administrator reviews your submission before publication. VIP and premium placements also require payment confirmation.',
+    'An administrator reviews your submission before publication. VIP and Super VIP placements also require payment confirmation.',
   'VIP-ისა და სუპერ VIP-ის 30-დღიანი პერიოდი იწყება განცხადებისა და ჩარიცხვის დადასტურების შემდეგ. შემდეგ ვაკანსია სტანდარტულად რჩება მის ბოლო ვადამდე. თანხა ავტომატურად არ ჩამოიჭრება.':
     'The 30-day VIP or Super VIP period begins after the listing and payment are approved. The listing then remains standard until its deadline. There are no automatic charges.',
   'განთავსების ინვოისი': 'Placement invoice',
@@ -171,9 +171,8 @@ export const englishUi: Readonly<Record<string, string>> = {
     'This link is invalid or expired. Please request a new subscription.',
   ჯობიქსი: 'JOBX',
   'ჯობიქსი (JOBX)': 'JOBX',
-  'ჯობიქსი — მთავარი გვერდი': 'JOBX — Home',
-  'ჯობიქსი (JOBX) — ვაკანსიები საქართველოში': 'JOBX — jobs in Georgia',
-  'როგორ მუშაობს ჯობიქსი?': 'How does JOBX work?',
+  'JOBX – მთავარი გვერდი': 'JOBX – Home',
+  'JOBX – ვაკანსიები საქართველოში': 'JOBX – jobs in Georgia',
   'მთავარი ნავიგაცია': 'Main navigation',
   ვაკანსიები: 'Jobs',
   რუკა: 'Map',
@@ -908,17 +907,17 @@ export const englishUi: Readonly<Record<string, string>> = {
     'No matching jobs. Change your search or clear the filters.',
   'ბოლო ვადა': 'Deadline',
   'ბოლო დღე': 'Last day',
-  'დამსაქმებლის გვერდი ვერ მოიძებნა | JOBX': 'Employer not found | JOBX',
+  'დამსაქმებლის გვერდი ვერ მოიძებნა – JOBX': 'Employer not found – JOBX',
   'დამსაქმებლის გვერდი ვერ მოიძებნა': 'Employer not found',
   'ამ დამსაქმებელს ახლა საკმარისი აქტიური ვაკანსია არ აქვს.':
     'This employer does not currently have enough active jobs.',
   'კომპანიების სია': 'Company directory',
-  'გვერდი ვერ მოიძებნა | JOBX': 'Page not found | JOBX',
+  'გვერდი ვერ მოიძებნა – JOBX': 'Page not found – JOBX',
   'გვერდი ვერ მოიძებნა': 'This page is no longer available',
   'შესაძლოა, განცხადების ვადა გავიდა ან ბმული შეიცვალა.':
     'The listing may have expired or its link may have changed.',
   'აქტიური ვაკანსიების ნახვა': 'View active jobs',
-  'ვაკანსია აღარ არის ხელმისაწვდომი | JOBX': 'Job no longer available | JOBX',
+  'ვაკანსია აღარ არის ხელმისაწვდომი – JOBX': 'Job no longer available – JOBX',
   'ვაკანსია აღარ არის ხელმისაწვდომი': 'This job is no longer available',
   'შესაძლოა, ვადა ამოიწურა ან განცხადება მოიხსნა.':
     'It may have expired or been removed.',
@@ -1066,7 +1065,7 @@ export const englishUi: Readonly<Record<string, string>> = {
   'როგორ შეადარო დღიური ანაზღაურება': 'How to compare daily pay',
   'სტატიები სამსახურის ძიების, ანაზღაურებისა და სამუშაო გრაფიკის შესახებ.':
     'Articles about finding a job, pay and work schedules.',
-  '{0} წთ წასაკითხად': '{0} min read',
+  '{0} ნახვა': '{0} views',
   წაკითხვა: 'Read article',
   'ვაკანსიების ნახვა': 'View jobs',
   'ვაკანსიები საქართველოში': 'Jobs in Georgia',

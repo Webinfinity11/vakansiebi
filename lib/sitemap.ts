@@ -1,4 +1,18 @@
-export type SitemapEntry = { url: string; lastModified?: Date };
+import { languageAlternates } from './locale-seo';
+export type SitemapEntry = {
+  url: string;
+  lastModified?: Date;
+  languages?: Record<string, string>;
+};
+
+export function bilingualEntries(
+  path: string,
+  includeEnglish = true,
+): SitemapEntry[] {
+  const languages = languageAlternates(path);
+  if (!includeEnglish) return [{ url: languages.ka }];
+  return [languages.ka, languages.en].map((url) => ({ url, languages }));
+}
 
 const lastmod = (date?: Date) =>
   date ? `<lastmod>${date.toISOString()}</lastmod>` : '';
@@ -18,9 +32,16 @@ const xmlEscape = (value: string) =>
     .replace(/'/g, '&apos;');
 
 const urlsetStart =
-  '<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n';
+  '<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9" xmlns:xhtml="http://www.w3.org/1999/xhtml">\n';
 const urlXml = (entry: SitemapEntry) =>
-  `<url><loc>${xmlEscape(entry.url)}</loc>${lastmod(entry.lastModified)}</url>\n`;
+  `<url><loc>${xmlEscape(entry.url)}</loc>${lastmod(entry.lastModified)}${Object.entries(
+    entry.languages ?? {},
+  )
+    .map(
+      ([lang, href]) =>
+        `<xhtml:link rel="alternate" hreflang="${xmlEscape(lang)}" href="${xmlEscape(href)}"/>`,
+    )
+    .join('')}</url>\n`;
 
 /** A flat sitemap, truncated at the URL count and CDN response size limits.
  * The body is built in one piece rather than streamed: a streamed response is not stored by

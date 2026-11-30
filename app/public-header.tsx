@@ -70,7 +70,7 @@ export function PublicHeader({
   onSaved?: () => void;
   onSearch?: () => void;
 }) {
-  const { ui } = useUi();
+  const { ui, localHref } = useUi();
   const [menuOpen, setMenuOpen] = useState(false);
   /* The header is on every public page, so this is where the tab's first
      history entry is recognised — before any page decides whether its own
@@ -93,7 +93,10 @@ export function PublicHeader({
       unsubscribe();
     };
   }, [savedCount]);
-  const pathname = usePathname();
+  const routePath = usePathname();
+  const pathname = routePath.startsWith('/en/jobs/')
+    ? '/'
+    : routePath.replace(/^\/en(?=\/|$)/, '') || '/';
   const count = savedCount ?? storedCount;
   /* One current place at a time: the saved list lives on "/" too, so it takes the mark from
      "all vacancies" while it is open. */
@@ -139,7 +142,7 @@ export function PublicHeader({
               ].map(([href, label]) => (
                 <a
                   key={href}
-                  href={href}
+                  href={localHref(href)}
                   className="ds-btn ds-btn--ghost site-nav-link"
                 >
                   {ui(label)}
@@ -205,7 +208,7 @@ export function PublicHeader({
             <div className="header-actions">
               {showSearch && (
                 <Link
-                  href="/#search-heading"
+                  href={localHref('/#search-heading')}
                   prefetch={false}
                   className="ds-btn ds-btn--secondary site-action site-search"
                   aria-label={ui('ძიება')}
@@ -217,7 +220,7 @@ export function PublicHeader({
                 </Link>
               )}
               <Link
-                href="/?saved=1"
+                href={localHref('/?saved=1')}
                 prefetch={false}
                 className="ds-btn ds-btn--secondary site-action header-saved"
                 aria-label={
@@ -253,7 +256,7 @@ export function PublicHeader({
               </Link>
               {/* The one primary action in the masthead. */}
               <Link
-                href="/business"
+                href={localHref('/business')}
                 prefetch={false}
                 className="ds-btn ds-btn--primary site-post"
                 aria-label={ui('ბიზნესისთვის')}
@@ -328,7 +331,7 @@ export function PublicHeader({
           ].map(({ href, label, place, icon: Icon, action }) => (
             <Link
               key={place}
-              href={href}
+              href={localHref(href)}
               prefetch={false}
               className={place === 'saved' ? 'public-menu-personal' : undefined}
               aria-current={here(place)}
@@ -355,7 +358,7 @@ export function PublicHeader({
         </nav>
         <div className="public-menu-bottom">
           <Link
-            href="/business"
+            href={localHref('/business')}
             prefetch={false}
             className="ds-btn ds-btn--primary public-menu-business"
             onClick={() => setMenuOpen(false)}

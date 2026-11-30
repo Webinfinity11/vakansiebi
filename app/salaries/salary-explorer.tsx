@@ -619,7 +619,7 @@ export function SalaryExplorer({
         <div>
           <p>
             {t(
-              'თანხები მოდის ჯობიქსის აქტიური ვაკანსიებიდან — დასაქმების საიტებიდან მიღებული და უშუალოდ დამსაქმებლების დამატებული განცხადებებიდან. ერთსა და იმავე ვაკანსიას ერთხელ ვითვლით. პროფესიას ვაკანსიების კატალოგის იმავე კატეგორიითა და სათაურის წესით ვარჩევთ; მონაცემები ყველა ქალაქს მოიცავს.',
+              'თანხები მოდის JOBX-ის აქტიური ვაკანსიებიდან — დასაქმების საიტებიდან მიღებული და უშუალოდ დამსაქმებლების დამატებული განცხადებებიდან. ერთსა და იმავე ვაკანსიას ერთხელ ვითვლით. პროფესიას ვაკანსიების კატალოგის იმავე კატეგორიითა და სათაურის წესით ვარჩევთ; მონაცემები ყველა ქალაქს მოიცავს.',
               'Amounts come from active JOBX vacancies collected from employment websites or posted by employers. Each vacancy is counted once within a category or profession. We use the same categories and title matching as the job catalogue, across all cities.',
             )}
           </p>

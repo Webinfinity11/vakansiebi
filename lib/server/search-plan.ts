@@ -105,6 +105,8 @@ export type SearchMeta = {
   corrected?: { from: string; to: string };
 };
 export type SearchPlanOptions = {
+  /** Mix employers within a posting day on the public newest list only. */
+  interleaveEmployers?: boolean;
   /**
    * Public listing mode: one row per identical posting (normalized title,
    * employer and city) survives, with paid placement first, and the
@@ -269,6 +271,8 @@ export function searchPlan(
   options: SearchPlanOptions = {},
 ) {
   const filters = readSearch(params);
+  const interleave = options.interleaveEmployers && !preview && !params.has('ids')
+    && ['', 'new'].includes(params.get('sort') || '');
   const snapshot = preview ? 'j.draft' : 'j.published';
   const args: unknown[] = [];
   const bind = (value: unknown) => {
@@ -485,6 +489,7 @@ export function searchPlan(
       + CASE WHEN ${anyTerm(companyNorm, 'grp.value')} THEN 2 ELSE 0 END),0)
     FROM jsonb_array_elements(${payload}->'g') grp)${adjacent ? ` + CASE WHEN ${titleNorm} ~ (${payload}->>'j') THEN 6 ELSE 0 END` : ''})`;
   const columns = [
+    ...(interleave ? [`${employerKey} AS employer_key`] : []),
     `${promotionRank('j')} AS promotion_rank`,
     `${unless(searching || filters.remote, titleNorm)} AS title_norm`,
     `${searching ? `CASE WHEN j.q_match THEN ${relevance} ELSE 0 END` : '0'} AS relevance`,
@@ -653,10 +658,16 @@ export function searchPlan(
     COALESCE((SELECT jsonb_agg(c) FROM (SELECT category_name name,count(*)::int count FROM matches WHERE ${all('category')} GROUP BY category_name) c),'[]'::jsonb) categories,
     ${childFacets} subcategories,
     jsonb_build_object(${keys.map((key) => `'${key}',(SELECT count(*)::int FROM matches WHERE ${all(key)})`).join(',')}) relaxed${widened}`;
-  // One canonical "newest" order: the posting date the filter uses, then our
-  // own publication time, and finally the id so pages never overlap.
+  // Canonical and explicit sorts retain their chronological tie-breakers.
   const newest = `j.posted_on DESC,${posted} DESC`;
-  let ordering = newest;
+  // Rank only surviving, filtered vacancies, before pagination. Unknown employers
+  // each get their own turn; prefixes keep ids distinct from real employer names.
+  const listingRows = interleave
+    ? `(SELECT j.*,row_number() OVER (PARTITION BY j.posted_on,CASE WHEN length(j.employer_key)<2 OR j.employer_key IN (${genericEmployers}) THEN 'id:'||j.id::text ELSE 'company:'||j.employer_key END ORDER BY ${posted} DESC,j.id) AS employer_rank FROM searchable j WHERE ${where}) j`
+    : `searchable j WHERE ${where}`;
+  let ordering = interleave
+    ? `j.posted_on DESC,j.employer_rank ASC,${posted} DESC`
+    : newest;
   if (params.get('sort') === 'salary')
     ordering = `${salary} DESC NULLS LAST,${newest}`;
   if (params.get('sort') === 'deadline')
@@ -671,6 +682,7 @@ export function searchPlan(
     where,
     args,
     ordering,
+    listingRows,
     metrics,
     filters,
     cte,

@@ -14,7 +14,12 @@ export function publicReadPolicy(path: string): Policy | null {
     )
   )
     return { name: 'api', minute: 120, hour: 1500 };
-  if (path === '/' || /^\/(vacancies|companies)(\/[^/]+)?$/.test(path))
+  if (
+    path === '/' ||
+    path === '/en' ||
+    path.startsWith('/en/jobs/') ||
+    /^\/(vacancies|companies)(\/[^/]+)?$/.test(path)
+  )
     return { name: 'pages', minute: 240, hour: 3000 };
   return null;
 }

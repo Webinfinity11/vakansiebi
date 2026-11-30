@@ -5,7 +5,10 @@ import { safeEmail } from '../application-contact';
 import {
   authoredReply,
   explicitRemoval,
+  negatedRemoval,
+  providerUnsubscribe,
   removalSender,
+  removalTokenIn,
 } from '../employer-opt-out';
 import { emailLayout } from '../email-layout';
 import { db, transaction } from './db';
@@ -30,6 +33,24 @@ export async function employerNamesForEmail(email: string) {
   ].slice(0, 20);
 }
 
+// The company of the vacancy our signed e-mail was about; the click may come from any address.
+export async function companyNamesForClaim(claim: { job: string; email: string }) {
+  const job = (
+    await db().query("SELECT draft->>'company' company FROM jobs WHERE id=$1", [
+      claim.job,
+    ])
+  ).rows[0];
+  if (job?.company) return [job.company as string];
+  const stored = (
+    await db().query(
+      'SELECT company_names FROM employer_suppressions WHERE email=$1',
+      [claim.email],
+    )
+  ).rows[0];
+  if (stored?.company_names?.length) return stored.company_names as string[];
+  return employerNamesForEmail(claim.email);
+}
+
 function confirmationEmail(email: string, messageId: string | null) {
   const text =
     'გამარჯობა,\n\nთქვენი მოთხოვნა შესრულებულია: თქვენი კომპანიის ვაკანსიები JOBX-დან ამოღებულია. ისინი აღარ გამოჩნდება ძიებაში და მათზე განაცხადების გაგზავნა შეჩერებულია.\n\nთქვენი კომპანიის ახალი ვაკანსიებიც აღარ განთავსდება ჩვენს პლატფორმაზე. ბლოკირებას მხოლოდ თქვენი თანხმობის შემდეგ მოვხსნით.\n\nპატივისცემით,\nJOBX-ის გუნდი';
@@ -51,7 +72,11 @@ function confirmationEmail(email: string, messageId: string | null) {
   };
 }
 
-export async function approveRemovalRequest(id: string, actor = 'admin') {
+export async function approveRemovalRequest(
+  id: string,
+  actor = 'admin',
+  options: { companyNames?: string[]; blockEmail?: string } = {},
+) {
   const result = await transaction(async (c) => {
     const row = (
       await c.query(
@@ -63,14 +88,15 @@ export async function approveRemovalRequest(id: string, actor = 'admin') {
     if (row.status === 'removed') return { id: row.id, removed: true };
     if (row.status !== 'review')
       throw new ApiError('მოთხოვნა უკვე დამუშავებულია');
-    if (!row.company_names.length)
-      throw new ApiError(
-        'გამგზავნი ვაკანსიას ვერ დაუკავშირდა — კომპანია ხელით გადაამოწმე და დაბლოკე',
-      );
+    const companyNames = options.companyNames?.length
+      ? [...new Set(options.companyNames.map((n) => n.trim()).filter(Boolean))]
+      : (row.company_names as string[]);
+    if (!companyNames.length)
+      throw new ApiError('აირჩიე კომპანია, რომლის ვაკანსიებიც უნდა ამოიღო');
     const suppression = await suppressEmployer(
       {
-        email: row.sender,
-        companyNames: row.company_names,
+        email: options.blockEmail || row.sender,
+        companyNames,
         reason: 'დამსაქმებლის მოთხოვნით',
         evidence: row.excerpt,
       },
@@ -78,9 +104,14 @@ export async function approveRemovalRequest(id: string, actor = 'admin') {
       c,
     );
     await c.query(
-      `UPDATE employer_removal_requests SET status='removed',suppression_id=$2,processed_at=now(),
+      `UPDATE employer_removal_requests SET status='removed',suppression_id=$2,processed_at=now(),company_names=$4,
       confirmation=$3,confirmation_status='pending',note='ვაკანსიები ამოღებულია; მომავალი იმპორტი დაბლოკილია' WHERE id=$1`,
-      [row.id, suppression.id, confirmationEmail(row.sender, row.message_id)],
+      [
+        row.id,
+        suppression.id,
+        confirmationEmail(row.sender, row.message_id),
+        companyNames,
+      ],
     );
     return { id: row.id as string, removed: true };
   });
@@ -97,16 +128,23 @@ export async function recordRemovalRequest(input: {
   text: string;
   authenticated: boolean;
   companyNames?: string[];
+  // Set when a valid signed token from our e-mail identified the request.
+  token?: { explicit: boolean; blockEmail: string };
 }) {
   const sender = safeEmail(input.sender)?.toLowerCase();
   if (!sender) throw new ApiError('გამგზავნის მისამართი არასწორია');
-  const excerpt = authoredReply(input.text || input.subject || '');
-  const unsubscribeSubject = /^(?:re:\s*)?unsubscribe(?:\s+jobx)?\s*$/i.test(
-    input.subject || '',
-  );
+  // Never keep the signed token itself in the admin-visible text.
+  const scrub = (v: string) => v.replace(/eyJ[\w-]{30,}\.[\w-]{43}/g, '').trim();
+  const excerpt = scrub(authoredReply(input.text || input.subject || ''));
+  const unsubscribeSubject =
+    /^(?:re:\s*)?unsubscribe(?:\s+jobx)?(?:\s+eyJ[\w.-]+)?\s*$/i.test(
+      input.subject || '',
+    );
   const explicit =
     input.source !== 'email' ||
+    !!input.token?.explicit ||
     explicitRemoval(input.text) ||
+    providerUnsubscribe(input.subject || '', input.text) ||
     (unsubscribeSubject && !authoredReply(input.text));
   const review =
     explicit ||
@@ -127,18 +165,18 @@ export async function recordRemovalRequest(input: {
         input.messageId || null,
         sender,
         input.source,
-        (input.subject || '').slice(0, 500),
+        scrub(input.subject || '').slice(0, 500),
         excerpt,
         names,
         review ? 'review' : 'ignored',
         !review
           ? 'ამოღების მოთხოვნა არ არის'
           : !explicit
-            ? 'მოთხოვნის მნიშვნელობა შესამოწმებელია'
+            ? 'წერილში ამოღების მკაფიო თხოვნა ვერ ვიპოვეთ — წაიკითხე ტექსტი.'
             : !input.authenticated
-              ? 'გამგზავნის ავთენტურობა შესამოწმებელია'
+              ? 'გამგზავნის მისამართი ვერ დადასტურდა — შეიძლება ყალბი იყოს.'
               : !names.length
-                ? 'გამგზავნი ცნობილ დამსაქმებელს ვერ დაუკავშირდა'
+                ? 'ეს მისამართი ჩვენს არცერთ ვაკანსიას არ უკავშირდება — აირჩიე კომპანია.'
                 : 'მოთხოვნა მიღებულია',
       ],
     )
@@ -160,6 +198,7 @@ export async function recordRemovalRequest(input: {
         : input.source === 'link'
           ? 'employer-link'
           : 'admin',
+      input.token ? { blockEmail: input.token.blockEmail } : {},
     );
   return { id: row.id as string };
 }
@@ -199,14 +238,34 @@ export async function processReceivedRemoval(
     typeof mail.text === 'string'
       ? mail.text
       : load(String(mail.html || '').slice(0, 200000)).text();
+  const subject = typeof mail.subject === 'string' ? mail.subject : '';
+  // Our signed token (mailto subject, or quoted/forwarded original) proves the
+  // request is about our e-mail to that employer, whichever address sent it.
+  const subjectToken = removalTokenIn(subject);
+  const found =
+    subjectToken ||
+    removalTokenIn(
+      [text, String(mail.html || ''), String(mail.headers?.['in-reply-to'] || '')]
+        .join('\n')
+        .slice(0, 400000),
+    );
   return recordRemovalRequest({
     sourceId: `resend:${emailId}`,
     messageId: mail.message_id,
     sender,
     source: 'email',
-    subject: mail.subject,
+    subject,
     text,
-    authenticated,
+    authenticated: authenticated || !!found,
+    ...(found
+      ? {
+          companyNames: await companyNamesForClaim(found.claim),
+          token: {
+            explicit: !!subjectToken && !negatedRemoval(text),
+            blockEmail: found.claim.email,
+          },
+        }
+      : {}),
   });
 }
 

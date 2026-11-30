@@ -112,3 +112,12 @@ void test('only the four kinds exist; nothing identifying can be passed as a kin
   for (const kind of ['ip', 'session', 'user', '', null, 'SEARCH'])
     assert.equal(normalizeEvent(kind, 'მოლარე'), null, String(kind));
 });
+
+void test('a blog read is stored by slug; anything else is refused', () => {
+  assert.deepEqual(normalizeEvent('blog', 'yalbi-vakansiis-amotsnoba'), {
+    kind: 'blog',
+    value: 'yalbi-vakansiis-amotsnoba',
+  });
+  for (const value of ['', 'Yalbi', 'a b', '-x', 'x--y', 'ყალბი', 'a'.repeat(81)])
+    assert.equal(normalizeEvent('blog', value), null, value);
+});

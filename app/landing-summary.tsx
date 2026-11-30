@@ -13,7 +13,7 @@ import Link from 'next/link';
 import { landingCopy, landingName, type Landing } from '@/lib/seo-landing';
 import { factsText, type LandingFacts } from '@/lib/landing-facts';
 import { useUi } from './ui-language';
-import { englishLandingHeading } from '@/lib/ui-landings';
+import { englishLandingHeading, englishLandingSummary } from '@/lib/ui-landings';
 
 type Seed = { path: string; facts: Promise<LandingFacts | null> };
 const SeedContext = createContext<Seed | null>(null);
@@ -46,7 +46,7 @@ export function LandingSummary({
   return (
     <p className="landing-copy">
       {locale === 'en'
-        ? `${englishLandingHeading(landing)}. Compare pay, schedules and requirements in the original listings.${landing.trait === 'daily' ? ' A daily pay rate does not necessarily mean daily payment; check the payment schedule with the employer.' : ''}`
+        ? englishLandingSummary(landing)
         : landingCopy(landing)}
       <Suspense fallback={null}>
         {seed?.path === landing.path ? (

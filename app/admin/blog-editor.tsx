@@ -401,6 +401,12 @@ export function BlogEditor() {
                   { value: 'interview', label: 'გასაუბრება' },
                   { value: 'daily-pay', label: 'ანაზღაურება' },
                   { value: 'part-time', label: 'სწავლა და სამუშაო გრაფიკი' },
+                  { value: 'driver', label: 'მძღოლი' },
+                  { value: 'remote', label: 'დისტანციური სამუშაო' },
+                  { value: 'winter-season', label: 'ზამთრის სეზონი' },
+                  { value: 'courier', label: 'კურიერი' },
+                  { value: 'fake-vacancy', label: 'ყალბი ვაკანსია და უსაფრთხოება' },
+                  { value: 'salary-data', label: 'ხელფასების მონაცემები' },
                 ]}
               />
             </label>

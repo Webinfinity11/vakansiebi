@@ -1,3 +1,5 @@
+import { englishPageCopy } from '@/lib/ui-landings';
+import { languageAlternates } from '@/lib/locale-seo';
 import { UiText } from '@/app/ui-language';
 import type { Metadata } from 'next';
 import { siteName } from '@/lib/site-brand';
@@ -33,9 +35,9 @@ import './business.css';
 
 export const dynamic = 'force-dynamic';
 
-const title = `ვაკანსიის უფასო განთავსება — დამსაქმებლებისთვის | ${siteName}`;
+const title = `ვაკანსიის უფასო განთავსება დამსაქმებლებისთვის – ${siteName}`;
 const description =
-  'ვაკანსიის უფასო განთავსება ჯობიქსზე რეგისტრაციის გარეშე. კომპანიის ანგარიშით მართე კანდიდატები, CV ბაზა და გუნდი, შეადარე სტანდარტული, VIP და სუპერ VIP პირობები.';
+  'ვაკანსიის უფასო განთავსება JOBX-ზე რეგისტრაციის გარეშე. კომპანიის ანგარიშით მართე კანდიდატები, CV ბაზა და გუნდი, შეადარე სტანდარტული, VIP და სუპერ VIP პირობები.';
 
 /* Live figures only. A small number reads worse than none, so each one appears
    only once it is large enough to say something about the site. */
@@ -83,7 +85,10 @@ const workspaceFeatures = [
 export const metadata: Metadata = {
   title,
   description,
-  alternates: { canonical: `${siteUrl}/business` },
+  alternates: {
+    canonical: `${siteUrl}/business`,
+    languages: languageAlternates('/business'),
+  },
   robots: { index: true, follow: true },
   openGraph: {
     title,
@@ -220,11 +225,7 @@ export default async function BusinessPage() {
         }}
       />
       <div className="business-beta-bar" role="note">
-        <UiText>
-          {
-            'კომპანიის სივრცე სატესტო რეჟიმში მუშაობს.'
-          }
-        </UiText>
+        <UiText>{'კომპანიის სივრცე სატესტო რეჟიმში მუშაობს.'}</UiText>
       </div>
       <PublicHeader />
       <main className="business-main">
@@ -237,10 +238,10 @@ export default async function BusinessPage() {
               </span>
             </div>
             <h1 id="business-title">
-              <UiText>ვაკანსიის განთავსება</UiText>
+              <UiText english={englishPageCopy.business.heading}>ვაკანსიის განთავსება</UiText>
             </h1>
             <p>
-              <UiText>
+              <UiText english={englishPageCopy.business.intro}>
                 {
                   'განათავსეთ ვაკანსია უფასოდ და რეგისტრაციის გარეშე. კომპანიის ანგარიშით კი კანდიდატებს, CV-ებსა და გუნდის მუშაობას ერთ სივრცეში მართავთ.'
                 }

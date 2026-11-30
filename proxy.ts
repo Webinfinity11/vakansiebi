@@ -20,6 +20,9 @@ export async function proxy(request: NextRequest) {
 export const config = {
   matcher: [
     '/',
+    '/en',
+    '/en/business',
+    '/en/jobs/:path*',
     '/vacancies/:path*',
     '/companies/:path*',
     '/cv',

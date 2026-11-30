@@ -1,21 +1,26 @@
 import Link from 'next/link';
 import { ArrowLeft, ArrowUpRight } from 'lucide-react';
-import { type BlogPost, blogReadingMinutes } from '@/lib/blog';
+import { type BlogPost, blogViewsLabel } from '@/lib/blog';
 import { breadcrumbs, jsonLd, siteUrl, shareImage } from '@/lib/seo';
 import { siteName } from '@/lib/site-brand';
 import { UiText } from '@/app/ui-language';
 import { BlogCover } from './blog-cover';
+import { BlogViewTracker } from './blog-view-tracker';
 import { LocalDate } from '@/app/local-text';
 
 export function BlogArticleView({
   post,
   preview = false,
+  views,
 }: {
   post: BlogPost;
   preview?: boolean;
+  views?: number;
 }) {
+  const viewsLabel = preview ? null : blogViewsLabel(views);
   return (
     <main className="blog-article-main">
+      {!preview && <BlogViewTracker slug={post.slug} />}
       {!preview && (
         <script
           type="application/ld+json"
@@ -65,10 +70,13 @@ export function BlogArticleView({
           </div>
           <header>
             <span className="blog-category">
-              <UiText>{post.category}</UiText> ·{' '}
-              <UiText values={[blogReadingMinutes(post)]}>
-                {'{0} წთ წასაკითხად'}
-              </UiText>
+              <UiText>{post.category}</UiText>
+              {viewsLabel && (
+                <>
+                  {' · '}
+                  <UiText values={[viewsLabel]}>{'{0} ნახვა'}</UiText>
+                </>
+              )}
             </span>
             <h1>{post.title}</h1>
             {!preview && (

@@ -47,7 +47,17 @@ assert.match(robots.text, /Sitemap:\s*https:\/\/jobx\.ge\/sitemap\.xml/i);
 const index = await read('/sitemap.xml', true);
 assert.match(index.text, /<sitemapindex\b/);
 const leaves = locations(index.text);
-assert.equal(leaves.length, 4, 'four sitemap sections');
+assert.deepEqual(
+  leaves.map((leaf) => new URL(leaf).pathname).sort(),
+  [
+    '/sitemap-categories.xml',
+    '/sitemap-companies.xml',
+    '/sitemap-content.xml',
+    '/sitemap-jobs.xml',
+    '/sitemap-pages.xml',
+  ],
+  'the five sitemap sections',
+);
 let companies = [],
   vacancies = [];
 for (const leaf of leaves) {

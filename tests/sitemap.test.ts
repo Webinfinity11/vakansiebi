@@ -43,8 +43,7 @@ void test('search crawlers skip vacancy images while social previews keep wildca
       ...imagePaths,
     ]);
   }
-  for (const path of imagePaths)
-    assert.ok(!wildcard.disallow?.includes(path));
+  for (const path of imagePaths) assert.ok(!wildcard.disallow?.includes(path));
 });
 
 void test('vacancy sitemap omits titles with no slug and preserves normal entries', () => {
@@ -310,6 +309,7 @@ void test('categories sitemap omits unverified landings when the stored counts a
     const body = await fresh.text();
     assert.equal(fresh.headers.get('Cache-Control'), sitemapCacheControl);
     assert.equal(body.match(/<loc>/g)?.length, 1);
+    assert.doesNotMatch(body, /hreflang="en"/);
     assert.doesNotMatch(body, /<lastmod>/);
     rows = [{ ...row, computed_at: new Date() }];
     clearLandingCountsCache();
@@ -318,6 +318,11 @@ void test('categories sitemap omits unverified landings when the stored counts a
       body,
       'refreshing unchanged counts does not change sitemap metadata',
     );
+    rows = [{ ...row, count: 50 }];
+    clearLandingCountsCache();
+    const bilingual = await (await categoriesGET()).text();
+    assert.match(bilingual, /<loc>https:\/\/jobx.ge\/en\/jobs\/tbilisi<\/loc>/);
+    assert.equal(bilingual.match(/hreflang="en"/g)?.length, 2);
     for (const unavailable of [
       [],
       [{ ...row, count: 9 }],

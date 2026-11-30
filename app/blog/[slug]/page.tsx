@@ -4,6 +4,7 @@ import { siteName } from '@/lib/site-brand';
 import { siteUrl, shareImage } from '@/lib/seo';
 import { publicBlogPost } from '@/lib/server/blog';
 import { BlogArticleView } from '../article-view';
+import { blogViewCounts } from '@/lib/server/blog-views';
 
 // Database publication must become visible without a website build.
 export const dynamic = 'force-dynamic';
@@ -23,7 +24,7 @@ export async function generateMetadata({
       }
     : shareImage;
   return {
-    title: `${post.title} | ${siteName}`,
+    title: `${post.title} – ${siteName}`,
     description: post.description,
     alternates: { canonical: `${siteUrl}/blog/${post.slug}` },
     openGraph: {
@@ -52,5 +53,6 @@ export default async function BlogArticle({
 }) {
   const post = await publicBlogPost((await params).slug);
   if (!post) notFound();
-  return <BlogArticleView post={post} />;
+  const views = await blogViewCounts([post.slug]);
+  return <BlogArticleView post={post} views={views[post.slug]} />;
 }

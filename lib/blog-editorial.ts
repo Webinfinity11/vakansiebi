@@ -5,7 +5,7 @@ import { blogCovers } from './blog-covers';
 const prose = (min: number, max: number) => z.string().trim().min(min).max(max);
 export const articleDraftSchema = z
   .object({
-    coverKey: z.enum(['none', 'cv', 'interview', 'daily-pay', 'part-time']),
+    coverKey: z.enum(['none', 'cv', 'interview', 'daily-pay', 'part-time', 'driver', 'remote', 'winter-season', 'courier', 'fake-vacancy', 'salary-data']),
     slug: z
       .string()
       .regex(/^[a-z][a-z0-9]*(?:-[a-z0-9]+)*$/)

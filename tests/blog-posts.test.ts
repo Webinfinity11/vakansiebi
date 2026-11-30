@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { existsSync } from 'node:fs';
 import { join } from 'node:path';
-import { blogPosts, blogCoversReady, type BlogPost } from '../lib/blog';
+import { blogPosts, blogCoversReady, blogViewsLabel, type BlogPost } from '../lib/blog';
 import { blogRound202611 } from '../lib/blog-round-2026-11';
 import { editablePost, validateEditableArticle } from '../lib/blog-manual';
 
@@ -72,4 +72,12 @@ test('November 2026 posts fit the editorial rules', () => {
       blogRound202611.some((p) => p.slug === slug),
       slug,
     );
+});
+
+void test('read counts appear only from ten reads, grouped for Georgian', () => {
+  assert.equal(blogViewsLabel(undefined), null);
+  assert.equal(blogViewsLabel(9), null);
+  assert.equal(blogViewsLabel(10), '10');
+  assert.equal(blogViewsLabel(1240), '1240');
+  assert.match(blogViewsLabel(12400) ?? '', /^12\s400$/u);
 });

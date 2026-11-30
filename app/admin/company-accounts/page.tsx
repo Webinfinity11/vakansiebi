@@ -6,7 +6,7 @@ import { CompanyAccounts } from './accounts';
 import '../admin.css';
 export const dynamic = 'force-dynamic';
 export const metadata: Metadata = {
-  title: 'კომპანიის ანგარიშები | ჯობიქსი',
+  title: 'კომპანიის ანგარიშები – JOBX',
   robots: { index: false, follow: false },
 };
 export default async function AccountsPage() {

@@ -12,9 +12,9 @@ import { siteSocialProfiles, siteName, siteAlternateNames } from './site-brand';
 import { invoiceContact } from './billing';
 
 export const siteUrl = 'https://jobx.ge';
-export const homeTitle = `${siteName} — ვაკანსიები საქართველოში`;
+export const homeTitle = `ვაკანსიები საქართველოში – ${siteName}`;
 export const homeDescription =
-  'ვაკანსიები თბილისში, ბათუმში, ქუთაისსა და სხვა ქალაქებში. ჯობიქსზე მოძებნე სამსახური პროფესიის, ხელფასისა და გრაფიკის მიხედვით, დისტანციურადაც.';
+  'ვაკანსიები თბილისში, ბათუმში, ქუთაისსა და სხვა ქალაქებში. JOBX-ზე მოძებნე სამსახური პროფესიის, ხელფასისა და გრაფიკის მიხედვით, დისტანციურადაც.';
 /* The picture a messenger shows for any page of the site, built by
    scripts/build-og-image.ts. Every page that writes its own openGraph block has
    to name it: a page-level block replaces the layout's, images and all, which is

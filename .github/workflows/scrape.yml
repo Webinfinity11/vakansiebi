@@ -4,6 +4,10 @@ on:
     # Every three hours from 07:17 to 22:17 Tbilisi time (UTC+4). Georgian boards post in the
     # daytime; the two night runs found almost nothing and only kept the database awake.
     - cron: '17 3-18/3 * * *'
+    # GitHub drops many scheduled runs. Two daytime retries per window; when the first run
+    # happened, nothing is due and the plan job ends after its one query.
+    - cron: '47 3-18/3 * * *'
+    - cron: '37 4-19/3 * * *'
   workflow_dispatch:
 permissions:
   contents: read

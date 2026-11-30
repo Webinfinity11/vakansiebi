@@ -8,7 +8,7 @@ export const dynamic = 'force-dynamic';
 function continueTo(path: string) {
   const target = path.replace(/[^a-zA-Z0-9/?=&_-]/g, '');
   return new Response(
-    `<!doctype html><meta charset="utf-8"><meta http-equiv="refresh" content="0;url=${target}"><title>ჯობიქსი</title><a href="${target}">გაგრძელება</a>`,
+    `<!doctype html><meta charset="utf-8"><meta http-equiv="refresh" content="0;url=${target}"><title>JOBX</title><a href="${target}">გაგრძელება</a>`,
     {
       headers: {
         'content-type': 'text/html; charset=utf-8',

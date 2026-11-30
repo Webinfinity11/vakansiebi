@@ -10,7 +10,7 @@ export default function NotFound() {
     <div className="board-shell not-found-shell">
       <PublicHeader />
       {/* A title must be plain text; a component inside it printed [object Object]. */}
-      <title>{`გვერდი ვერ მოიძებნა | ${siteName}`}</title>
+      <title>{`გვერდი ვერ მოიძებნა – ${siteName}`}</title>
       <TrackOnce code="not_found" />
       <main className="not-found-main">
         <section className="not-found-card ds-appear">

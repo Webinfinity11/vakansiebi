@@ -16,6 +16,7 @@ import {
   previewEmployerRemoval,
   releaseEmployer,
   removedVacancies,
+  searchRemovalCompanies,
   suppressEmployer,
 } from '@/lib/server/employer-removals';
 
@@ -24,6 +25,11 @@ export async function GET(request: Request) {
   try {
     await requireAdmin();
     const params = new URL(request.url).searchParams;
+    if (params.has('companies'))
+      return Response.json(
+        await searchRemovalCompanies(params.get('companies') || ''),
+        { headers: { 'Cache-Control': 'private, no-store' } },
+      );
     if (params.get('preview') === '1') {
       return Response.json(
         await previewEmployerRemoval({
@@ -82,7 +88,15 @@ export async function POST(request: Request) {
       const { id } = z.object({ id: z.uuid() }).parse(input);
       if (action.action === 'release') result = await releaseEmployer(id);
       else if (action.action === 'approve') {
-        result = await approveRemovalRequest(id);
+        const { companyNames } = z
+          .object({
+            companyNames: z
+              .array(z.string().trim().min(1).max(300))
+              .max(20)
+              .optional(),
+          })
+          .parse(input);
+        result = await approveRemovalRequest(id, 'admin', { companyNames });
         after(() => deliverRemovalConfirmations(id).then(() => {}));
       } else {
         await db().query(

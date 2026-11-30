@@ -7,7 +7,7 @@ export function contentMetadata(
   heading: string,
   description: string,
 ): Metadata {
-  const title = `${heading} | ${siteName}`;
+  const title = `${heading} – ${siteName}`;
   return {
     title,
     description,

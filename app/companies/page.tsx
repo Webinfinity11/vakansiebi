@@ -36,7 +36,7 @@ const canonical = `${siteUrl}/companies`;
 
 export async function generateMetadata(): Promise<Metadata> {
   const companies = await read();
-  const title = `კომპანიები და მათი აქტიური ვაკანსიები | ${siteName}`;
+  const title = `კომპანიები და მათი აქტიური ვაკანსიები – ${siteName}`;
   const description = companies?.length
     ? `${companies.length} კომპანია, რომელიც ახლა ასაქმებს: ნახე თითოეულის აქტიური ვაკანსიები ერთ გვერდზე — ${companies
         .slice(0, 3)

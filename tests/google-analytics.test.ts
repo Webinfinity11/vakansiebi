@@ -11,37 +11,37 @@ import {
 void test('GA page titles preserve SEO identity without exposing a typed search', () => {
   const page = analyticsPage('https://jobx.ge/?q=private@example.com')!;
   assert.equal(
-    analyticsTitle(page, '„private@example.com“ — ვაკანსიები | JOBX'),
-    'ჯობიქსი — ვაკანსიები საქართველოში',
+    analyticsTitle(page, '„private@example.com“ — ვაკანსიები – JOBX'),
+    'ვაკანსიები საქართველოში – JOBX',
   );
   assert.equal(
     analyticsTitle('https://jobx.ge/?salaryPeriod=day', 'old browser title'),
-    'ვაკანსიები დღიური ანაზღაურებით | ჯობიქსი',
+    'ვაკანსიები დღიური ანაზღაურებით – JOBX',
   );
   assert.equal(
     analyticsTitle(
       'https://jobx.ge/companies/tibisi',
-      'თიბისის ვაკანსიები | JOBX',
+      'თიბისის ვაკანსიები – JOBX',
     ),
-    'თიბისის ვაკანსიები | JOBX',
+    'თიბისის ვაკანსიები – JOBX',
   );
 });
 
 void test('unfinished route metadata stays pending and timeout titles contain no private data', () => {
   const page = 'https://jobx.ge/vacancies/example-123';
   assert.equal(analyticsTitle(page, '  '), '');
-  assert.equal(analyticsFallbackTitle(page), 'ვაკანსია | ჯობიქსი');
+  assert.equal(analyticsFallbackTitle(page), 'ვაკანსია – JOBX');
   assert.equal(
     analyticsFallbackTitle('https://jobx.ge/companies/tibisi'),
-    'კომპანიის ვაკანსიები | ჯობიქსი',
+    'კომპანიის ვაკანსიები – JOBX',
   );
   assert.equal(
     analyticsFallbackTitle('https://jobx.ge/cv'),
-    'CV-ის შექმნა | ჯობიქსი',
+    'CV-ის შექმნა – JOBX',
   );
   assert.equal(
     analyticsFallbackTitle('https://jobx.ge/?q=private@example.com'),
-    'ჯობიქსი — ვაკანსიები საქართველოში',
+    'ვაკანსიები საქართველოში – JOBX',
   );
 });
 

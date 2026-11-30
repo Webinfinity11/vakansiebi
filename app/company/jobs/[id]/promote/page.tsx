@@ -6,7 +6,7 @@ import { companyJobs } from '@/lib/server/company-jobs';
 import { Promote } from './promote';
 
 export const dynamic = 'force-dynamic';
-export const metadata: Metadata = { title: 'წინ წამოწევა | ჯობიქსი', robots: { index: false, follow: false } };
+export const metadata: Metadata = { title: 'წინ წამოწევა – JOBX', robots: { index: false, follow: false } };
 
 export default async function PromotePage({ params }: { params: Promise<{ id: string }> }) {
   if (process.env.COMPANY_PORTAL_ENABLED !== 'true') redirect('/company');

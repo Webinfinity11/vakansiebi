@@ -10,6 +10,7 @@ import { vacancySchema } from '../vacancy-schema';
 import { fingerprint } from '../../worker/adapters';
 import { classify } from '../../worker/categories';
 import { readSubmissionLogo, storeSubmissionLogo } from './submission-logos';
+import { queueAdminSubmission } from './admin-notifications';
 
 export async function priorSubmission(
   requestId: string,
@@ -156,6 +157,15 @@ export async function submitJob(
           })
         : undefined;
     if (owner?.questions) await saveJobQuestions(c, id, owner.questions);
+    // Same transaction as the vacancy: every accepted submission gets exactly one
+    // message to the owner (a retry finds `prior` above and never reaches here).
+    await queueAdminSubmission(c, id, {
+      title: draft.title,
+      company: draft.company,
+      city: draft.city,
+      placement: data.placement,
+      fromAccount: !!owner,
+    });
     return { id, received: true, ...(invoiceUrl ? { invoiceUrl } : {}) };
   });
 }

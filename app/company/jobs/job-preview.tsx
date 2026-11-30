@@ -6,7 +6,7 @@ import { submissionVacancy } from '@/lib/job-submission';
 import { qualityHints } from '@/lib/company-job-steps';
 export type JobPreviewProfile = { name: string; logoUrl: string; description: string; benefits: string[]; whyUs: string };
 // The public form (no account) shows the same card; it has no company page to link or attach.
-export function JobPreview({ form, profile, importedSalary, variant = 'company', t = (text: string) => text }: { form: CompanyJobForm; profile: JobPreviewProfile; importedSalary?: string; variant?: 'company' | 'public'; t?: (text: string, values?: string[]) => string }) {
+export function JobPreview({ form, profile, importedSalary, variant = 'company', t = (text: string, values: string[] = []) => text.replace(/\{(\d+)\}/g, (match, i) => values[Number(i)] ?? match) }: { form: CompanyJobForm; profile: JobPreviewProfile; importedSalary?: string; variant?: 'company' | 'public'; t?: (text: string, values?: string[]) => string }) {
   const company = variant === 'company';
   const vacancy = submissionVacancy({ ...form, placement: form.placement ?? 'standard', requestId: '00000000-0000-4000-8000-000000000001', billingEmail: '', company: profile.name, notificationEmail: '', logo: '', consent: true, fax: '' }, 'preview', profile.logoUrl);
   const deadlineLabel = visibleJobDeadline(vacancy.deadline);

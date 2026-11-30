@@ -4,6 +4,7 @@ import { apiError, checkOrigin, readBody } from '@/lib/server/auth';
 import { requireCompanyRole } from '@/lib/server/company-auth';
 import { companyJobs, changeCompanyJob } from '@/lib/server/company-jobs';
 import { deliverInvoiceEmailsAfterResponse } from '@/lib/server/invoice-email-after';
+import { deliverAdminSubmissionAfterResponse } from '@/lib/server/admin-submission-after';
 export const dynamic = 'force-dynamic';
 export async function GET() {
   try {
@@ -31,6 +32,8 @@ export async function POST(req: Request) {
     );
     // A submitted paid placement queues its invoice: send it now, not at the next cron.
     deliverInvoiceEmailsAfterResponse();
+    // A new vacancy queues the owner's message in the same transaction.
+    deliverAdminSubmissionAfterResponse();
     return Response.json(result, {
       headers: { 'Cache-Control': 'private, no-store' },
     });

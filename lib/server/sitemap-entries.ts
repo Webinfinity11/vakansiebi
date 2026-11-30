@@ -1,3 +1,5 @@
+import { englishLandingIndexable } from '../locale-seo';
+import { bilingualEntries } from '../sitemap';
 import { siteUrl } from '../seo';
 import { eligibleLandings, landingFor, landingPath } from '../seo-landing';
 import { vacancyPath, vacancySlug } from '../vacancy-navigation';
@@ -20,26 +22,30 @@ export function pagesEntries() {
     '/about',
     '/help',
     '/contact',
+    '/terms',
+    '/privacy',
     '/salaries',
-  ].map((path) => ({
-    url: `${siteUrl}${path}`,
-  }));
+  ].flatMap((path) =>
+    path === '/' || path === '/business'
+      ? bilingualEntries(path)
+      : [{ url: `${siteUrl}${path}` }],
+  );
 }
 
 export async function searchesEntries() {
   const { rows: counts } = await readLandingSnapshot();
   const rows = eligibleLandings(counts);
   if (!rows.length) throw new Error('No eligible landing counts');
-  const paths = rows
-    .map(({ category, city, trait, role, subcategory }) =>
-      landingPath({ category, city, trait, role, subcategory }),
-    )
-    // The same guard the page itself uses, so a listed address is an indexable one.
-    .filter(
-      (path) => !!landingFor(new URLSearchParams(path.split('?')[1] || '')),
-    );
-  // A census refresh time does not tell us when this page's content changed.
-  return [...new Set(paths)].sort().map((path) => ({ url: siteUrl + path }));
+  // Each language has its own publication floor; never emit hreflang to a
+  // noindex English counterpart of a valid Georgian landing.
+  const entries = rows.flatMap((row) => {
+    const path = landingPath(row);
+    if (!landingFor(new URLSearchParams(path.split('?')[1] || ''))) return [];
+    return bilingualEntries(path, englishLandingIndexable(row.count));
+  });
+  return [...new Map(entries.map((entry) => [entry.url, entry])).values()].sort(
+    (a, b) => a.url.localeCompare(b.url),
+  );
 }
 
 export async function vacanciesEntries() {
@@ -48,13 +54,15 @@ export async function vacanciesEntries() {
 }
 
 export function vacancySitemapEntries(vacancies: readonly DatedVacancy[]) {
-  return vacancies
-    // Titles with no URL slug have no indexable vacancy page.
-    .filter(({ title }) => vacancySlug(title) !== '')
-    .map(({ id, title, lastModified }) => ({
-      url: siteUrl + vacancyPath({ id, title }),
-      lastModified,
-    }));
+  return (
+    vacancies
+      // Titles with no URL slug have no indexable vacancy page.
+      .filter(({ title }) => vacancySlug(title) !== '')
+      .map(({ id, title, lastModified }) => ({
+        url: siteUrl + vacancyPath({ id, title }),
+        lastModified,
+      }))
+  );
 }
 
 export async function companiesEntries() {

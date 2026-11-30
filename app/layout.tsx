@@ -17,6 +17,7 @@ import './featured-vacancies.css';
 // Last: the design system settles colours, controls and buttons for every page.
 import './design-system.css';
 import { themeScript } from '@/lib/theme';
+import { LocaleDocument } from './locale-document';
 import { UiLanguageProvider } from './ui-language';
 import { InstallAppProvider } from './install-app';
 import './install-app.css';
@@ -53,7 +54,7 @@ export default function RootLayout({
   children,
 }: Readonly<{ children: React.ReactNode }>) {
   return (
-    <html lang="ka" suppressHydrationWarning>
+    <LocaleDocument>
       <head>
         <link
           rel="preload"
@@ -80,6 +81,6 @@ export default function RootLayout({
           <SiteTracking />
         </Suspense>
       </body>
-    </html>
+    </LocaleDocument>
   );
 }

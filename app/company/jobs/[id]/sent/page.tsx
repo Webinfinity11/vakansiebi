@@ -12,7 +12,7 @@ import '../../job-wizard.css';
 import './sent.css';
 
 export const dynamic = 'force-dynamic';
-export const metadata: Metadata = { title: 'ვაკანსია | ჯობიქსი', robots: { index: false, follow: false } };
+export const metadata: Metadata = { title: 'ვაკანსია – JOBX', robots: { index: false, follow: false } };
 export default async function SentJobPage({ params, searchParams }: {
   params: Promise<{ id: string }>;
   searchParams: Promise<{ edit?: string | string[] }>;

@@ -1,6 +1,7 @@
 import { apiError, ApiError, checkOrigin } from '@/lib/server/auth';
 import { clientKey, rateLimit } from '@/lib/server/rate-limit';
 import { priorSubmission, submitJob } from '@/lib/server/job-submissions';
+import { deliverAdminSubmissionAfterResponse } from '@/lib/server/admin-submission-after';
 import { submissionSchema } from '@/lib/job-submission';
 import { z } from 'zod';
 import { after } from 'next/server';
@@ -115,6 +116,8 @@ export async function POST(req: Request) {
       );
     }
     const result = await submitJob(parsed.data, client);
+    // The owner's "new vacancy" message was queued with the vacancy itself.
+    deliverAdminSubmissionAfterResponse();
     if (result.invoiceUrl && invoiceEmailEnabled())
       after(() =>
         deliverInvoiceEmails(result.id)

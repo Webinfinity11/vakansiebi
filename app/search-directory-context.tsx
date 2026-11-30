@@ -35,7 +35,7 @@ export function DirectoryLinks({
   links: { path: string; label: string }[];
   limit?: number;
 }) {
-  const { ui } = useUi();
+  const { ui, localHref } = useUi();
   /* The name alone. A count beside every link turns a short list of places to
      go into a table of numbers to compare, and the number is stale the moment
      a vacancy expires. */
@@ -43,7 +43,7 @@ export function DirectoryLinks({
     <ul>
       {items.map(({ path, label }) => (
         <li key={path}>
-          <Link href={path} prefetch={false}>
+          <Link href={localHref(path)} prefetch={false}>
             <UiLandingLinkLabel path={path} label={label} />
           </Link>
         </li>
