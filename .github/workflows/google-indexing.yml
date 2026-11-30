@@ -21,10 +21,16 @@ jobs:
           PGSSLROOTCERT: system
         run: |
           command -v psql >/dev/null || sudo apt-get install -y -q postgresql-client >/dev/null
-          pending=$(psql "$PGDATABASE" -X -Atc "SELECT EXISTS(SELECT 1 FROM google_indexing_queue
+          # Google's 200 a day, or vacancies changed since IndexNow (Bing) last ran.
+          pending=$(psql "$PGDATABASE" -X -Atc "SELECT (EXISTS(SELECT 1 FROM google_indexing_queue
             WHERE status='pending' AND available_at<=now() AND (locked_until IS NULL OR locked_until<now()))
             AND COALESCE((SELECT requests FROM google_indexing_daily
-              WHERE day=(now() AT TIME ZONE 'America/Los_Angeles')::date),0)<200")
+              WHERE day=(now() AT TIME ZONE 'America/Los_Angeles')::date),0)<200)
+            OR EXISTS(SELECT 1 FROM google_indexing_queue q,
+              COALESCE((SELECT (value->>'since')::timestamptz FROM notification_state
+                WHERE key='indexnow'),now()-interval '1 day') AS since
+              WHERE q.status<>'cancelled' AND (q.created_at>since
+                OR (q.updated_at>since AND q.attempts=0 AND q.last_error IS NULL)))")
           echo "pending=$pending" >> "$GITHUB_OUTPUT"
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
         if: steps.due.outputs.pending == 't'
