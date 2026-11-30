@@ -198,6 +198,10 @@
 .blog-article-main .blog-next a {
   height: auto;
   min-height: 44px;
+  /* A long link label wraps on a phone instead of widening the page. */
+  max-width: 100%;
+  white-space: normal;
+  text-align: left;
 }
 @media (max-width: 900px) {
   .blog-grid {

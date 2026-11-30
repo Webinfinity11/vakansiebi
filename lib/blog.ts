@@ -1,4 +1,5 @@
 import { blogGuides } from './blog-guides';
+import { blogRound202611 } from './blog-round-2026-11';
 
 export type BlogParagraph = {
   text: string;
@@ -27,8 +28,22 @@ export type BlogPost = {
   links: { label: string; href: string }[];
 };
 
+/* A written post goes public only once its cover file is in public/blog/
+   (a missing file renders as a broken image) and, for the salary post, once
+   its {{PLACEHOLDERS}} are filled. Add the slug here when both are true;
+   tests/blog-posts.test.ts checks the file and the placeholders. */
+export const blogCoversReady: ReadonlySet<string> = new Set<string>([
+  'mdzgholis-vakansia-kategoria-da-sabutebi',
+  'distantsiuri-samushao-saqartveloshi',
+  'zamtris-sezonuri-samushao-gudauri-bakuriani',
+  'kurierad-mushaoba-ra-gadaamotsmo',
+  'yalbi-vakansiis-amotsnoba',
+  'khelfasebi-vakansiebshi-2026-noemberi',
+]);
+
 /** Static article content; editorial research records stay in docs/. */
 export const blogPosts: readonly BlogPost[] = [
+  ...blogRound202611.filter((post) => blogCoversReady.has(post.slug)),
   ...blogGuides,
   {
     slug: 'dghiuri-anazghaureba-ra-gadaamotsmo',
