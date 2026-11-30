@@ -47,12 +47,35 @@ import { logoCompanyKey } from "../company-logo-identity";
 import { resolveCompanyLogos } from "./company-logos";
 import { employerPages, employerPagesIfReady } from "./employers";
 import { createPublicJobsCache, publicJobsCacheKey } from "./jobs-cache";
+import {
+  employerPagesTag,
+  expireSharedCache,
+  publicJobsTag,
+  sharedCache,
+} from "./shared-cache";
 
 const publicResponses =
   createPublicJobsCache<Awaited<ReturnType<typeof loadPublicJobs>>>();
 // Benchmarks and snapshot-write integration tests can explicitly measure a miss.
 export function clearPublicJobsCache() {
   publicResponses.clear();
+  expireSharedCache(publicJobsTag);
+  expireSharedCache(employerPagesTag);
+}
+/* Two minutes for every server instance: a new vacancy appears that much later, and the
+   database is not woken for the same listing by each instance and each visitor. */
+const sharedListingSeconds = 120;
+function loadShared(
+  key: string | null,
+  params: URLSearchParams,
+  preview: boolean,
+  options: PublicJobsOptions,
+) {
+  return key === null
+    ? loadPublicJobs(params, preview, options)
+    : sharedCache(["public-jobs-v1", key], [publicJobsTag], sharedListingSeconds, () =>
+        loadPublicJobs(params, preview, options),
+      );
 }
 type PublicJobsOptions = {
   jobIds?: readonly string[];
@@ -69,9 +92,9 @@ export async function publicJobs(
     const key = publicJobsCacheKey(params, preview, options.jobIds);
     return key === null ? null : `${revision}:${key}`;
   };
-  const answer = await publicResponses.get(
-    brandingKey(params),
-    () => loadPublicJobs(params, preview, options),
+  const key = brandingKey(params);
+  const answer = await publicResponses.get(key, () =>
+    loadShared(key, params, preview, options),
   );
   // A named profession must keep the same title matches as its landing census.
   // A zero-result role page must not quietly become jobs that mention the role
@@ -83,11 +106,12 @@ export async function publicJobs(
     )
   )
     return answer;
-  const again = (changed: URLSearchParams) =>
-    publicResponses.get(
-      brandingKey(changed),
-      () => loadPublicJobs(changed, preview, options),
+  const again = (changed: URLSearchParams) => {
+    const key = brandingKey(changed);
+    return publicResponses.get(key, () =>
+      loadShared(key, changed, preview, options),
     );
+  };
   /* A misspelt word is worth more than an empty page with a button on it: the
      correction is searched at once and the page says which word it answered,
      the way a search engine does. The reader's own text stays in the field. */

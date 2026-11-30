@@ -17,6 +17,8 @@ import { logoCompanyKey } from '../company-logo-identity';
 import { safeLogoUrl } from '../vacancy-media';
 import { resolveCompanyLogos } from './company-logos';
 import { companyLocationNames } from '../company-locations';
+import { gunzipSync, gzipSync } from 'node:zlib';
+import { employerPagesTag, sharedCache } from './shared-cache';
 
 export type EmployerName = { name: string; count: number };
 export type EmployerCandidate = {
@@ -181,11 +183,41 @@ export async function employerPageSuppressed(employer: EmployerPage) {
   return Boolean(rows[0].suppressed);
 }
 
+type EmployerRow = {
+  name: string;
+  logo: string;
+  city: string;
+  sources: string[];
+  title: string;
+  category: string;
+  ids: string[];
+};
+type EmployerDecision = { a: string; b: string; decision: string };
+
+/* The rows are the costliest read on the site (about four seconds). They are kept once for
+   every server instance, gzipped: as JSON they pass the 2 MB a shared entry may hold. */
+async function employerRows() {
+  const packed = await sharedCache(
+    ['employer-rows-v1'],
+    [employerPagesTag],
+    employerPagesTtl / 1000,
+    async () => {
+      const [{ rows }, { rows: decisions }] = await Promise.all([
+        publicRead(employerRowsSql),
+        publicRead('SELECT a,b,decision FROM employer_decisions'),
+      ]);
+      return gzipSync(JSON.stringify({ rows, decisions })).toString('base64');
+    },
+  );
+  return JSON.parse(gunzipSync(Buffer.from(packed, 'base64')).toString()) as {
+    rows: EmployerRow[];
+    decisions: EmployerDecision[];
+  };
+}
+
 async function buildEmployerPages() {
-  const [{ rows }, decisions] = await Promise.all([
-    publicRead(employerRowsSql),
-    publicRead('SELECT a,b,decision FROM employer_decisions'),
-  ]);
+  const { rows, decisions: decisionRows } = await employerRows();
+  const decisions = { rows: decisionRows };
   const root = mergedIdentities(
     decisions.rows
       .filter((d) => d.decision === 'merge')
