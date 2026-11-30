@@ -415,7 +415,7 @@ void test(
         },
       );
       await t.test(
-        'recent deliveries reserve every fifth slot for the oldest waiting job',
+        'recent deliveries reserve every twentieth slot for the oldest waiting job',
         async () => {
           await reset();
           await pool.query('TRUNCATE google_indexing_queue');
@@ -451,6 +451,57 @@ void test(
           assert.equal(delivered.length, 5);
           await pool.query('TRUNCATE google_indexing_queue');
           await removeJobs(ids);
+        },
+      );
+      await t.test(
+        'a closed vacancy is removed before newer vacancies are announced',
+        async () => {
+          await reset();
+          await pool.query('TRUNCATE google_indexing_queue');
+          const [closed, fresh] = [randomUUID(), randomUUID()];
+          const closedJob = { ...vacancy, company: `Closed fixture ${closed}` };
+          const freshJob = { ...vacancy, company: `Fresh fixture ${fresh}` };
+          await addJob(closed, closedJob);
+          await addJob(fresh, freshJob);
+          // Removals are queued by employer-removals with the page's own URL.
+          const [published] = indexingTransition(
+            closed,
+            { status: 'pending', published: null },
+            { status: 'published', published: closedJob },
+          );
+          await enqueueIndexingNotifications(
+            [{ url: published.url, type: 'URL_DELETED' }],
+            pool,
+          );
+          await enqueueIndexingNotifications(
+            indexingTransition(
+              fresh,
+              { status: 'pending', published: null },
+              { status: 'published', published: freshJob },
+            ),
+            pool,
+          );
+          // The removal was queued long ago, the new vacancy just now; a
+          // newest-first order alone would announce the new one first.
+          await pool.query(
+            "UPDATE google_indexing_queue SET created_at=now()-interval '3 days' WHERE job_id=$1",
+            [closed],
+          );
+          const delivered: { url: string; type: string }[] = [];
+          await drainIndexingQueue({
+            connection: pool,
+            settings,
+            limit: 2,
+            send: async (url, type) => {
+              delivered.push({ url, type });
+              return { status: 'sent' };
+            },
+          });
+          assert.equal(delivered[0].type, 'URL_DELETED');
+          assert.ok(delivered[0].url.includes(closed));
+          assert.equal(delivered.length, 2);
+          await pool.query('TRUNCATE google_indexing_queue');
+          await removeJobs([closed, fresh]);
         },
       );
       await t.test(

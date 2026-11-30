@@ -41,17 +41,29 @@ function completeCatalogue(): LandingCount[] {
 void test('every eligible combination can be reached from the compact footer', () => {
   const rows = completeCatalogue();
   const roots = landingLinks(rows);
-  assert.ok(
-    roots.length < 80,
-    'only single-dimension links belong in the footer',
-  );
+  for (const root of roots) {
+    const params = new URLSearchParams(root.path.split('?')[1]);
+    assert.ok(
+      ['category', 'city', 'q'].filter((key) => params.has(key)).length +
+        (['category', 'city', 'q', 'subcategory'].some((key) => params.has(key))
+          ? 0
+          : 1) ===
+        1,
+      `only single-dimension links belong in the footer: ${root.path}`,
+    );
+    assert.ok(!params.has('subcategory'), root.path);
+  }
+  // One link per field, city, condition and linked profession, never their products.
+  assert.ok(roots.length < 120, `${roots.length} footer links`);
   const reached = new Set(roots.map((row) => row.path));
   for (const path of reached) {
     const landing = landingFor(new URLSearchParams(path.slice(2)))!;
     const children = relatedLandings(landing, rows);
     assert.ok(
-      // A field: its cities, its conditions and up to eight subcategories.
-      children.length <= 40,
+      // A field: its cities, its conditions and up to eight subcategories. This
+      // catalogue gives every town twenty vacancies in every field; real towns
+      // reach only a few fields, the rest stay below minimumLandingJobs.
+      children.length <= 60,
       `${path} has too many immediate neighbours`,
     );
     assert.equal(

@@ -13,6 +13,31 @@ export const cities = [
   'ახალციხე',
   'ბორჯომი',
   'ოზურგეთი',
+  // Towns and resorts with steady vacancies (production count, 2026-11-30).
+  // Each gets a filter option and a landing page; the page is indexable only
+  // while it holds minimumLandingJobs vacancies, so a quiet season stays noindex.
+  'მარნეული',
+  'გუდაური',
+  'ბოლნისი',
+  'გურჯაანი',
+  'ხაშური',
+  'ყვარელი',
+  'ზესტაფონი',
+  'ბაკურიანი',
+  'დუშეთი',
+  'ყაზბეგი',
+  'სენაკი',
+  'ქობულეთი',
+  'გარდაბანი',
+  'ამბროლაური',
+  'ხონი',
+  'მესტია',
+  'თერჯოლა',
+  'საგარეჯო',
+  'ლაგოდეხი',
+  'სამტრედია',
+  'ხელვაჩაური',
+  'ახალქალაქი',
 ] as const;
 /** The option meaning "a city that is not in the list above", never a literal city name. */
 export const otherCity = 'სხვა';

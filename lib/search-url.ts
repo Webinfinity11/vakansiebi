@@ -21,6 +21,12 @@ const cityAliases: Record<string, string> = {
   kutaisi: 'ქუთაისი',
   kutaisshi: 'ქუთაისი',
   rustavshi: 'რუსთავი',
+  kvareli: 'ყვარელი',
+  qvareli: 'ყვარელი',
+  kazbegi: 'ყაზბეგი',
+  qazbegi: 'ყაზბეგი',
+  zestaponi: 'ზესტაფონი',
+  qobuleti: 'ქობულეთი',
 };
 
 // Old bookmarks and stored landing counts must keep resolving after a spelling fix.
