@@ -13,8 +13,10 @@
   color: var(--ds-ink);
 }
 .job-map-bar {
+  /* One row: the search box and a button that opens every other filter. */
+  position: relative;
+  z-index: 20;
   display: flex;
-  flex-wrap: wrap;
   align-items: center;
   gap: var(--ds-space-3) var(--ds-space-4);
   padding: var(--ds-space-3) var(--ds-space-5);
@@ -96,6 +98,66 @@
 }
 .job-map-search input::placeholder {
   color: var(--ds-ink-3);
+}
+/* The button that opens the filters, as tall as the search box beside it. */
+.job-map-filter-toggle {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  gap: var(--ds-space-2);
+  height: var(--ds-control-md);
+  padding: 0 var(--ds-space-3);
+  border: 1px solid var(--ds-line);
+  border-radius: var(--ds-radius-md);
+  background: var(--ds-surface);
+  color: var(--ds-ink-2);
+  font: inherit;
+  font-size: var(--ds-text-sm);
+  font-weight: 600;
+  cursor: pointer;
+  transition: border-color var(--ds-duration-fast) var(--ds-ease);
+}
+.job-map-filter-toggle:hover,
+.job-map-filter-toggle[aria-expanded='true'] {
+  border-color: var(--ds-accent);
+  color: var(--ds-ink);
+}
+.job-map-filter-toggle:focus-visible {
+  outline: none;
+  box-shadow: 0 0 0 3px var(--ds-focus);
+}
+.job-map-filter-toggle > svg.lucide {
+  width: var(--ds-icon-md);
+  height: var(--ds-icon-md);
+}
+.job-map-filter-count {
+  display: inline-grid;
+  place-items: center;
+  min-width: 20px;
+  height: 20px;
+  padding: 0 5px;
+  border-radius: var(--ds-radius-sm);
+  background: var(--ds-accent);
+  color: var(--ds-on-accent, #fff);
+  font-size: var(--ds-text-xs);
+  font-variant-numeric: tabular-nums;
+}
+/* The filters open over the top of the map, under the row, and close again. */
+.job-map-filters {
+  position: absolute;
+  top: calc(100% + 1px);
+  left: 0;
+  right: 0;
+  display: flex;
+  flex-direction: column;
+  gap: var(--ds-space-3);
+  padding: var(--ds-space-3) var(--ds-space-5) var(--ds-space-4);
+  border-bottom: 1px solid var(--ds-line);
+  background: var(--ds-surface);
+  box-shadow: var(--ds-shadow-lg);
+}
+.job-map-filters .job-map-search {
+  flex: none;
 }
 /* Filters are .ds-chip; the direction dropdown sits among them in the same pill. */
 .job-map-chips {
@@ -403,18 +465,13 @@
     max-width: none;
     height: var(--ds-control-touch);
   }
-  .job-map-chips {
-    flex-wrap: nowrap;
-    overflow-x: auto;
-    margin-inline: -16px;
-    padding: 0 16px 2px;
-    scrollbar-width: none;
+  .job-map-filters {
+    max-height: calc(100dvh - 140px);
+    overflow-y: auto;
+    padding: var(--ds-space-3) var(--ds-space-4) var(--ds-space-4);
   }
-  .job-map-chips .ds-chip,
-  .job-map-chips .choice.choice {
-    flex: none;
-    height: var(--ds-control-md);
-    min-height: var(--ds-control-md);
+  .job-map-filter-toggle {
+    height: var(--ds-control-touch);
   }
   .job-map-body {
     position: relative;

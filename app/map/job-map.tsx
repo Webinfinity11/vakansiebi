@@ -11,6 +11,7 @@ import type {
 import {
   Banknote,
   ChevronUp,
+  SlidersHorizontal,
   List,
   MapPin,
   MapPinOff,
@@ -151,6 +152,7 @@ export function JobMap() {
   const [locationError, setLocationError] = useState('');
   const [category, setCategory] = useState('');
   const [paid, setPaid] = useState(false);
+  const [filtersOpen, setFiltersOpen] = useState(false);
   const [bounds, setBounds] = useState<Bounds>(null);
   const [active, setActive] = useState<string | null>(null);
   const [hovered, setHovered] = useState<string | null>(null);
@@ -763,6 +765,30 @@ export function JobMap() {
     station ||
     group
   );
+  // The query has its own box; the button counts what is hidden behind it.
+  const activeFilters = [area.trim(), near, paid, category].filter(
+    Boolean,
+  ).length;
+  useEffect(() => {
+    if (!filtersOpen) return;
+    const close = (event: Event) => {
+      if (event instanceof KeyboardEvent) {
+        if (event.key === 'Escape') setFiltersOpen(false);
+        return;
+      }
+      const target = event.target as Element | null;
+      // The direction list opens in a layer of its own; a pick there is not a click outside.
+      if (target?.closest('.job-map-bar, .job-choice-options, [role="listbox"]'))
+        return;
+      setFiltersOpen(false);
+    };
+    document.addEventListener('keydown', close);
+    document.addEventListener('pointerdown', close);
+    return () => {
+      document.removeEventListener('keydown', close);
+      document.removeEventListener('pointerdown', close);
+    };
+  }, [filtersOpen]);
   const clearFilters = () => {
     changeSearch('q', '');
     changeSearch('place', '');
@@ -834,99 +860,122 @@ export function JobMap() {
             }}
           />
         </label>
-        <label className="job-map-search">
-          <MapPin size={16} aria-hidden="true" />
-          <input
-            type="search"
-            aria-label={ui('უბანი ან მისამართი')}
-            placeholder={ui('უბანი ან მისამართი')}
-            value={area}
-            onChange={(e) => changeSearch('place', e.target.value)}
-          />
-        </label>
-        <fieldset className="job-map-chips" aria-label={ui('ფილტრები')}>
-          <button
-            type="button"
-            className="ds-chip"
-            aria-pressed={!!near}
-            disabled={locating}
-            onClick={locateNearby}
+        <button
+          type="button"
+          className="job-map-filter-toggle"
+          aria-expanded={filtersOpen}
+          aria-controls="job-map-filters"
+          onClick={() => setFiltersOpen((v) => !v)}
+        >
+          <SlidersHorizontal aria-hidden="true" />
+          <span>{ui('ფილტრები')}</span>
+          {activeFilters > 0 && (
+            <b className="job-map-filter-count">{activeFilters}</b>
+          )}
+        </button>
+        {filtersOpen && (
+          <div
+            id="job-map-filters"
+            className="job-map-filters"
+            role="group"
+            aria-label={ui('ფილტრები')}
           >
-            <LocateFixed aria-hidden="true" />
-            {ui(locating ? 'მდებარეობა იძებნება…' : 'ჩემთან ახლოს')}
-          </button>
-          {near &&
-            [500, 1000, 3000].map((meters) => (
+            <label className="job-map-search">
+              <MapPin size={16} aria-hidden="true" />
+              <input
+                type="search"
+                aria-label={ui('უბანი ან მისამართი')}
+                placeholder={ui('უბანი ან მისამართი')}
+                value={area}
+                onChange={(e) => changeSearch('place', e.target.value)}
+              />
+            </label>
+            <fieldset className="job-map-chips" aria-label={ui('ფილტრები')}>
               <button
-                key={meters}
                 type="button"
                 className="ds-chip"
-                aria-pressed={radius === meters}
+                aria-pressed={!!near}
+                disabled={locating}
+                onClick={locateNearby}
+              >
+                <LocateFixed aria-hidden="true" />
+                {ui(locating ? 'მდებარეობა იძებნება…' : 'ჩემთან ახლოს')}
+              </button>
+              {near &&
+                [500, 1000, 3000].map((meters) => (
+                  <button
+                    key={meters}
+                    type="button"
+                    className="ds-chip"
+                    aria-pressed={radius === meters}
+                    onClick={() => {
+                      setGroup(null);
+                      setRadius(meters);
+                    }}
+                  >
+                    {ui(
+                      meters === 500 ? '500 მ' : meters === 1000 ? '1 კმ' : '3 კმ',
+                    )}
+                  </button>
+                ))}
+              {hasFilters && (
+                <button type="button" className="ds-chip" onClick={clearFilters}>
+                  <X aria-hidden="true" />
+                  {ui(' გასუფთავება')}
+                </button>
+              )}
+              <button
+                type="button"
+                className="ds-chip"
+                aria-pressed={paid}
                 onClick={() => {
-                  setGroup(null);
-                  setRadius(meters);
+                  if (!paid) trackAction('map_paid');
+                  setPaid((v) => !v);
                 }}
               >
-                {ui(
-                  meters === 500 ? '500 მ' : meters === 1000 ? '1 კმ' : '3 კმ',
-                )}
+                <Banknote aria-hidden="true" />
+                {ui('ხელფასით')}
               </button>
-            ))}
-          {hasFilters && (
-            <button type="button" className="ds-chip" onClick={clearFilters}>
-              <X aria-hidden="true" />
-              {ui(' გასუფთავება')}
-            </button>
-          )}
-          <button
-            type="button"
-            className="ds-chip"
-            aria-pressed={paid}
-            onClick={() => {
-              if (!paid) trackAction('map_paid');
-              setPaid((v) => !v);
-            }}
-          >
-            <Banknote aria-hidden="true" />
-            {ui('ხელფასით')}
-          </button>
-          <Choice
-            label={ui('ყველა მიმართულება')}
-            value={category || 'ყველა'}
-            onChange={(v) => {
-              if (v !== 'ყველა') trackAction('map_category');
-              setCategory(v === 'ყველა' ? '' : v);
-            }}
-            options={categories.map(([name]) => name)}
-          />
-          {cities.map(([name, center, zoom]) => (
-            <button
-              key={name}
-              type="button"
-              className="ds-chip"
-              aria-pressed={city === name}
-              onClick={() => {
-                pickStation('');
-                setNear(null);
-                setCity(name);
-                trackAction('map_city');
-                map.current?.easeTo({ center, zoom });
-              }}
-            >
-              <MapPin aria-hidden="true" />
-              {name}
-            </button>
-          ))}
-        </fieldset>
-        {near && (
-          <small className="job-map-location-note">
-            {ui('მანძილი პირდაპირი ხაზითაა დათვლილი.')}
-          </small>
-        )}
-        {locationError && (
-          <p className="job-map-location-note" role="alert">
-            {ui(locationError)}
-          </p>
+              <Choice
+                label={ui('ყველა მიმართულება')}
+                value={category || 'ყველა'}
+                onChange={(v) => {
+                  if (v !== 'ყველა') trackAction('map_category');
+                  setCategory(v === 'ყველა' ? '' : v);
+                }}
+                options={categories.map(([name]) => name)}
+              />
+              {cities.map(([name, center, zoom]) => (
+                <button
+                  key={name}
+                  type="button"
+                  className="ds-chip"
+                  aria-pressed={city === name}
+                  onClick={() => {
+                    pickStation('');
+                    setNear(null);
+                    setCity(name);
+                    trackAction('map_city');
+                    setFiltersOpen(false);
+                    map.current?.easeTo({ center, zoom });
+                  }}
+                >
+                  <MapPin aria-hidden="true" />
+                  {name}
+                </button>
+              ))}
+            </fieldset>
+            {near && (
+              <small className="job-map-location-note">
+                {ui('მანძილი პირდაპირი ხაზითაა დათვლილი.')}
+              </small>
+            )}
+            {locationError && (
+              <p className="job-map-location-note" role="alert">
+                {ui(locationError)}
+              </p>
+            )}
+          </div>
         )}
       </div>
 
