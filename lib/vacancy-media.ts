@@ -13,6 +13,7 @@ const logoHosts = new Set([
   'www.libertybank.ge',
   'libertybank.ge',
   'www.infobatumi.ge',
+  'psp.ge',
 ]);
 
 export function isLocalLogoUrl(value: unknown): value is string {
