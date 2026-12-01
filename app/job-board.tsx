@@ -284,15 +284,19 @@ const JobCard = memo(function JobCard({
               </span>
             )}
             {j.employmentType && (
-              <span>
+              <span
+                data-usual={
+                  j.employmentType === "სრული განაკვეთი" ? "" : undefined
+                }
+              >
                 <BriefcaseBusiness size={14} />
-                {ui(j.employmentType)}
+                <span className="meta-text">{ui(j.employmentType)}</span>
               </span>
             )}
             {j.mode && (
-              <span>
+              <span data-usual={j.mode === "ადგილზე" ? "" : undefined}>
                 <Laptop size={14} />
-                {ui(j.mode)}
+                <span className="meta-text">{ui(j.mode)}</span>
               </span>
             )}
           </div>

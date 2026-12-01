@@ -357,25 +357,47 @@
   .board-shell .job-company {
     font-size: var(--jobx-font-size-12px);
   }
-  /* Three facts under the title wrapped onto three lines on a 390px card, which pushed the
-     salary and the deadline a screenful apart. The first two carry the decision — where and
-     on what terms — and the third, the work mode, is on the vacancy page a tap away. */
+  /* One line of facts under the title. "სრული განაკვეთი" and "ადგილზე" are what most
+     vacancies say and only wrapped the line, so a phone leaves them out; part-time, remote
+     and hybrid still show. The board's own selector is matched, or its inline-flex wins. */
+  .board-shell.editorial-board.crafted-board.refined-board .job-meta,
   .board-shell .job-meta {
     flex-wrap: nowrap;
+    overflow: hidden;
     font-size: var(--jobx-font-size-12px);
-    gap: var(--jobx-space-10px);
+    gap: var(--jobx-space-12px);
     min-width: 0;
   }
+  .board-shell.editorial-board.crafted-board.refined-board .job-meta > span,
   .board-shell .job-meta > span {
+    flex: none;
     min-width: 0;
     white-space: nowrap;
   }
-  .board-shell .job-meta > span:nth-child(n + 3) {
+  .board-shell.editorial-board.crafted-board.refined-board
+    .job-meta
+    > span:has(.location-text) {
+    flex: 0 1 auto;
+  }
+  .board-shell.editorial-board.crafted-board.refined-board .job-meta > [data-usual],
+  .board-shell .job-meta > [data-usual] {
     display: none;
   }
-  .board-shell .job-meta .location-text {
+  .board-shell.editorial-board.crafted-board.refined-board .job-meta .location-text,
+  .board-shell .job-meta .location-text,
+  .board-shell .job-meta .meta-text {
+    display: block;
     overflow: hidden;
+    white-space: nowrap;
     text-overflow: ellipsis;
+    -webkit-line-clamp: unset;
+  }
+  /* A source sometimes puts a whole sentence in the work-mode field; it ends in "…". */
+  .board-shell.editorial-board.crafted-board.refined-board
+    .job-meta
+    > span:has(.meta-text) {
+    flex: 0 1 auto;
+    max-width: 60%;
   }
   .board-shell .salary {
     font-size: var(--jobx-font-size-13px);
