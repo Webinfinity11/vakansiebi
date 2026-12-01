@@ -10,7 +10,14 @@ import { placementLabels, type PlacementTier } from '@/lib/placement';
 import Link from 'next/link';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { AdminNavigation } from './navigation';
-import { adminView, adminHref, analyticsViews } from '@/lib/admin-navigation';
+import {
+  adminView,
+  adminHref,
+  analyticsViews,
+  analyticsPart,
+  analyticsPartHref,
+  analyticsParts,
+} from '@/lib/admin-navigation';
 import { useCallback, useEffect, useState, type ReactNode } from 'react';
 import {
   Check,
@@ -272,6 +279,7 @@ export default function AdminPanel() {
   const router = useRouter();
   const params = useSearchParams();
   const tab = adminView(params.get('view'));
+  const part = analyticsPart(params.get('part'));
   const setTab = useCallback(
     (id: string) => router.push(adminHref(id), { scroll: false }),
     [router],
@@ -1707,14 +1715,24 @@ export default function AdminPanel() {
         {['analytics', 'performance', 'posting'].includes(tab) && (
           <section className="admin-panel">
             <SectionHeading title="ანალიტიკა">
-              საიტის აქტივობა, გამოქვეყნებული ვაკანსიების შედეგები და
-              განთავსების ფორმა.
+              ნახვები, კონტაქტები, ძებნა და JOBX-ზე განთავსებული ვაკანსიები.
             </SectionHeading>
             <nav
               className="admin-section-tabs"
               aria-label="ანალიტიკის ანგარიშები"
             >
-              {analyticsViews.map(([id, label]) => (
+              {analyticsParts.map(([id, label]) => (
+                <Link
+                  key={id}
+                  href={analyticsPartHref(id)}
+                  aria-current={
+                    tab === 'analytics' && part === id ? 'page' : undefined
+                  }
+                >
+                  {label}
+                </Link>
+              ))}
+              {analyticsViews.slice(1).map(([id, label]) => (
                 <Link
                   key={id}
                   href={adminHref(id)}
@@ -1724,7 +1742,7 @@ export default function AdminPanel() {
                 </Link>
               ))}
             </nav>
-            {tab === 'analytics' && <AnalyticsPanel />}
+            {tab === 'analytics' && <AnalyticsPanel part={part} />}
             {tab === 'performance' && (
               <SubmissionPerformance onOpen={(id) => void openJobById(id)} />
             )}

@@ -101,9 +101,24 @@ export const adminSections = [
 ] as const;
 export const analyticsViews = [
   ['analytics', 'საიტის აქტივობა'],
-  ['performance', 'ვაკანსიების შედეგები'],
+  ['performance', 'განთავსებული ვაკანსიები'],
   ['posting', 'განთავსების ფორმა'],
 ] as const;
+/* Site activity is read in four parts; they sit in the same row of tabs as the two
+   other analytics reports, so the page has one row to choose from, not two. */
+export const analyticsParts = [
+  ['overview', 'მიმოხილვა'],
+  ['search', 'ძებნა'],
+  ['vacancies', 'ვაკანსიები'],
+  ['cv', 'CV და Swipe'],
+] as const;
+export type AnalyticsPart = (typeof analyticsParts)[number][0];
+export const analyticsPart = (value: string | null): AnalyticsPart =>
+  analyticsParts.find(([id]) => id === value)?.[0] ?? 'overview';
+export const analyticsPartHref = (part: AnalyticsPart) =>
+  part === 'overview'
+    ? '/admin?view=analytics'
+    : `/admin?view=analytics&part=${part}`;
 export const adminView = (value: string | null) =>
   value &&
   (adminSections.some((item) => item.id === value && !('href' in item)) ||

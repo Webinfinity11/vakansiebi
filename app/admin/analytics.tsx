@@ -10,9 +10,7 @@ import {
 } from 'react';
 import { ChevronDown } from 'lucide-react';
 import './analytics.css';
-import { ContactMix } from './vacancy-analytics';
 import { SwipeAnalytics } from './swipe-analytics';
-import { contacts } from '@/lib/vacancy-analytics';
 import {
   buildFunnel,
   resumeLadder,
@@ -23,6 +21,7 @@ import {
   comparisonIndicator,
   type ComparisonMetrics,
 } from '@/lib/analytics-comparison';
+import type { AnalyticsPart } from '@/lib/admin-navigation';
 import type {
   ActivityPoint,
   AnalyticsSummary,
@@ -47,8 +46,8 @@ type Window = (typeof windows)[number]['period'];
 const measures = [
   { key: 'view', name: 'ვაკანსიის ნახვა', short: 'ნახვა' },
   { key: 'contact', name: 'დამსაქმებელთან კონტაქტი', short: 'კონტაქტი' },
-  { key: 'search', name: 'სიტყვით ძებნა', short: 'ძებნა' },
   { key: 'outbound', name: 'წყაროს საიტზე გადასვლა', short: 'წყარო' },
+  { key: 'search', name: 'სიტყვით ძებნა', short: 'ძებნა' },
 ] as const;
 const curve = 'var(--ds-accent)';
 type Measure = (typeof measures)[number];
@@ -109,10 +108,9 @@ const ofHighest = (rows: Ranked[]) => {
 };
 
 /* Loads only when the tab is opened, so the vacancy list never waits on these counts. */
-export function AnalyticsPanel() {
+export function AnalyticsPanel({ part }: { part: AnalyticsPart }) {
   const [period, setPeriod] = useState<Window>(7);
   const [revision, setRevision] = useState(0);
-  const [group, setGroup] = useState<ReportGroup>('overview');
   const [state, setState] = useState<{
     period: Window;
     revision: number;
@@ -146,7 +144,7 @@ export function AnalyticsPanel() {
   return (
     <section className="admin-analytics">
       <div className="admin-analytics-bar">
-        <fieldset className="admin-chips">
+        <fieldset className="admin-chips admin-chips--scroll">
           <legend className="sr-only">პერიოდი</legend>
           {windows.map((w) => (
             <button
@@ -181,7 +179,7 @@ export function AnalyticsPanel() {
           {current.error}
         </p>
       ) : (
-        <Report data={data!} group={group} setGroup={setGroup} />
+        <Report data={data!} group={part} />
       )}
       <details className="aa-diag">
         <summary>როგორ ითვლება მონაცემები</summary>
@@ -204,28 +202,18 @@ export function AnalyticsPanel() {
 
 type Section = {
   title: string;
-  group: ReportGroup;
+  group: AnalyticsPart;
   empty?: string;
   node?: ReactNode;
   wide?: boolean;
 };
 
-const reportGroups = [
-  ['overview', 'მთავარი'],
-  ['search', 'ძებნა'],
-  ['post', 'ვაკანსიის გვერდები'],
-  ['cv', 'CV და Swipe'],
-] as const;
-type ReportGroup = (typeof reportGroups)[number][0];
-
 function Report({
   data,
   group,
-  setGroup,
 }: {
   data: AnalyticsSummary;
-  group: ReportGroup;
-  setGroup: (group: ReportGroup) => void;
+  group: AnalyticsPart;
 }) {
   const totals = data.totals;
   const vacancyRows = (rows: Ranked[]): Row[] => {
@@ -290,11 +278,6 @@ function Report({
       node: data.swipe && <SwipeAnalytics summary={data.swipe} />,
     },
     {
-      title: 'საკონტაქტო მოქმედებები',
-      group: 'post',
-      node: <Contacts totals={totals} />,
-    },
-    {
       title: 'უშედეგო ძებნები',
       group: 'search',
       empty: 'არ დაფიქსირებულა',
@@ -340,7 +323,7 @@ function Report({
     },
     {
       title: 'ყველაზე ნანახი ვაკანსიები',
-      group: 'post',
+      group: 'vacancies',
       node: data.views.length > 0 && (
         <Card title="ყველაზე ნანახი ვაკანსიები">
           <Rows rows={vacancyRows(data.views)} unit="ნახვა" />
@@ -349,7 +332,7 @@ function Report({
     },
     {
       title: 'პირველწყაროზე გადასვლები',
-      group: 'post',
+      group: 'vacancies',
       node: data.outbound.length > 0 && (
         <Card title="პირველწყაროზე გადასვლები">
           <Rows rows={vacancyRows(data.outbound)} unit="გადასვლა" />
@@ -400,37 +383,13 @@ function Report({
   const quiet = visible.filter((section) => !section.node);
   return (
     <>
-      <fieldset className="aa-navigation admin-chips">
-        <legend className="sr-only">ანალიტიკის განყოფილება</legend>
-        {reportGroups.map(([key, label]) => (
-          <button
-            key={key}
-            type="button"
-            className="ds-chip"
-            aria-pressed={group === key}
-            onClick={() => setGroup(key)}
-          >
-            {label}
-          </button>
-        ))}
-      </fieldset>
-      {group === 'overview' && (
-        <>
-          <OverviewMetrics data={data} />
-          <h3 className="aa-subhead">ტრაფიკი</h3>
-          <p className="aa-hint">
-            მოქმედებების რაოდენობა დროში — განმეორებითი ნახვებისა და დაჭერების
-            ჩათვლით.
-          </p>
-          <Activity data={data} />
-        </>
-      )}
+      {group === 'overview' && <Overview data={data} />}
       {group !== 'overview' && (
         <p className="aa-hint">
           {group === 'search'
             ? 'არჩეულ პერიოდში შეყვანილი საძიებო სიტყვები, უშედეგო ძებნები და ფილტრების გამოყენება.'
-            : group === 'post'
-              ? 'რამდენჯერ გახსნეს ვაკანსიები და რამდენჯერ დაუკავშირდნენ დამსაქმებელს. ვაკანსიის დამატების ფორმა „განთავსების ფორმის“ ჩანართშია.'
+            : group === 'vacancies'
+              ? 'რომელ ვაკანსიებს ხსნიან ყველაზე ხშირად და რომლიდან გადადიან წყაროს საიტზე. JOBX-ზე განთავსებულის შედეგები ცალკე ჩანართშია.'
               : 'არჩეულ პერიოდში რეზიუმეს შექმნა და Swipe-ით გაგზავნა. გაგზავნები ელფოსტის სერვისის დასტურით ითვლება.'}
         </p>
       )}
@@ -456,35 +415,32 @@ function Report({
           <MetricCards
             items={[
               [
-                'ამ პერიოდში შექმნილი რეზიუმეები',
+                'ახალი რეზიუმე',
                 data.resumeStorage.created,
-                'ბაზაში დარჩენილი ჩანაწერები',
+                'ამ პერიოდში შექმნილი, წაშლილის გარეშე',
               ],
               [
-                'შენახვის მოქმედებები',
+                'CV-ის შენახვა',
                 data.resume.find((r) => r.value === 'stored')?.count ?? 0,
-                'განმეორებითი შენახვის ჩათვლით',
+                'შენახვის ღილაკი, განმეორებითის ჩათვლით',
               ],
               [
-                'შენახული რეზიუმეები ახლა',
+                'სულ ბაზაში',
                 data.resumeStorage.active,
-                'მიმდინარე მარაგი, ყველა პერიოდიდან',
+                'ახლა შენახული რეზიუმეები',
               ],
             ]}
           />
-          <p className="aa-hint">
-            შექმნილი რეზიუმეების რაოდენობა არ მოიცავს უკვე წაშლილ ჩანაწერებს.
-          </p>
         </>
       )}
-      {group === 'post' && (
+      {group === 'vacancies' && (
         <MetricCards
           items={[
             ['ვაკანსიის ნახვა', totals.view, 'გახსნილი ვაკანსიის გვერდები'],
             [
-              'დამსაქმებელთან კონტაქტი',
-              totals.cv + totals.apply + totals.call + totals.email,
-              'CV ელფოსტით, განაცხადი, დარეკვა',
+              'წყაროს საიტზე გადასვლა',
+              totals.outbound,
+              `ნახვების ${share(totals.outbound, totals.view)}`,
             ],
             ['შენახული ვაკანსია', totals.save, 'ვაკანსია შეინახეს'],
           ]}
@@ -543,99 +499,120 @@ function MetricCards({
   );
 }
 
-/** Totals cover the selected period; changes explicitly name their comparison window. */
-function OverviewMetrics({ data }: { data: AnalyticsSummary }) {
-  const comparison = data.comparison;
-  const resumeStored =
-    data.resume.find((row) => row.value === 'stored')?.count ?? 0;
-  const change = (key: keyof ComparisonMetrics | 'contacts') => {
-    if (!comparison?.available) return 'შედარება ჯერ მიუწვდომელია';
-    const current =
-      key === 'contacts'
-        ? comparison.contactCounts.current
-        : comparison.current[key];
-    const previous =
-      key === 'contacts'
-        ? comparison.contactCounts.previous
-        : comparison.previous[key];
-    const indicator = comparisonIndicator(current, previous);
-    const periodLabel =
-      comparison.mode === 'completed-days'
-        ? `წინა ${whole.format(data.days)} დღესთან`
-        : comparison.mode === 'same-time'
-          ? 'გუშინდელთან'
-          : 'წინა დღესთან';
-    const detail = `მიმდინარე: ${whole.format(current)}; წინა: ${whole.format(previous)}${comparison.mode === 'completed-days' ? '; დღევანდელი დღის გარეშე' : ''}`;
+/** A change against the previous window; the exact counts are in its tooltip. */
+function Change({ current, previous }: { current: number; previous: number }) {
+  const indicator = comparisonIndicator(current, previous);
+  const detail = `ახლა ${whole.format(current)}, წინა პერიოდში ${whole.format(previous)}`;
+  return (
+    <b
+      className={`ds-badge${indicator.tone === 'neutral' ? '' : ` ds-badge--${indicator.tone}`}`}
+      title={detail}
+      aria-label={`${indicator.label}. ${detail}`}
+    >
+      {indicator.label}
+    </b>
+  );
+}
+
+type ChangeKey = keyof ComparisonMetrics | 'contact';
+/** The day a window ends on, from its exclusive end. */
+function lastDay(end: string) {
+  const day = new Date(`${end.slice(0, 10)}T00:00:00Z`);
+  if (end.slice(11) === '00:00') day.setUTCDate(day.getUTCDate() - 1);
+  return day.toISOString().slice(0, 10);
+}
+function days(from: string, to: string) {
+  const first = bucketLabel(from, 'day');
+  const last = bucketLabel(lastDay(to), 'day');
+  return first === last ? first : `${first} — ${last}`;
+}
+
+/* The headline answers three questions in order: how many read vacancies, how many of them
+   got in touch with an employer, and how they did it. Each number appears once; the four
+   headline counts are also the switch for the chart. */
+function Overview({ data }: { data: AnalyticsSummary }) {
+  const comparison = data.comparison?.available ? data.comparison : undefined;
+  const change = (key: ChangeKey) => {
+    if (!comparison) return null;
+    const pick = (m: ComparisonMetrics) =>
+      key === 'contact' ? m.cv + m.apply + m.call + m.email : m[key];
     return (
-      <>
-        <b
-          className={`ds-badge${indicator.tone === 'neutral' ? '' : ` ds-badge--${indicator.tone}`}`}
-          title={detail}
-          aria-label={`${indicator.label}. ${detail}`}
-        >
-          {indicator.label}
-        </b>
-        {previous > 0 && ` ${periodLabel}`}
-      </>
+      <Change
+        current={pick(comparison.current)}
+        previous={pick(comparison.previous)}
+      />
     );
   };
-  const date = (value: string) =>
-    `${bucketLabel(value, 'day')} ${value.slice(0, 4)}, ${value.slice(11)}`;
+  const t = data.totals;
+  const compared = !comparison
+    ? 'შედარება ჯერ მიუწვდომელია: წინა პერიოდის მონაცემი არ არის.'
+    : comparison.mode === 'same-time'
+      ? 'შედარება: დღეს და გუშინ, ერთსა და იმავე საათამდე.'
+      : comparison.mode === 'full-day'
+        ? `შედარება: ${days(comparison.from, comparison.to)} და ${days(comparison.previousFrom, comparison.previousTo)}.`
+        : `შედარება: ${days(comparison.from, comparison.to)} და წინა ${days(comparison.previousFrom, comparison.previousTo)}. დღევანდელი არასრული დღე არ ითვლება.`;
+  const rows = (
+    items: [string, number | undefined, ReactNode][],
+  ): Row[] => {
+    const highest = Math.max(1, ...items.map(([, count]) => count ?? 0));
+    return items.map(([label, count, note]) => ({
+      key: label,
+      label,
+      title: label,
+      bar: (count ?? 0) / highest,
+      value: count === undefined ? '—' : whole.format(count),
+      note,
+    }));
+  };
   return (
     <>
-      {/* What came of the visits, one result to a card: the questions asked of this page are
-          "how many sent a CV", "how many called", never the sum of every button. */}
-      <h3 className="aa-subhead">ნახვები და ძებნა</h3>
-      <MetricCards
-        items={[
-          ['ვაკანსიის ნახვა', data.totals.view, 'გახსნილი ვაკანსიის გვერდები', change('view')],
-          ['ძებნა', data.totals.search, 'სიტყვით ძებნა', change('search')],
-        ]}
-      />
-      <h3 className="aa-subhead">დამსაქმებელთან კონტაქტი</h3>
-      <MetricCards
-        items={[
-          ['CV ელფოსტით', data.totals.cv, 'განაცხადის ელფოსტას დააჭირეს', change('cv')],
-          ['განაცხადი კომპანიის საიტზე', data.totals.apply, 'განაცხადის გვერდზე გადავიდნენ', change('apply')],
-          ['დარეკვა', data.totals.call, 'ნომერს დააჭირეს', change('call')],
-          ['Swipe-ით CV', data.swipe?.sends, 'გაგზავნილი, JOBX-ის მეშვეობით', change('sends')],
-        ]}
-      />
-      <h3 className="aa-subhead">სხვა შედეგები</h3>
-      <MetricCards
-        items={[
-          ['შენახული ვაკანსია', data.totals.save, 'ვაკანსია შეინახეს', change('save')],
-          ['შექმნილი CV', resumeStored, 'JOBX-ზე CV შეინახეს', change('resumeStored')],
-          ['ახალი ვაკანსია ფორმით', data.receivedPosts, 'სატესტოს გარეშე', change('receivedPosts')],
-        ]}
-      />
-      {comparison && (
-        <details className="aa-details">
-          <summary>
-            შედარების პერიოდები
-            {comparison.mode === 'completed-days'
-              ? ' — დღევანდელი დღის გარეშე'
-              : ''}
-          </summary>
-          <p className="aa-hint">
-            {comparison.mode === 'completed-days'
-              ? 'დიდი რიცხვები მოიცავს დღევანდელ დღესაც. ცვლილება ითვლება მხოლოდ დასრულებული დღეებით; წინა მონაკვეთიც იმავე სიგრძისაა.'
-              : comparison.mode === 'same-time'
-                ? 'დღეს და გუშინ ერთსა და იმავე საათამდე ვადარებთ.'
-                : 'ორ სრულ კალენდარულ დღეს ვადარებთ.'}{' '}
-            ზუსტი რაოდენობები ცვლილების ნიშნულის მინიშნებაშია. წინა პერიოდში
-            ნულოვანი რაოდენობის შემთხვევაში პროცენტი არ ითვლება. ±1%-ის
-            ფარგლებში ცვლილება ნეიტრალურადაა მონიშნული.
-          </p>
-          <p className="aa-hint">
-            მიმდინარე: {date(comparison.from)} — {date(comparison.to)}-მდე.
-          </p>
-          <p className="aa-hint">
-            წინა: {date(comparison.previousFrom)} —{' '}
-            {date(comparison.previousTo)}-მდე. თბილისის დრო.
-          </p>
-        </details>
-      )}
+      <Activity data={data} change={change} />
+      <p className="aa-hint aa-compare">{compared}</p>
+      <div className="aa-grid">
+        <div className="aa-cell">
+          <Card
+            title="როგორ დაუკავშირდნენ დამსაქმებელს"
+            hint="ღილაკზე დაჭერები ვაკანსიის გვერდზე; გაგზავნილ წერილს ან ზარს არ ადასტურებს. Swipe — JOBX-იდან გაგზავნილი CV."
+          >
+            <Rows
+              unit="ჯერ"
+              limit={8}
+              rows={rows([
+                ['CV ელფოსტით', t.cv, change('cv')],
+                ['განაცხადი კომპანიის საიტზე', t.apply, change('apply')],
+                ['დარეკვა', t.call, change('call')],
+                ['სხვა ელფოსტა', t.email, change('email')],
+                ['Swipe-ით გაგზავნილი CV', data.swipe?.sends, change('sends')],
+              ])}
+            />
+          </Card>
+        </div>
+        <div className="aa-cell">
+          <Card
+            title="სხვა შედეგები"
+            hint="რა გააკეთეს ვაკანსიის წაკითხვის გარდა."
+          >
+            <Rows
+              unit="ჯერ"
+              limit={8}
+              rows={rows([
+                ['ვაკანსიის შენახვა', t.save, change('save')],
+                ['ძებნის შენახვა', t.saved_search, null],
+                [
+                  'CV-ის შენახვა',
+                  data.resume.find((row) => row.value === 'stored')?.count ?? 0,
+                  change('resumeStored'),
+                ],
+                [
+                  'ახალი ვაკანსია ფორმით',
+                  data.receivedPosts,
+                  change('receivedPosts'),
+                ],
+              ])}
+            />
+          </Card>
+        </div>
+      </div>
     </>
   );
 }
@@ -671,7 +648,7 @@ type Row = {
   /** Length of the bar behind the row, 0 to 1. */
   bar: number;
   value: string;
-  note?: string;
+  note?: ReactNode;
 };
 
 /* A ranked list: the bar behind each row ranks it before a number is read. Long
@@ -728,68 +705,6 @@ function Rows({
   );
 }
 
-/* These are independent presses, not user conversions or a saved-item inventory. */
-function Contacts({ totals }: { totals: AnalyticsSummary['totals'] }) {
-  /* Only what was pressed gets a row; the rest are named on one line below. */
-  const group = (items: readonly (readonly [string, number])[]) => {
-    const used = items.filter(([, count]) => count > 0);
-    const idle = items.filter(([, count]) => !count);
-    const highest = Math.max(1, ...used.map(([, count]) => count));
-    return (
-      <>
-        {used.length > 0 && (
-          <Rows
-            unit="ჯერ"
-            limit={8}
-            rows={used.map(([label, count]) => ({
-              key: label,
-              label,
-              bar: count / highest,
-              value: whole.format(count),
-            }))}
-          />
-        )}
-        {idle.length > 0 && (
-          <p className="aa-hint">
-            0: {idle.map(([label]) => label).join(' · ')}
-          </p>
-        )}
-      </>
-    );
-  };
-  const engaged = totals.save + totals.saved_search + totals.application;
-  return (
-    <Card
-      title="საკონტაქტო მოქმედებები"
-      hint="ღილაკზე დაჭერები. დასრულებულ ზარს ან გაგზავნილ წერილს არ ადასტურებს."
-    >
-      {contacts(totals) > 0 && (
-        <div className="aa-contact-mix">
-          <h4 className="aa-subhead">
-            დაჭერები <b>{whole.format(contacts(totals))}</b>
-          </h4>
-          <ContactMix counts={totals} />
-        </div>
-      )}
-      {group([
-        ['CV-ის გაგზავნა ელფოსტით', totals.cv],
-        ['განაცხადი კომპანიის საიტზე', totals.apply],
-        ['დარეკვა', totals.call],
-        ['სხვა ელფოსტაზე დაჭერა', totals.email],
-        ['წყაროს საიტზე გადასვლა', totals.outbound],
-      ])}
-      <h4 className="aa-subhead">
-        ჩართულობა <b>{whole.format(engaged)}</b>
-      </h4>
-      {group([
-        ['ვაკანსიის შენახვა', totals.save],
-        ['ძებნის შენახვა', totals.saved_search],
-        ['განაცხადის სტატუსის შეცვლა', totals.application],
-      ])}
-    </Card>
-  );
-}
-
 /** The plotted top: the highest count rounded up to something a person reads,
     and no further — a curve that peaks at 57 is drawn against 60, not 100. */
 function ceiling(highest: number) {
@@ -803,7 +718,13 @@ function ceiling(highest: number) {
 /* The headline: three counts as tabs, and the one chart below drawing the chosen one.
    The chart is drawn at the width it is shown, so its labels keep their real size on
    a phone and on a wide screen alike. */
-function Activity({ data }: { data: AnalyticsSummary }) {
+function Activity({
+  data,
+  change,
+}: {
+  data: AnalyticsSummary;
+  change: (key: ChangeKey) => ReactNode;
+}) {
   const { activity: points, unit, totals } = data;
   const [selected, setSelected] = useState<Measure['key']>('view');
   const totalOf = (key: Measure['key']) =>
@@ -811,13 +732,13 @@ function Activity({ data }: { data: AnalyticsSummary }) {
       ? totals.cv + totals.apply + totals.call + totals.email
       : totals[key];
   const measure = measures.find((m) => m.key === selected)!;
+  /* Contact and source are read against views: the share is what says whether the site
+     does its job, more than either count alone. */
   const notes: Record<Measure['key'], string> = {
-    search: totals.search
-      ? `უშედეგო ${whole.format(totals.search_empty)} · ${share(totals.search_empty, totals.search)}`
-      : 'ძებნა არ ყოფილა',
-    view: 'გახსნილი ვაკანსიის გვერდები',
-    contact: 'CV ელფოსტით, განაცხადი, დარეკვა',
-    outbound: 'ვაკანსია წყაროს საიტზე გახსნეს',
+    view: 'გახსნილი ვაკანსიები',
+    contact: `ნახვების ${share(totalOf('contact'), totals.view)}`,
+    outbound: `ნახვების ${share(totals.outbound, totals.view)}`,
+    search: `უშედეგო ${share(totals.search_empty, totals.search)}`,
   };
   const tabs = useRef<(HTMLButtonElement | null)[]>([]);
   const move = (event: KeyboardEvent, index: number) => {
@@ -857,7 +778,10 @@ function Activity({ data }: { data: AnalyticsSummary }) {
             <span className="aa-tab-value">
               {whole.format(totalOf(m.key))}
             </span>
-            <span className="aa-tab-note">{notes[m.key]}</span>
+            <span className="aa-tab-note">
+              {change(m.key === 'contact' ? 'contact' : m.key)}
+              <span>{notes[m.key]}</span>
+            </span>
           </button>
         ))}
       </div>
@@ -866,7 +790,12 @@ function Activity({ data }: { data: AnalyticsSummary }) {
         id="aa-chart-panel"
         aria-labelledby={`aa-tab-${measure.key}`}
       >
-        <Plot points={points} unit={unit} measure={measure} />
+        <Plot
+          points={points}
+          unit={unit}
+          measure={measure}
+          partial={data.period !== 'yesterday'}
+        />
       </div>
     </section>
   );
@@ -876,10 +805,13 @@ function Plot({
   points,
   unit,
   measure,
+  partial,
 }: {
   points: ActivityPoint[];
   unit: AnalyticsSummary['unit'];
   measure: Measure;
+  /** The last point is still being counted, so its drop is not a fall. */
+  partial: boolean;
 }) {
   const [at, setAt] = useState<number | null>(null);
   const holder = useRef<HTMLDivElement>(null);
@@ -929,6 +861,13 @@ function Plot({
         `${index ? 'L' : 'M'}${x(index).toFixed(1)},${y(point[measure.key]).toFixed(1)}`,
     )
     .join(' ');
+  const open = partial && points.length > 1;
+  const settled = open
+    ? line.slice(0, line.lastIndexOf(' L'))
+    : line;
+  const last = open
+    ? `M${x(points.length - 2).toFixed(1)},${y(points[points.length - 2][measure.key]).toFixed(1)} L${x(points.length - 1).toFixed(1)},${y(points[points.length - 1][measure.key]).toFixed(1)}`
+    : '';
   const area = points.length
     ? `${line} L${x(points.length - 1).toFixed(1)},${y(0).toFixed(1)} L${x(0).toFixed(1)},${y(0).toFixed(1)} Z`
     : '';
@@ -1017,8 +956,18 @@ function Plot({
               strokeWidth="2"
               strokeLinecap="round"
               strokeLinejoin="round"
-              d={line}
+              d={settled}
             />
+            {last && (
+              <path
+                fill="none"
+                style={{ stroke: curve }}
+                strokeWidth="2"
+                strokeDasharray="4 4"
+                strokeLinecap="round"
+                d={last}
+              />
+            )}
             {hovered && (
               <circle
                 cx={x(at!)}
@@ -1056,6 +1005,16 @@ function Plot({
             </div>
           )}
         </div>
+      )}
+      {busy && open && (
+        <p className="aa-hint aa-plot-note">
+          <i aria-hidden="true" />
+          {unit === 'hour'
+            ? 'ბოლო საათი ჯერ არ დასრულებულა.'
+            : unit === 'week'
+              ? 'ბოლო კვირა ჯერ არ დასრულებულა.'
+              : 'დღევანდელი დღე ჯერ არ დასრულებულა.'}
+        </p>
       )}
       {/* A table ignores the 1px box of .sr-only and widened the phone layout to 565px;
           the wrapper is what gets clipped. */}

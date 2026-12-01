@@ -180,8 +180,18 @@
   .admin-shell .admin-page-head h1 {
     font-size: 23px;
   }
+  /* Six reports in one row that scrolls sideways, instead of three wrapped rows. */
   .admin-section-tabs {
-    gap: 4px 16px;
+    flex-wrap: nowrap;
+    gap: 16px;
+    overflow-x: auto;
+    scrollbar-width: none;
+    /* Its own content must not widen the page; it scrolls inside the column instead. */
+    contain: inline-size;
+    width: 100%;
+  }
+  .admin-section-tabs a {
+    flex: none;
   }
   .admin-nav-group a {
     min-height: 44px;
@@ -267,6 +277,9 @@
   font-weight: 500;
   line-height: 1.7;
   text-align: start;
+  /* A long title wraps inside its column instead of pushing the numbers out of view. */
+  white-space: normal;
+  overflow-wrap: anywhere;
 }
 .performance-clear tbody tr:last-child > * {
   border-bottom: 0;
