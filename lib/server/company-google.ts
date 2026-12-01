@@ -8,6 +8,7 @@ import { cookies } from 'next/headers';
 import { transaction } from './db';
 import { ApiError } from './auth';
 import { createCompanySession, requireCompanyPortal } from './company-auth';
+import { approvePendingOwner } from './company-accounts';
 
 /* Google sign-in for company accounts (OpenID Connect, authorization code + PKCE).
    A returning Google user is matched by subject id, then by verified email.
@@ -231,6 +232,7 @@ export async function linkGoogleAccount(google: GoogleIdentity) {
         'UPDATE company_accounts SET google_sub=$2,email_verified=true,updated_at=now() WHERE id=$1',
         [account.id, google.sub],
       );
+      await approvePendingOwner(c, account.id);
       await c.query('DELETE FROM company_email_tokens WHERE account_id=$1', [
         account.id,
       ]);

@@ -10,14 +10,16 @@ export function adminReviewEmail(summary: AdminReviewSummary, recipient: string,
   if (!email) throw new Error('Invalid admin notification email');
   const origin = emailOrigin(appUrl);
   const url = `${origin}/admin`;
-  const heading = 'შესამოწმებელი განცხადებები და კომპანიები';
+  const heading = 'ახალი ვაკანსიები და კომპანიები';
   const counts = [
     summary.jobs.length && `შემოწმებას ელოდება ${summary.jobs.length} ახალი ვაკანსია.`,
-    summary.companies.length && `შემოწმებას ელოდება ${summary.companies.length} კომპანიის ანგარიში.`,
+    // Companies are approved at registration; the summary only tells who joined.
+    summary.companies.length && `დარეგისტრირდა ${summary.companies.length} ახალი კომპანია.`,
     summary.autoPublished.length && `გადასახედია ${summary.autoPublished.length} ავტომატურად გამოქვეყნებული ვაკანსია.`,
   ].filter(Boolean).join(' ');
   const groups = [
-    { title: 'შემოწმებას ელოდება', names: [...summary.jobs, ...summary.companies] },
+    { title: 'შემოწმებას ელოდება', names: summary.jobs },
+    { title: 'ახალი კომპანიები', names: summary.companies },
     { title: 'ავტომატურად გამოქვეყნდა — გადახედეთ', names: summary.autoPublished },
   ].filter(group => group.names.length);
   const groupText = groups.map(({ title, names }) => `${title}\n${names.slice(0, 5).join('\n')}${names.length > 5 ? `\nდა კიდევ ${names.length - 5}` : ''}`).join('\n\n');

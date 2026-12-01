@@ -458,15 +458,13 @@ export async function updateCompanyDetails(company: CompanyIdentity, input: unkn
     return await transaction(async (c) => {
       const profile = (
         await c.query(
-          'SELECT registration_code,approval_status FROM company_profiles WHERE company_key=$1 FOR UPDATE',
+          'SELECT registration_code FROM company_profiles WHERE company_key=$1 FOR UPDATE',
           [company.companyKey],
         )
       ).rows[0];
-      // An approved company's code was checked; only JOBX changes it afterwards.
-      const code =
-        profile?.approval_status === 'approved' && profile.registration_code
-          ? profile.registration_code
-          : data.code || null;
+      // Nobody checks the code before approval any more, so the owner keeps it correctable;
+      // an empty field leaves a stored code in place.
+      const code = data.code || profile?.registration_code || null;
       await c.query('UPDATE company_profiles SET registration_code=$2 WHERE company_key=$1', [
         company.companyKey,
         code,
@@ -559,7 +557,9 @@ export async function registerCompany(
         );
       const info = verifiedCompanyInfo([data.name]);
       await c.query(
-        "INSERT INTO company_profiles(company_key,name,registration_code,approval_status,description,website) VALUES($1,$2,$3,'pending',$4,$5)",
+        // A new company is approved at once; the verified e-mail is what opens publishing and
+        // candidates. Claiming an existing profile is refused above and stays manual.
+        "INSERT INTO company_profiles(company_key,name,registration_code,approval_status,description,website) VALUES($1,$2,$3,'approved',$4,$5)",
         [
           key,
           data.name,
@@ -609,6 +609,16 @@ export async function registerCompany(
     throw error;
   }
 }
+/* Registration approves a company at once. An owner who signed up while approval was
+   still manual is approved the moment their e-mail is confirmed; a refused company stays
+   refused. */
+export async function approvePendingOwner(c: PoolClient, accountId: string) {
+  await c.query(
+    `UPDATE company_profiles p SET approval_status='approved' FROM company_accounts a
+     WHERE a.id=$1 AND a.role='owner' AND p.company_key=a.company_key AND p.approval_status='pending'`,
+    [accountId],
+  );
+}
 export async function verifyCompanyEmail(token: string) {
   if (!/^[a-f0-9]{64}$/.test(token)) throw new ApiError('ბმული არასწორია.');
   await transaction(async (c) => {
@@ -622,6 +632,7 @@ export async function verifyCompanyEmail(token: string) {
       'UPDATE company_accounts SET email_verified=true,version=version+1 WHERE id=$1',
       [rows[0].account_id],
     );
+    await approvePendingOwner(c, rows[0].account_id);
   });
 }
 export async function resendCompanyVerification(

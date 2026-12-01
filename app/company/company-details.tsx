@@ -3,18 +3,16 @@ import { useState, type SubmitEvent } from "react";
 import { companyRequest as request } from "./company-api";
 import { companyDetailsSchema, type CompanyDetails } from "@/lib/company-registration";
 
-/* The identification code, contact person and phone JOBX checks before approving a
-   company. Registration no longer asks for them; the owner fills them in here. */
+/* The identification code, contact person and phone used on invoices. Registration
+   does not ask for them; the owner fills them in here and may correct them later. */
 export function CompanyDetailsForm({
   details,
   canEdit,
-  codeLocked,
   onSaved,
   onDirtyChange,
 }: {
   details: CompanyDetails;
   canEdit: boolean;
-  codeLocked: boolean;
   onSaved: (details: CompanyDetails) => void;
   onDirtyChange: (dirty: boolean) => void;
 }) {
@@ -77,10 +75,8 @@ export function CompanyDetailsForm({
               maxLength={9}
               value={draft.code}
               onChange={(event) => change("code", event.target.value)}
-              readOnly={codeLocked}
               title="9 ციფრი"
             />
-            {codeLocked && <small>დადასტურებული კომპანიის კოდის შესაცვლელად დაგვიკავშირდით.</small>}
           </label>
           <label>
             საკონტაქტო პირი

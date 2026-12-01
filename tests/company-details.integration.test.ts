@@ -27,7 +27,9 @@ void test(
       const me = await companyIdentity(token);
       assert.ok(me);
       key = me.companyKey;
-      assert.equal(me.approvalStatus, 'pending');
+      // A new company is approved at once; it still has to confirm its e-mail.
+      assert.equal(me.approvalStatus, 'approved');
+      assert.equal(me.emailVerified, false);
       assert.deepEqual(missingCompanyDetails(me.details!), ['საკონტაქტო პირი', 'ტელეფონი']);
 
       const code = String(100000000 + Math.floor(Math.random() * 899999999));
@@ -40,11 +42,27 @@ void test(
       await assert.rejects(updateCompanyDetails(me, { code: '123' }));
       await assert.rejects(updateCompanyDetails({ ...me, role: 'recruiter' }, { phone: '+995 555 00 00 00' }), /მფლობელს/);
 
-      // Once approved the checked code stays, other details can still change.
-      await db().query("UPDATE company_profiles SET approval_status='approved' WHERE company_key=$1", [key]);
-      const kept = await updateCompanyDetails(me, { code: '999999999', representativeName: 'ნინო', position: 'დირექტორი', phone: '+995 599 00 00 00' });
-      assert.equal(kept.code, code);
-      assert.equal(kept.representativeName, 'ნინო');
+      // The owner can correct the code; an empty field keeps the stored one.
+      const fixed = await updateCompanyDetails(me, { code: '999999999', representativeName: 'ნინო', position: 'დირექტორი', phone: '+995 599 00 00 00' });
+      assert.equal(fixed.code, '999999999');
+      assert.equal(fixed.representativeName, 'ნინო');
+      const kept = await updateCompanyDetails(me, { code: '', representativeName: 'ნინო', position: 'დირექტორი', phone: '+995 599 00 00 00' });
+      assert.equal(kept.code, '999999999');
+
+      // An owner who registered while approval was manual is approved by confirming the
+      // e-mail; a refused company stays refused.
+      const { verifyCompanyEmail } = await import('../lib/server/company-accounts');
+      const { digest } = await import('../lib/server/company-auth');
+      for (const [before, after] of [['pending', 'approved'], ['rejected', 'rejected']] as const) {
+        await db().query('UPDATE company_profiles SET approval_status=$2 WHERE company_key=$1', [key, before]);
+        await db().query('UPDATE company_accounts SET email_verified=false WHERE company_key=$1', [key]);
+        const link = randomUUID().replace(/-/g, '') + randomUUID().replace(/-/g, '');
+        await db().query('INSERT INTO company_email_tokens(token_hash,account_id) VALUES($1,$2)', [digest(link), me.id]);
+        await verifyCompanyEmail(link);
+        const now = await companyIdentity(token);
+        assert.equal(now!.approvalStatus, after);
+        assert.equal(now!.emailVerified, true);
+      }
     } finally {
       if (key) {
         await db().query('DELETE FROM company_sessions WHERE account_id IN (SELECT id FROM company_accounts WHERE company_key=$1)', [key]);

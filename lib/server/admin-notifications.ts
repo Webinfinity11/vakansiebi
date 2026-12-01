@@ -24,7 +24,7 @@ export async function queueAdminNotifications(now = new Date()): Promise<void> {
     // New vacancies are announced one by one the moment they arrive (queueAdminSubmission),
     // so the summary no longer repeats them.
     const jobs: { name: string }[] = [];
-    const companies = (await c.query(`SELECT p.name FROM company_profiles p WHERE p.approval_status='pending'
+    const companies = (await c.query(`SELECT p.name FROM company_profiles p WHERE p.approval_status<>'rejected'
       AND EXISTS(SELECT 1 FROM company_accounts a WHERE a.company_key=p.company_key AND a.role='owner' AND a.created_at>$1 AND a.created_at<=$2)
       ORDER BY p.company_key`, [state.since, now])).rows;
     const autoPublished = (await c.query(`SELECT COALESCE(j.published->>'title',j.draft->>'title') AS name FROM jobs j

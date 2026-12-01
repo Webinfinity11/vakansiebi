@@ -602,8 +602,8 @@ export function CompanyPortal({
                       ? "გუნდში გაწევრიანება"
                       : "კომპანიის რეგისტრაცია"}
                   </h1>
-                  {!inviteToken && (
-                    <p>ანგარიში ადმინისტრატორის შემოწმების შემდეგ ჩაირთვება.</p>
+                  {!inviteToken && !google && (
+                    <p>ანგარიში ელფოსტის დადასტურებისთანავე ჩაირთვება.</p>
                   )}
                   {google && !inviteToken && (
                     <div className="cp-auth-linked">
@@ -867,7 +867,7 @@ export function CompanyPortal({
                   : "ელფოსტა დასადასტურებელია."}
             </strong>
             <p>
-               ვაკანსიის მომზადება შეგიძლიათ. გამოქვეყნება და კანდიდატებზე წვდომა შესაძლებელი გახდება ელფოსტისა და კომპანიის დადასტურების შემდეგ. </p>
+               ვაკანსიის მომზადება შეგიძლიათ. გამოქვეყნება და კანდიდატებზე წვდომა {identity.approvalStatus === "approved" ? "ელფოსტის დადასტურებისთანავე ჩაირთვება." : "შესაძლებელი გახდება ელფოსტისა და კომპანიის დადასტურების შემდეგ."} </p>
             {identity.approvalStatus === "pending" && missing.length > 0 && (
               <>
                 <p>
@@ -1186,7 +1186,6 @@ export function CompanyPortal({
               details={details}
               onDirtyChange={setDetailsDirty}
               canEdit={identity.role === "owner"}
-              codeLocked={identity.approvalStatus === "approved" && !!details.code}
               onSaved={(next) => {
                 setDetails(next);
                 setNotice("კომპანიის მონაცემები შენახულია.");

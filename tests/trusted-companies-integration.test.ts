@@ -142,7 +142,7 @@ void test('trusted companies and admin notification queue (local database only)'
       assert.equal((await db().query('SELECT 1 FROM notification_emails WHERE dedupe_key=$1', [queueKeys[0]])).rowCount, 1);
       const email = (await db().query('SELECT payload FROM notification_emails WHERE dedupe_key=$1', [queueKeys[0]])).rows[0].payload;
       // New vacancies get their own message at submission; the summary does not repeat them.
-      assert.match(email.text, /1 კომპანიის ანგარიში/);
+      assert.match(email.text, /დარეგისტრირდა 1 ახალი კომპანია/);
       assert.doesNotMatch(email.text, /ახალი ვაკანსია/);
       assert.match(email.text, /1 ავტომატურად/);
       assert.equal((await state()).since, now.toISOString());
