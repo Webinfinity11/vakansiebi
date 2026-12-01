@@ -477,17 +477,19 @@
 .board-shell.editorial-board.crafted-board.refined-board .job-meta > span {
   display: inline-flex;
 }
+/* Narrow columns for the ordinary card. The super VIP card has its own wider layout
+   (featured-vacancies.css); without this exclusion its dates broke onto two lines. */
 @media (min-width: 1001px) {
   .board-shell.editorial-board.crafted-board.refined-board
-    .job-card:not([data-has-pay]) {
+    .job-card:not([data-has-pay]):not([data-featured='premium']) {
     grid-template-columns: minmax(0, 1fr) 112px 40px;
   }
   .board-shell.editorial-board.crafted-board.refined-board
-    .job-card[data-long-pay] {
+    .job-card[data-long-pay]:not([data-featured='premium']) {
     grid-template-columns: minmax(0, 1fr) 40px;
   }
   .board-shell.editorial-board.crafted-board.refined-board
-    .job-card[data-long-pay]
+    .job-card[data-long-pay]:not([data-featured='premium'])
     .job-conditions {
     grid-column: 1;
     grid-row: 2;
@@ -496,7 +498,7 @@
     padding-left: var(--jobx-space-52px);
   }
   .board-shell.editorial-board.crafted-board.refined-board
-    .job-card[data-long-pay]
+    .job-card[data-long-pay]:not([data-featured='premium'])
     .job-side {
     grid-column: 2;
     grid-row: 1;
