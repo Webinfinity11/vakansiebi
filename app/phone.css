@@ -435,6 +435,17 @@
     color: var(--jobx-danger-text-muted);
     font-weight: 600;
   }
+  /* The two dates share one line, published on the left and the deadline on the right, as on
+     the super VIP card; stacked, they made every card a line longer. */
+  .board-shell.editorial-board.crafted-board.refined-board
+    .job-card:not([data-featured='premium'])
+    .job-conditions {
+    flex-direction: row;
+    flex-wrap: wrap;
+    align-items: baseline;
+    justify-content: space-between;
+    column-gap: var(--jobx-space-12px);
+  }
   .board-shell .job-side .save-button {
     width: 44px;
     height: 44px;
