@@ -439,7 +439,7 @@
     font-weight: 600;
   }
   /* "ახალი" leads the date line instead of taking a line under the title. */
-  .board-shell.editorial-board.crafted-board.refined-board .job-new {
+  .board-shell.editorial-board.crafted-board.refined-board .job-card .job-new {
     display: none;
   }
   .board-shell .job-when-new {
