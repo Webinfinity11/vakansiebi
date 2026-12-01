@@ -15,6 +15,9 @@
 .searchbar input[type="search"]::-webkit-search-decoration {
   -webkit-appearance: none;
 }
+.board-shell .job-when-new {
+  display: none;
+}
 /* All widths: "ახალი" pill for vacancies posted in the last two days. */
 .board-shell .job-new {
   display: inline-flex;
@@ -433,6 +436,15 @@
   }
   .board-shell .job-when.is-urgent {
     color: var(--jobx-danger-text-muted);
+    font-weight: 600;
+  }
+  /* "ახალი" leads the date line instead of taking a line under the title. */
+  .board-shell.editorial-board.crafted-board.refined-board .job-new {
+    display: none;
+  }
+  .board-shell .job-when-new {
+    display: inline;
+    color: var(--ds-accent);
     font-weight: 600;
   }
   /* The two dates share one line, published on the left and the deadline on the right, as on

@@ -15,15 +15,14 @@ import { SwipeAnalytics } from './swipe-analytics';
 import { contacts } from '@/lib/vacancy-analytics';
 import {
   buildFunnel,
-  postExtraLabels,
-  postFieldLabels,
-  postLadder,
-  postLabels,
   resumeLadder,
   resumeLabels,
 } from '@/lib/analytics-funnel';
 import { groupActions } from '@/lib/analytics-actions';
-import { comparisonIndicator } from '@/lib/analytics-comparison';
+import {
+  comparisonIndicator,
+  type ComparisonMetrics,
+} from '@/lib/analytics-comparison';
 import type {
   ActivityPoint,
   AnalyticsSummary,
@@ -44,16 +43,14 @@ type Window = (typeof windows)[number]['period'];
    surface: worst adjacent CVD ΔE 9.2, normal-vision ΔE 27.6. The chart draws one
    of them at a time, named by the selected tab, so identity is never colour
    alone; each keeps its hue whichever tab is open. */
+/* One curve at a time, always in the brand blue; the readout greys the others. */
 const measures = [
-  { key: 'search', name: 'სიტყვით ძებნა', short: 'ძებნა', colour: '#2a78d6' },
-  { key: 'view', name: 'ვაკანსიის ნახვა', short: 'ნახვა', colour: '#eb6834' },
-  {
-    key: 'outbound',
-    name: 'პირველწყაროზე გადასვლა',
-    short: 'გადასვლა',
-    colour: '#1baf7a',
-  },
+  { key: 'view', name: 'ვაკანსიის ნახვა', short: 'ნახვა' },
+  { key: 'contact', name: 'დამსაქმებელთან კონტაქტი', short: 'კონტაქტი' },
+  { key: 'search', name: 'სიტყვით ძებნა', short: 'ძებნა' },
+  { key: 'outbound', name: 'წყაროს საიტზე გადასვლა', short: 'წყარო' },
 ] as const;
+const curve = 'var(--ds-accent)';
 type Measure = (typeof measures)[number];
 
 const filterNames: Record<string, string> = {
@@ -214,9 +211,9 @@ type Section = {
 };
 
 const reportGroups = [
-  ['overview', 'მიმოხილვა'],
+  ['overview', 'მთავარი'],
   ['search', 'ძებნა'],
-  ['post', 'ვაკანსიები'],
+  ['post', 'ვაკანსიის გვერდები'],
   ['cv', 'CV და Swipe'],
 ] as const;
 type ReportGroup = (typeof reportGroups)[number][0];
@@ -265,7 +262,6 @@ function Report({
       value: whole.format(row.count),
     }));
   };
-  const post = buildFunnel(data.steps, postLadder, postLabels);
   const resume = buildFunnel(data.resume, resumeLadder, resumeLabels);
   /* A funnel whose every step is zero, with nothing else to tell, is one line in the
      quiet list rather than a card of empty bars. */
@@ -278,7 +274,6 @@ function Report({
     report.left.length > 0 ||
     report.refused.length > 0 ||
     rows.some((row) => extra(row.value));
-  const postTold = told(post, data.steps, (value) => value in postExtraLabels);
   const resumeTold = told(
     resume,
     data.resume,
@@ -377,20 +372,6 @@ function Report({
       ),
     },
     {
-      title: 'განცხადების დამატება',
-      group: 'post',
-      wide: true,
-      empty: 'ფორმა არ გაუხსნიათ',
-      node: postTold && (
-        <Funnel
-          title="განცხადების ფორმის მოქმედებები"
-          report={post}
-          fieldLabels={postFieldLabels}
-          extras={<PostExtras rows={data.steps} />}
-        />
-      ),
-    },
-    {
       title: 'რეზიუმეს შექმნის მოქმედებები',
       group: 'cv',
       wide: true,
@@ -449,7 +430,7 @@ function Report({
           {group === 'search'
             ? 'არჩეულ პერიოდში შეყვანილი საძიებო სიტყვები, უშედეგო ძებნები და ფილტრების გამოყენება.'
             : group === 'post'
-              ? 'არჩეულ პერიოდში ვაკანსიების ნახვები, დაკავშირების მცდელობები და ვაკანსიის გამოქვეყნების ფორმის გამოყენება.'
+              ? 'რამდენჯერ გახსნეს ვაკანსიები და რამდენჯერ დაუკავშირდნენ დამსაქმებელს. ვაკანსიის დამატების ფორმა „განთავსების ფორმის“ ჩანართშია.'
               : 'არჩეულ პერიოდში რეზიუმეს შექმნა და Swipe-ით გაგზავნა. გაგზავნები ელფოსტის სერვისის დასტურით ითვლება.'}
         </p>
       )}
@@ -499,21 +480,13 @@ function Report({
       {group === 'post' && (
         <MetricCards
           items={[
+            ['ვაკანსიის ნახვა', totals.view, 'გახსნილი ვაკანსიის გვერდები'],
             [
-              'ფორმით გამოგზავნილი ვაკანსიები',
-              data.receivedPosts,
-              'ფორმიდან მიღებული ჩანაწერები',
+              'დამსაქმებელთან კონტაქტი',
+              totals.cv + totals.apply + totals.call + totals.email,
+              'CV ელფოსტით, განაცხადი, დარეკვა',
             ],
-            [
-              'ფორმის გახსნა',
-              data.steps.find((r) => r.value === 'opened')?.count ?? 0,
-              'გახსნის მოქმედებები',
-            ],
-            [
-              'გაგზავნის მცდელობა',
-              data.steps.find((r) => r.value === 'submitted')?.count ?? 0,
-              'ღილაკზე დაჭერები',
-            ],
+            ['შენახული ვაკანსია', totals.save, 'ვაკანსია შეინახეს'],
           ]}
         />
       )}
@@ -573,9 +546,9 @@ function MetricCards({
 /** Totals cover the selected period; changes explicitly name their comparison window. */
 function OverviewMetrics({ data }: { data: AnalyticsSummary }) {
   const comparison = data.comparison;
-  const change = (
-    key: 'view' | 'search' | 'contacts' | 'sends' | 'receivedPosts',
-  ) => {
+  const resumeStored =
+    data.resume.find((row) => row.value === 'stored')?.count ?? 0;
+  const change = (key: keyof ComparisonMetrics | 'contacts') => {
     if (!comparison?.available) return 'შედარება ჯერ მიუწვდომელია';
     const current =
       key === 'contacts'
@@ -610,34 +583,30 @@ function OverviewMetrics({ data }: { data: AnalyticsSummary }) {
     `${bucketLabel(value, 'day')} ${value.slice(0, 4)}, ${value.slice(11)}`;
   return (
     <>
-      <h3 className="aa-subhead">არჩეული პერიოდის შეჯამება</h3>
+      {/* What came of the visits, one result to a card: the questions asked of this page are
+          "how many sent a CV", "how many called", never the sum of every button. */}
+      <h3 className="aa-subhead">ნახვები და ძებნა</h3>
       <MetricCards
         items={[
-          [
-            'ვაკანსიის ნახვები',
-            data.totals.view,
-            'გვერდის გახსნა',
-            change('view'),
-          ],
-          ['ძებნები', data.totals.search, 'სიტყვით ძებნა', change('search')],
-          [
-            'საკონტაქტო მოქმედებები',
-            contacts(data.totals),
-            'დაკავშირების მცდელობები',
-            change('contacts'),
-          ],
-          [
-            'Swipe-ით გაგზავნილი CV-ები',
-            data.swipe?.sends,
-            'ელფოსტის სერვისმა მიიღო',
-            change('sends'),
-          ],
-          [
-            'ფორმით გამოგზავნილი ვაკანსიები',
-            data.receivedPosts,
-            'სატესტო ჩანაწერების გარეშე',
-            change('receivedPosts'),
-          ],
+          ['ვაკანსიის ნახვა', data.totals.view, 'გახსნილი ვაკანსიის გვერდები', change('view')],
+          ['ძებნა', data.totals.search, 'სიტყვით ძებნა', change('search')],
+        ]}
+      />
+      <h3 className="aa-subhead">დამსაქმებელთან კონტაქტი</h3>
+      <MetricCards
+        items={[
+          ['CV ელფოსტით', data.totals.cv, 'განაცხადის ელფოსტას დააჭირეს', change('cv')],
+          ['განაცხადი კომპანიის საიტზე', data.totals.apply, 'განაცხადის გვერდზე გადავიდნენ', change('apply')],
+          ['დარეკვა', data.totals.call, 'ნომერს დააჭირეს', change('call')],
+          ['Swipe-ით CV', data.swipe?.sends, 'გაგზავნილი, JOBX-ის მეშვეობით', change('sends')],
+        ]}
+      />
+      <h3 className="aa-subhead">სხვა შედეგები</h3>
+      <MetricCards
+        items={[
+          ['შენახული ვაკანსია', data.totals.save, 'ვაკანსია შეინახეს', change('save')],
+          ['შექმნილი CV', resumeStored, 'JOBX-ზე CV შეინახეს', change('resumeStored')],
+          ['ახალი ვაკანსია ფორმით', data.receivedPosts, 'სატესტოს გარეშე', change('receivedPosts')],
         ]}
       />
       {comparison && (
@@ -803,11 +772,11 @@ function Contacts({ totals }: { totals: AnalyticsSummary['totals'] }) {
         </div>
       )}
       {group([
-        ['პირველწყაროზე გადასვლა', totals.outbound],
-        ['დარეკვის ღილაკი', totals.call],
-        ['CV-ის წერილის გახსნა', totals.cv],
-        ['საკონტაქტო წერილის გახსნა', totals.email],
-        ['განაცხადის გვერდზე გადასვლა', totals.apply],
+        ['CV-ის გაგზავნა ელფოსტით', totals.cv],
+        ['განაცხადი კომპანიის საიტზე', totals.apply],
+        ['დარეკვა', totals.call],
+        ['სხვა ელფოსტაზე დაჭერა', totals.email],
+        ['წყაროს საიტზე გადასვლა', totals.outbound],
       ])}
       <h4 className="aa-subhead">
         ჩართულობა <b>{whole.format(engaged)}</b>
@@ -837,13 +806,18 @@ function ceiling(highest: number) {
 function Activity({ data }: { data: AnalyticsSummary }) {
   const { activity: points, unit, totals } = data;
   const [selected, setSelected] = useState<Measure['key']>('view');
+  const totalOf = (key: Measure['key']) =>
+    key === 'contact'
+      ? totals.cv + totals.apply + totals.call + totals.email
+      : totals[key];
   const measure = measures.find((m) => m.key === selected)!;
   const notes: Record<Measure['key'], string> = {
     search: totals.search
       ? `უშედეგო ${whole.format(totals.search_empty)} · ${share(totals.search_empty, totals.search)}`
       : 'ძებნა არ ყოფილა',
     view: 'გახსნილი ვაკანსიის გვერდები',
-    outbound: 'გადასვლის ღილაკზე დაჭერები',
+    contact: 'CV ელფოსტით, განაცხადი, დარეკვა',
+    outbound: 'ვაკანსია წყაროს საიტზე გახსნეს',
   };
   const tabs = useRef<(HTMLButtonElement | null)[]>([]);
   const move = (event: KeyboardEvent, index: number) => {
@@ -880,7 +854,9 @@ function Activity({ data }: { data: AnalyticsSummary }) {
                 {m.short}
               </span>
             </span>
-            <span className="aa-tab-value">{whole.format(totals[m.key])}</span>
+            <span className="aa-tab-value">
+              {whole.format(totalOf(m.key))}
+            </span>
             <span className="aa-tab-note">{notes[m.key]}</span>
           </button>
         ))}
@@ -1025,7 +1001,7 @@ function Plot({
                 {bucketLabel(points[index].bucket, unit)}
               </text>
             ))}
-            <path d={area} fill={measure.colour} fillOpacity="0.08" />
+            <path d={area} style={{ fill: curve }} fillOpacity="0.08" />
             {hovered && (
               <line
                 className="admin-activity-guide"
@@ -1037,7 +1013,7 @@ function Plot({
             )}
             <path
               fill="none"
-              stroke={measure.colour}
+              style={{ stroke: curve }}
               strokeWidth="2"
               strokeLinecap="round"
               strokeLinejoin="round"
@@ -1048,8 +1024,7 @@ function Plot({
                 cx={x(at!)}
                 cy={y(hovered[measure.key])}
                 r="4"
-                fill={measure.colour}
-                style={{ stroke: 'var(--ds-surface)' }}
+                style={{ fill: curve, stroke: 'var(--ds-surface)' }}
                 strokeWidth="2"
               />
             )}
@@ -1067,7 +1042,13 @@ function Plot({
                   key={m.key}
                   className={m.key === measure.key ? undefined : 'aa-muted'}
                 >
-                  <i style={{ background: m.colour }} aria-hidden="true" />
+                  <i
+                    style={{
+                      background:
+                        m.key === measure.key ? curve : 'var(--ds-line-strong)',
+                    }}
+                    aria-hidden="true"
+                  />
                   {m.name}
                   <b>{whole.format(hovered[m.key])}</b>
                 </span>
@@ -1161,24 +1142,6 @@ function Funnel({
         )}
       </details>
     </Card>
-  );
-}
-
-function PostExtras({ rows }: { rows: Ranked[] }) {
-  const extras = rows
-    .filter(({ value }) => value in postExtraLabels)
-    .sort((a, b) => b.count - a.count);
-  if (!extras.length) return null;
-  return (
-    <p className="aa-hint">
-      სხვა:{' '}
-      {extras
-        .map(
-          ({ value, count }) =>
-            `${postExtraLabels[value]} — ${whole.format(count)}`,
-        )
-        .join(' · ')}
-    </p>
   );
 }
 

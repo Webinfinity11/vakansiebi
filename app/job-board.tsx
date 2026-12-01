@@ -309,6 +309,8 @@ const JobCard = memo(function JobCard({
           )}
           {j.datePosted && (
             <time className="job-when" dateTime={j.datePosted}>
+              {/* On a phone "ახალი" sits here instead of on a line of its own. */}
+              {isNew(j) && <b className="job-when-new">{ui("ახალი")} · </b>}
               {ui("გამოქვეყნდა: ")}
               {formatDate(j.datePosted, locale)}
             </time>
@@ -884,10 +886,8 @@ export default function JobBoard({
       !filtersOpen &&
       loadedThrough - page < 49 &&
       loadedThrough < pages,
-    useCallback(() => {
-      act("more_auto");
-      loadMore();
-    }, [act, loadMore]),
+    // Not counted: the list loading on as the reader scrolls is no decision of theirs.
+    loadMore,
   );
   const commitQuery = (value: string) => {
     setQuery(value);
@@ -1124,7 +1124,7 @@ export default function JobBoard({
   const searchRestored = useRef(false);
   const openJob = useCallback(
     (job: Job) => {
-      act("open_list");
+      // Not counted here: the vacancy page counts every opening as a view.
       searchRestored.current = false;
       const context = openContext.current;
       rememberBoard({
@@ -1151,7 +1151,7 @@ export default function JobBoard({
          reader has stayed a moment, so the badge is waiting for them when they
          come back and never flickers on the way out. */
     },
-    [act],
+    [],
   );
   useEffect(() => {
     if (

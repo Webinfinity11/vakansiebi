@@ -2,6 +2,16 @@ export type ComparisonMetrics = {
   search: number;
   view: number;
   outbound: number;
+  /** Presses on the vacancy's application e-mail: the reader sends a CV there. */
+  cv: number;
+  /** Presses on the employer's own application page. */
+  apply: number;
+  call: number;
+  /** Presses on a non-application e-mail in the vacancy. */
+  email: number;
+  save: number;
+  /** CVs saved on JOBX (/cv). */
+  resumeStored: number;
   sends: number;
   receivedPosts: number;
 };

@@ -104,6 +104,8 @@ export type ActivityPoint = {
   search: number;
   view: number;
   outbound: number;
+  /** A CV e-mail, the employer's application page, a call or another e-mail pressed. */
+  contact: number;
 };
 export type AnalyticsSummary = {
   comparison?: AnalyticsComparison;
@@ -238,7 +240,8 @@ export async function analyticsSummary(
        SELECT to_char(b.bucket,'YYYY-MM-DD"T"HH24:MI') AS bucket,
          COALESCE(sum(c.n) FILTER (WHERE c.kind='search'),0)::int AS search,
          COALESCE(sum(c.n) FILTER (WHERE c.kind='view'),0)::int AS view,
-         COALESCE(sum(c.n) FILTER (WHERE c.kind='outbound'),0)::int AS outbound
+         COALESCE(sum(c.n) FILTER (WHERE c.kind='outbound'),0)::int AS outbound,
+         COALESCE(sum(c.n) FILTER (WHERE c.kind IN ('cv','apply','call','email')),0)::int AS contact
        FROM buckets b LEFT JOIN ${counts} c ON c.bucket=b.bucket
        GROUP BY b.bucket ORDER BY b.bucket`,
       params,

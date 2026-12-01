@@ -27,12 +27,21 @@ export async function analyticsComparison(
     ), counted AS (
       SELECT w.period,e.kind,count(*)::bigint n
         FROM windows w JOIN analytics_events e ON e.created_at >= w.starts_at AND e.created_at < w.ends_at
-        WHERE e.kind IN ('search','view','outbound','apply','call','cv','email') GROUP BY 1,2
+        WHERE e.kind IN ('search','view','outbound','apply','call','cv','email','save') GROUP BY 1,2
+      UNION ALL
+      SELECT w.period,'resume_stored',count(*)::bigint
+        FROM windows w JOIN analytics_events e ON e.created_at >= w.starts_at AND e.created_at < w.ends_at
+        WHERE e.kind='resume' AND e.value='stored' GROUP BY 1
       UNION ALL
       SELECT w.period,d.kind,sum(d.count)::bigint
         FROM windows w JOIN analytics_daily d ON d.day >= (w.starts_at AT TIME ZONE 'Asia/Tbilisi')::date
           AND (d.day::timestamp AT TIME ZONE 'Asia/Tbilisi') < w.ends_at
-        WHERE d.kind IN ('search','view','outbound','apply','call','cv','email') GROUP BY 1,2
+        WHERE d.kind IN ('search','view','outbound','apply','call','cv','email','save') GROUP BY 1,2
+      UNION ALL
+      SELECT w.period,'resume_stored',sum(d.count)::bigint
+        FROM windows w JOIN analytics_daily d ON d.day >= (w.starts_at AT TIME ZONE 'Asia/Tbilisi')::date
+          AND (d.day::timestamp AT TIME ZONE 'Asia/Tbilisi') < w.ends_at
+        WHERE d.kind='resume' AND d.value='stored' GROUP BY 1
     ), history AS (
       SELECT min(first_day) AS first_day FROM (
         SELECT (min(created_at) AT TIME ZONE 'Asia/Tbilisi')::date AS first_day FROM analytics_events WHERE kind='search'
@@ -46,6 +55,12 @@ export async function analyticsComparison(
       COALESCE((SELECT sum(n) FROM counted WHERE period=w.period AND kind='search'),0)::int search,
       COALESCE((SELECT sum(n) FROM counted WHERE period=w.period AND kind='view'),0)::int view,
       COALESCE((SELECT sum(n) FROM counted WHERE period=w.period AND kind='outbound'),0)::int outbound,
+      COALESCE((SELECT sum(n) FROM counted WHERE period=w.period AND kind='cv'),0)::int cv,
+      COALESCE((SELECT sum(n) FROM counted WHERE period=w.period AND kind='apply'),0)::int apply,
+      COALESCE((SELECT sum(n) FROM counted WHERE period=w.period AND kind='call'),0)::int call,
+      COALESCE((SELECT sum(n) FROM counted WHERE period=w.period AND kind='email'),0)::int email,
+      COALESCE((SELECT sum(n) FROM counted WHERE period=w.period AND kind='save'),0)::int save,
+      COALESCE((SELECT sum(n) FROM counted WHERE period=w.period AND kind='resume_stored'),0)::int "resumeStored",
       COALESCE((SELECT sum(n) FROM counted WHERE period=w.period AND kind = ANY($5::text[])),0)::int contacts,
       (SELECT count(*)::int FROM swipe_applications WHERE status='sent' AND sent_at >= w.starts_at AND sent_at < w.ends_at) sends,
       (SELECT count(*)::int FROM job_submissions WHERE NOT is_test AND created_at >= w.starts_at AND created_at < w.ends_at) AS "receivedPosts"
@@ -59,6 +74,12 @@ export async function analyticsComparison(
     search: row.search,
     view: row.view,
     outbound: row.outbound,
+    cv: row.cv,
+    apply: row.apply,
+    call: row.call,
+    email: row.email,
+    save: row.save,
+    resumeStored: row.resumeStored,
     sends: row.sends,
     receivedPosts: row.receivedPosts,
   });
