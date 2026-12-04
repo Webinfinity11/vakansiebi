@@ -10,7 +10,8 @@ import {
 const JOB_ID = '11111111-1111-4111-8111-111111111111';
 const INVOICE_ID = '22222222-2222-4222-8222-222222222222';
 const SETTINGS = {
-  payee_name: 'ლუკა კაპანაძე',
+  payee_name: 'ი/მ ლუკა კაპანაძე',
+  payee_tax_id: '01001012345',
   bank_name: 'საქართველოს ბანკი',
   iban: 'GE29NB0000000101904917',
 };
@@ -72,6 +73,9 @@ function makeFakeClient(options: {
           iban: values[9],
           placement_tier: values[10],
           renewal_for_expires_at: values[11],
+          payer_tax_id: values[12],
+          service_description: values[13],
+          payee_tax_id: values[14],
           status: 'pending',
           created_at: new Date('2026-12-04T12:00:00Z'),
           paid_at: null,
@@ -302,4 +306,35 @@ void test('handleBillingInvoiceActionInTx confirms and auto-activates placement 
     pendingJob.calls.some((call) => call.sql.includes("status = 'cancelled'")),
     true,
   );
+});
+
+void test('standalone company invoice creates without job_id, stores payer tax ID, and confirms cleanly', async () => {
+  const standalone = makeFakeClient({ job: null });
+  const created = await createManualInvoiceInTx(standalone.c, {
+    mode: 'standalone',
+    placement: 'premium',
+    payerName: 'შპს ოლიმპი',
+    payerTaxId: '421277460',
+    vacancyTitle: 'გაყიდვების მენეჯერი',
+    amountGel: 150,
+    serviceDays: 30,
+    serviceDescription: 'სუპერ VIP პაკეტი (3 ვაკანსია)',
+    sendEmail: false,
+  });
+  assert.equal(created.emailQueued, false);
+  assert.equal(created.invoice.amountGel, 150);
+  assert.equal(created.invoice.payeeName, 'ი/მ ლუკა კაპანაძე');
+  const insertCall = standalone.calls.find((c) =>
+    c.sql.includes('INSERT INTO job_invoices'),
+  )!;
+  assert.equal(insertCall.values[2], null);
+  assert.equal(insertCall.values[5], 'შპს ოლიმპი');
+  assert.equal(insertCall.values[12], '421277460');
+
+  const paid = await handleBillingInvoiceActionInTx(standalone.c, {
+    invoiceId: insertCall.values[0] as string,
+    action: 'confirm-payment',
+  });
+  assert.equal(paid.activated, false);
+  assert.equal(paid.jobId, null);
 });

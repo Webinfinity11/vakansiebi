@@ -9,7 +9,10 @@ export const paidPlacementPrices = {
 } as const;
 export function invoiceServiceLabel(invoice: {
   placement_tier?: 'vip' | 'premium';
+  service_description?: string | null;
 }) {
+  const custom = invoice.service_description?.trim();
+  if (custom) return custom;
   return invoice.placement_tier === 'vip'
     ? 'VIP განთავსება'
     : 'სუპერ VIP განთავსება';
@@ -42,6 +45,12 @@ export const billingSettingsSchema = z.object({
     .trim()
     .min(3, 'მიუთითე მიმღების სახელი და გვარი')
     .max(200),
+  payee_tax_id: z
+    .string()
+    .trim()
+    .max(32)
+    .optional()
+    .default(''),
   bank_name: z.string().trim().min(2, 'მიუთითე ბანკი').max(120),
   iban: z
     .string()
@@ -51,13 +60,56 @@ export const billingSettingsSchema = z.object({
 
 export const manualInvoiceSchema = z
   .object({
-    jobId: z.uuid('აირჩიე ვალიდური ვაკანსია'),
+    mode: z.enum(['standalone', 'job']).optional(),
+    jobId: z.uuid('აირჩიე ვალიდური ვაკანსია').optional(),
     placement: z.enum(['vip', 'premium']),
-    payerName: z.string().trim().max(200).optional(),
+    payerName: z.string().trim().max(200).optional().default(''),
+    payerTaxId: z
+      .string()
+      .trim()
+      .max(32)
+      .optional()
+      .default(''),
+    vacancyTitle: z.string().trim().max(240).optional().default(''),
+    amountGel: z.number().int().min(1, 'მიუთითე თანხა').max(50000).optional(),
+    serviceDays: z.number().int().min(1, 'მიუთითე პერიოდი').max(365).optional(),
+    serviceDescription: z.string().trim().max(200).optional().default(''),
     billingEmail: z.string().trim().max(254).optional().default(''),
     sendEmail: z.boolean().default(false),
   })
   .superRefine((data, ctx) => {
+    const mode = data.mode ?? (data.jobId ? 'job' : 'standalone');
+    if (mode === 'job' && !data.jobId) {
+      ctx.addIssue({
+        code: 'custom',
+        path: ['jobId'],
+        message: 'აირჩიე ვაკანსია სიიდან',
+      });
+    }
+    if (mode === 'standalone') {
+      if (data.payerName.trim().length < 2) {
+        ctx.addIssue({
+          code: 'custom',
+          path: ['payerName'],
+          message: 'მიუთითე გადამხდელი კომპანიის სახელი',
+        });
+      }
+      if (data.vacancyTitle.trim().length < 2) {
+        ctx.addIssue({
+          code: 'custom',
+          path: ['vacancyTitle'],
+          message: 'მიუთითე ვაკანსიის ან მომსახურების დასახელება',
+        });
+      }
+    }
+    const taxId = data.payerTaxId.trim();
+    if (taxId && !/^[0-9\s-]{6,20}$/.test(taxId)) {
+      ctx.addIssue({
+        code: 'custom',
+        path: ['payerTaxId'],
+        message: 'შეამოწმე საიდენტიფიკაციო კოდი',
+      });
+    }
     const email = data.billingEmail.trim();
     if (data.sendEmail && !email) {
       ctx.addIssue({
@@ -89,12 +141,15 @@ export type JobInvoice = {
   id: string;
   number: string;
   token: string;
-  job_id: string;
+  job_id: string | null;
   amount_gel: number;
   service_days: number;
   payer_name: string;
+  payer_tax_id?: string;
   vacancy_title: string;
+  service_description?: string;
   payee_name: string;
+  payee_tax_id?: string;
   bank_name: string;
   iban: string;
   status: keyof typeof invoiceStatuses;

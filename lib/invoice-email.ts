@@ -41,10 +41,12 @@ export function invoiceEmail(
   const rows: [string, string | number][] = [
     ['ინვოისი', number],
     ['კომპანია', invoice.payer_name],
+    ...(invoice.payer_tax_id ? [['ს/კ', invoice.payer_tax_id] as [string, string]] : []),
     ['ვაკანსია', invoice.vacancy_title],
     ['მომსახურება', `${service} · ${invoice.service_days} დღე`],
     ['თანხა', `${invoice.amount_gel} ₾`],
     ['მიმღები', invoice.payee_name],
+    ...(invoice.payee_tax_id ? [['მიმღების პ/ნ / ს/კ', invoice.payee_tax_id] as [string, string]] : []),
     ['ბანკი', invoice.bank_name],
     ['ანგარიში', invoice.iban],
     ['გადარიცხვის დანიშნულება', number],

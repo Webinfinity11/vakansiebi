@@ -66,6 +66,7 @@ export function BillingSettings({
   const [loadedAt, setLoadedAt] = useState(0);
   const [values, setValues] = useState({
     payee_name: '',
+    payee_tax_id: '',
     bank_name: '',
     iban: '',
   });
@@ -95,8 +96,14 @@ export function BillingSettings({
         const d = await r.json();
         if (!r.ok) throw Error(d.error || 'ინვოისები ვერ ჩაიტვირთა');
         if (d.settings) {
-          setValues(d.settings);
-          setSaved(d.settings);
+          const next = {
+            payee_name: d.settings.payee_name || '',
+            payee_tax_id: d.settings.payee_tax_id || '',
+            bank_name: d.settings.bank_name || '',
+            iban: d.settings.iban || '',
+          };
+          setValues(next);
+          setSaved(next);
         }
         setEmailEnabled(Boolean(d.emailEnabled));
         setInvoices(d.invoices || []);
@@ -187,7 +194,8 @@ export function BillingSettings({
     }
   }
   const payee = [
-    ['payee_name', 'მიმღები'],
+    ['payee_name', 'მიმღები (მაგ: ი/მ ლუკა კაპანაძე)'],
+    ['payee_tax_id', 'პ/ნ · ს/კ (არასავალდებულო)'],
     ['bank_name', 'ბანკი'],
     ['iban', 'ანგარიში (IBAN)'],
   ] as const;
@@ -344,7 +352,10 @@ export function BillingSettings({
                         {invoiceNumber(inv.number)}
                       </span>
                       <div className="records-main">
-                        <strong>{inv.payer_name}</strong>
+                        <strong>
+                          {inv.payer_name}
+                          {inv.payer_tax_id ? ` · ს/კ ${inv.payer_tax_id}` : ''}
+                        </strong>
                         <span>{inv.vacancy_title}</span>
                         <small>
                           {invoiceServiceLabel(inv)} · {inv.service_days} დღე
@@ -439,13 +450,15 @@ export function BillingSettings({
                           <ExternalLink size={16} aria-hidden="true" />
                           ინვოისი
                         </a>
-                        <button
-                          type="button"
-                          className="ds-btn ds-btn--ghost ds-btn--sm"
-                          onClick={() => onReview(inv.job_id)}
-                        >
-                          განცხადება
-                        </button>
+                        {inv.job_id && (
+                          <button
+                            type="button"
+                            className="ds-btn ds-btn--ghost ds-btn--sm"
+                            onClick={() => onReview(inv.job_id!)}
+                          >
+                            განცხადება
+                          </button>
+                        )}
                       </span>
                     </li>
                   );
@@ -516,8 +529,10 @@ export function BillingSettings({
                           setValues((v) => ({ ...v, [key]: value }));
                         }}
                         onChange={() => {}}
-                        required
-                        maxLength={key === 'iban' ? 32 : 200}
+                        required={key !== 'payee_tax_id'}
+                        maxLength={
+                          key === 'iban' || key === 'payee_tax_id' ? 32 : 200
+                        }
                         disabled={busy}
                       />
                     </label>

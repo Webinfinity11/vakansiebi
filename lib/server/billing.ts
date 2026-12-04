@@ -28,7 +28,7 @@ export async function currentJobInvoice(c: PoolClient, jobId: string) {
 export async function billingSettings() {
   const row = (
     await db().query(
-      'SELECT payee_name,bank_name,iban FROM billing_settings WHERE id=true',
+      'SELECT payee_name,payee_tax_id,bank_name,iban FROM billing_settings WHERE id=true',
     )
   ).rows[0];
   return billingSettingsSchema.safeParse(row).success ? row : null;
@@ -36,18 +36,22 @@ export async function billingSettings() {
 export async function createInvoiceDetails(
   c: PoolClient,
   job: {
-    id: string;
+    id: string | null;
     company: string;
+    payerTaxId?: string;
     title: string;
     billingEmail: string;
     placement: 'vip' | 'premium';
+    amountGel?: number;
+    serviceDays?: number;
+    serviceDescription?: string;
     renewalForExpiresAt?: Date;
     skipEmail?: boolean;
   },
 ) {
   const settings = (
     await c.query(
-      'SELECT payee_name,bank_name,iban FROM billing_settings WHERE id=true',
+      'SELECT payee_name,payee_tax_id,bank_name,iban FROM billing_settings WHERE id=true',
     )
   ).rows[0];
   if (!billingSettingsSchema.safeParse(settings).success)
@@ -56,16 +60,19 @@ export async function createInvoiceDetails(
       503,
     );
   const token = randomBytes(32).toString('hex');
+  const amountGel = job.amountGel ?? paidPlacementPrices[job.placement];
+  const serviceDays =
+    job.serviceDays ?? (job.placement === 'vip' ? vipDays : premiumDays);
   const invoice = (
     await c.query(
-      `INSERT INTO job_invoices(id,token,job_id,amount_gel,service_days,payer_name,vacancy_title,payee_name,bank_name,iban,placement_tier,renewal_for_expires_at)
-    VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12) RETURNING *`,
+      `INSERT INTO job_invoices(id,token,job_id,amount_gel,service_days,payer_name,vacancy_title,payee_name,bank_name,iban,placement_tier,renewal_for_expires_at,payer_tax_id,service_description,payee_tax_id)
+    VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15) RETURNING *`,
       [
         randomUUID(),
         token,
         job.id,
-        paidPlacementPrices[job.placement],
-        job.placement === 'vip' ? vipDays : premiumDays,
+        amountGel,
+        serviceDays,
         job.company,
         job.title,
         settings.payee_name,
@@ -73,6 +80,9 @@ export async function createInvoiceDetails(
         settings.iban,
         job.placement,
         job.renewalForExpiresAt ?? null,
+        job.payerTaxId?.trim() || '',
+        job.serviceDescription?.trim() || '',
+        settings.payee_tax_id || '',
       ],
     )
   ).rows[0];
@@ -128,10 +138,12 @@ export async function confirmInvoice(
     "INSERT INTO audit_log(job_id,action,actor,after_data) VALUES($1,$2,'admin',$3)",
     [jobId, action, { invoiceId: invoice.id, amount: invoice.amount_gel }],
   );
-  await c.query(
-    'UPDATE jobs SET version=version+1,updated_at=now(),needs_review=true WHERE id=$1',
-    [jobId],
-  );
+  if (jobId) {
+    await c.query(
+      'UPDATE jobs SET version=version+1,updated_at=now(),needs_review=true WHERE id=$1',
+      [jobId],
+    );
+  }
 }
 /** A rejected order never leaves an unpaid invoice payable. A paid, unused order requires a manual refund. */
 export async function cancelUnusedInvoice(c: PoolClient, jobId: string) {

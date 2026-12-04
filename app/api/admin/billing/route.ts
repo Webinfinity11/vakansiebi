@@ -21,7 +21,7 @@ export async function GET(req: Request) {
     );
     const invoices = (
       await db().query(
-        'SELECT id,job_id,number,token,payer_name,vacancy_title,amount_gel,placement_tier,service_days,status,created_at,activated_at FROM job_invoices ORDER BY created_at DESC LIMIT 30 OFFSET $1',
+        'SELECT id,job_id,number,token,payer_name,payer_tax_id,vacancy_title,service_description,amount_gel,placement_tier,service_days,status,created_at,activated_at FROM job_invoices ORDER BY created_at DESC LIMIT 30 OFFSET $1',
         [(page - 1) * 30],
       )
     ).rows;
@@ -52,13 +52,13 @@ export async function POST(req: Request) {
       const before =
         (
           await c.query(
-            'SELECT payee_name,bank_name,iban FROM billing_settings WHERE id=true',
+            'SELECT payee_name,payee_tax_id,bank_name,iban FROM billing_settings WHERE id=true',
           )
         ).rows[0] || null;
       await c.query(
-        `INSERT INTO billing_settings(id,payee_name,bank_name,iban) VALUES(true,$1,$2,$3)
-      ON CONFLICT(id) DO UPDATE SET payee_name=$1,bank_name=$2,iban=$3,updated_at=now()`,
-        [value.payee_name, value.bank_name, value.iban],
+        `INSERT INTO billing_settings(id,payee_name,payee_tax_id,bank_name,iban) VALUES(true,$1,$2,$3,$4)
+      ON CONFLICT(id) DO UPDATE SET payee_name=$1,payee_tax_id=$2,bank_name=$3,iban=$4,updated_at=now()`,
+        [value.payee_name, value.payee_tax_id || '', value.bank_name, value.iban],
       );
       await c.query(
         "INSERT INTO audit_log(action,actor,before_data,after_data) VALUES('billing.settings.updated','admin',$1,$2)",

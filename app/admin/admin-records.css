@@ -695,6 +695,12 @@
 }
 
 /* ── Manual invoice creation in admin billing ─────────────────────────────────────────── */
+.manual-invoice-modes {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--ds-space-2);
+  margin-top: var(--ds-space-4);
+}
 .manual-invoice-search {
   display: grid;
   gap: var(--ds-space-2);

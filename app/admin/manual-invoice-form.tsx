@@ -20,6 +20,9 @@ type CreatedResult = {
   emailQueued: boolean;
 };
 
+type Mode = 'standalone' | 'job';
+type PricePreset = 'premium' | 'vip' | 'custom';
+
 export function ManualInvoiceForm({
   emailEnabled,
   onCreated,
@@ -29,14 +32,23 @@ export function ManualInvoiceForm({
   onCreated: () => void;
   onClose: () => void;
 }) {
+  const [mode, setMode] = useState<Mode>('standalone');
+
+  // Job search state (mode === 'job')
   const [query, setQuery] = useState('');
   const [results, setResults] = useState<InvoiceJobOption[]>([]);
   const [searching, setSearching] = useState(false);
   const [searchError, setSearchError] = useState('');
   const [selected, setSelected] = useState<InvoiceJobOption | null>(null);
 
-  const [placement, setPlacement] = useState<'vip' | 'premium'>('premium');
+  // Invoice fields
+  const [preset, setPreset] = useState<PricePreset>('premium');
   const [payerName, setPayerName] = useState('');
+  const [payerTaxId, setPayerTaxId] = useState('');
+  const [vacancyTitle, setVacancyTitle] = useState('');
+  const [customAmount, setCustomAmount] = useState(String(premiumPriceGEL));
+  const [customDays, setCustomDays] = useState(String(premiumDays));
+  const [serviceDescription, setServiceDescription] = useState('');
   const [billingEmail, setBillingEmail] = useState('');
   const [sendEmail, setSendEmail] = useState(false);
 
@@ -46,6 +58,7 @@ export function ManualInvoiceForm({
   const [copied, setCopied] = useState(false);
 
   useEffect(() => {
+    if (mode !== 'job') return;
     const controller = new AbortController();
     const timer = setTimeout(() => {
       setSearching(true);
@@ -61,7 +74,9 @@ export function ManualInvoiceForm({
         })
         .catch((e) => {
           if (!controller.signal.aborted) {
-            setSearchError(e instanceof Error ? e.message : 'ძიება ვერ მოხერხდა');
+            setSearchError(
+              e instanceof Error ? e.message : 'ძიება ვერ მოხერხდა',
+            );
           }
         })
         .finally(() => {
@@ -72,20 +87,51 @@ export function ManualInvoiceForm({
       clearTimeout(timer);
       controller.abort();
     };
-  }, [query]);
+  }, [mode, query]);
 
   function pickJob(job: InvoiceJobOption) {
     setSelected(job);
     setPayerName(job.company);
+    setVacancyTitle(job.title);
     setBillingEmail(job.suggestedEmail);
     setSendEmail(emailEnabled && Boolean(job.suggestedEmail));
     setError('');
     setCreated(null);
   }
 
+  function switchMode(next: Mode) {
+    setMode(next);
+    setError('');
+    setCreated(null);
+    if (next === 'job' && preset === 'custom') {
+      setPreset('premium');
+    }
+  }
+
+  const effectiveAmount =
+    preset === 'vip'
+      ? vipPriceGEL
+      : preset === 'premium'
+        ? premiumPriceGEL
+        : Math.max(1, Math.floor(Number(customAmount)) || 0);
+
+  const effectiveDays =
+    preset === 'vip'
+      ? vipDays
+      : preset === 'premium'
+        ? premiumDays
+        : Math.max(1, Math.floor(Number(customDays)) || 30);
+
+  const blockedReason =
+    mode === 'job' && selected?.pendingInvoiceNumber
+      ? `ამ ვაკანსიაზე უკვე არის გადასახდელი ინვოისი #${invoiceNumber(selected.pendingInvoiceNumber)}.`
+      : mode === 'job' && selected?.placementActive
+        ? `ამ ვაკანსიაზე ${placementLabels[selected.placementTier]} უკვე აქტიურია.`
+        : '';
+
   async function submit(event: SubmitEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (!selected) {
+    if (mode === 'job' && !selected) {
       setError('ჯერ აირჩიე ვაკანსია სიიდან');
       return;
     }
@@ -93,16 +139,36 @@ export function ManualInvoiceForm({
     setError('');
     setCreated(null);
     try {
+      const payload =
+        mode === 'standalone'
+          ? {
+              mode: 'standalone' as const,
+              placement: preset === 'vip' ? ('vip' as const) : ('premium' as const),
+              payerName: payerName.trim(),
+              payerTaxId: payerTaxId.trim(),
+              vacancyTitle: vacancyTitle.trim(),
+              amountGel: effectiveAmount,
+              serviceDays: effectiveDays,
+              serviceDescription:
+                preset === 'custom' ? serviceDescription.trim() : '',
+              billingEmail: billingEmail.trim(),
+              sendEmail: emailEnabled && sendEmail,
+            }
+          : {
+              mode: 'job' as const,
+              jobId: selected!.id,
+              placement: preset === 'vip' ? ('vip' as const) : ('premium' as const),
+              payerName: payerName.trim(),
+              payerTaxId: payerTaxId.trim(),
+              vacancyTitle: vacancyTitle.trim(),
+              billingEmail: billingEmail.trim(),
+              sendEmail: emailEnabled && sendEmail,
+            };
+
       const r = await fetch('/api/admin/billing/invoices', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          jobId: selected.id,
-          placement,
-          payerName: payerName.trim(),
-          billingEmail: billingEmail.trim(),
-          sendEmail: emailEnabled && sendEmail,
-        }),
+        body: JSON.stringify(payload),
       });
       const d = await r.json();
       if (!r.ok) throw Error(d.error || 'ინვოისის შექმნა ვერ მოხერხდა');
@@ -110,7 +176,9 @@ export function ManualInvoiceForm({
       setCopied(false);
       onCreated();
     } catch (e) {
-      setError(e instanceof Error ? e.message : 'ინვოისის შექმნა ვერ მოხერხდა');
+      setError(
+        e instanceof Error ? e.message : 'ინვოისის შექმნა ვერ მოხერხდა',
+      );
     } finally {
       setBusy(false);
     }
@@ -127,11 +195,7 @@ export function ManualInvoiceForm({
     }
   }
 
-  const blockedReason = selected?.pendingInvoiceNumber
-    ? `ამ ვაკანსიაზე უკვე არის გადასახდელი ინვოისი #${invoiceNumber(selected.pendingInvoiceNumber)}.`
-    : selected?.placementActive
-      ? `ამ ვაკანსიაზე ${placementLabels[selected.placementTier]} უკვე აქტიურია.`
-      : '';
+  const showForm = mode === 'standalone' || Boolean(selected);
 
   return (
     <section
@@ -142,8 +206,8 @@ export function ManualInvoiceForm({
         <div>
           <h2 id="bl-manual-create">ინვოისის ხელით შექმნა</h2>
           <p>
-            მოძებნე ვაკანსია კომპანიის ან პოზიციის სახელით, აირჩიე პაკეტი და
-            შექმენი ინვოისის ბმული WhatsApp-ით ან ელფოსტით გასაგზავნად.
+            გამოწერე ინვოისი პირდაპირ კომპანიაზე (ვაკანსიის გარეშეც) ან მიაბი
+            საიტზე უკვე გამოქვეყნებულ ვაკანსიას.
           </p>
         </div>
         <button
@@ -157,121 +221,131 @@ export function ManualInvoiceForm({
         </button>
       </header>
 
-      <div className="manual-invoice-search">
-        <label htmlFor="manual-invoice-q">
-          ვაკანსიის ძიება (კომპანია, პოზიცია ან ID)
-          <div className="manual-invoice-search-input">
-            <Search size={16} aria-hidden="true" />
-            <input
-              id="manual-invoice-q"
-              type="search"
-              className="ds-input"
-              placeholder="მაგ: იზივეი, ოლიმპი, გაყიდვების მენეჯერი…"
-              value={query}
-              onChange={(e) => setQuery(e.target.value)}
-              disabled={busy}
-            />
-          </div>
-        </label>
-        {searchError && (
-          <p role="alert" className="records-hint">
-            {searchError}
-          </p>
-        )}
-        <ul
-          className="manual-invoice-results"
-          aria-label="ნაპოვნი ვაკანსიები"
+      <div className="manual-invoice-modes" role="tablist" aria-label="ინვოისის ტიპი">
+        <button
+          type="button"
+          role="tab"
+          aria-selected={mode === 'standalone'}
+          className={`ds-btn ds-btn--sm ${mode === 'standalone' ? 'ds-btn--primary' : 'ds-btn--secondary'}`}
+          onClick={() => switchMode('standalone')}
+          disabled={busy}
         >
-          {searching && !results.length && (
-            <li className="manual-invoice-empty">იძებნება…</li>
-          )}
-          {!searching && !results.length && (
-            <li className="manual-invoice-empty">
-              შესაბამისი ვაკანსია ვერ მოიძებნა.
-            </li>
-          )}
-          {results.map((job) => {
-            const isPicked = selected?.id === job.id;
-            const disabled = Boolean(
-              job.pendingInvoiceNumber || job.placementActive,
-            );
-            return (
-              <li key={job.id}>
-                <button
-                  type="button"
-                  className="manual-invoice-option"
-                  data-selected={isPicked || undefined}
-                  onClick={() => pickJob(job)}
-                  disabled={busy}
-                >
-                  <span className="manual-invoice-option-main">
-                    <strong>{job.company || 'კომპანია'}</strong>
-                    <span>{job.title}</span>
-                    <small>
-                      {[job.city, job.source].filter(Boolean).join(' · ')}
-                    </small>
-                  </span>
-                  <span className="manual-invoice-option-meta">
-                    {job.pendingInvoiceNumber ? (
-                      <span className="ds-badge">
-                        ინვოისი #{invoiceNumber(job.pendingInvoiceNumber)}
-                      </span>
-                    ) : job.placementActive ? (
-                      <span className="ds-badge ds-badge--accent">
-                        {placementLabels[job.placementTier]}
-                      </span>
-                    ) : job.status === 'pending' ? (
-                      <span className="ds-badge">შესამოწმებელი</span>
-                    ) : (
-                      <span className="ds-badge ds-badge--success">აქტიური</span>
-                    )}
-                    {isPicked && !disabled && (
-                      <Check size={16} aria-hidden="true" />
-                    )}
-                  </span>
-                </button>
-              </li>
-            );
-          })}
-        </ul>
+          ახალი ინვოისი (კომპანიაზე)
+        </button>
+        <button
+          type="button"
+          role="tab"
+          aria-selected={mode === 'job'}
+          className={`ds-btn ds-btn--sm ${mode === 'job' ? 'ds-btn--primary' : 'ds-btn--secondary'}`}
+          onClick={() => switchMode('job')}
+          disabled={busy}
+        >
+          არსებულ ვაკანსიაზე მიბმა
+        </button>
       </div>
 
-      {selected && (
+      {mode === 'job' && (
+        <div className="manual-invoice-search">
+          <label htmlFor="manual-invoice-q">
+            ვაკანსიის ძიება (კომპანია, პოზიცია ან ID)
+            <div className="manual-invoice-search-input">
+              <Search size={16} aria-hidden="true" />
+              <input
+                id="manual-invoice-q"
+                type="search"
+                className="ds-input"
+                placeholder="მაგ: იზივეი, ოლიმპი, გაყიდვების მენეჯერი…"
+                value={query}
+                onChange={(e) => setQuery(e.target.value)}
+                disabled={busy}
+              />
+            </div>
+          </label>
+          {searchError && (
+            <p role="alert" className="records-hint">
+              {searchError}
+            </p>
+          )}
+          <ul
+            className="manual-invoice-results"
+            aria-label="ნაპოვნი ვაკანსიები"
+          >
+            {searching && !results.length && (
+              <li className="manual-invoice-empty">იძებნება…</li>
+            )}
+            {!searching && !results.length && (
+              <li className="manual-invoice-empty">
+                შესაბამისი ვაკანსია ვერ მოიძებნა.
+              </li>
+            )}
+            {results.map((job) => {
+              const isPicked = selected?.id === job.id;
+              const disabled = Boolean(
+                job.pendingInvoiceNumber || job.placementActive,
+              );
+              return (
+                <li key={job.id}>
+                  <button
+                    type="button"
+                    className="manual-invoice-option"
+                    data-selected={isPicked || undefined}
+                    onClick={() => pickJob(job)}
+                    disabled={busy}
+                  >
+                    <span className="manual-invoice-option-main">
+                      <strong>{job.company || 'კომპანია'}</strong>
+                      <span>{job.title}</span>
+                      <small>
+                        {[job.city, job.source].filter(Boolean).join(' · ')}
+                      </small>
+                    </span>
+                    <span className="manual-invoice-option-meta">
+                      {job.pendingInvoiceNumber ? (
+                        <span className="ds-badge">
+                          ინვოისი #{invoiceNumber(job.pendingInvoiceNumber)}
+                        </span>
+                      ) : job.placementActive ? (
+                        <span className="ds-badge ds-badge--accent">
+                          {placementLabels[job.placementTier]}
+                        </span>
+                      ) : job.status === 'pending' ? (
+                        <span className="ds-badge">შესამოწმებელი</span>
+                      ) : (
+                        <span className="ds-badge ds-badge--success">
+                          აქტიური
+                        </span>
+                      )}
+                      {isPicked && !disabled && (
+                        <Check size={16} aria-hidden="true" />
+                      )}
+                    </span>
+                  </button>
+                </li>
+              );
+            })}
+          </ul>
+        </div>
+      )}
+
+      {showForm && (
         <form className="records-form" onSubmit={submit}>
-          <div className="manual-invoice-picked">
-            <strong>{selected.company}</strong> — {selected.title}
-          </div>
+          {mode === 'job' && selected && (
+            <div className="manual-invoice-picked">
+              <strong>{selected.company}</strong> — {selected.title}
+            </div>
+          )}
           {blockedReason && (
             <p role="alert" className="records-message">
               {blockedReason}
             </p>
           )}
           <div className="records-fields">
-            <label htmlFor="manual-invoice-tier">
-              განთავსების პაკეტი
-              <SelectField
-                id="manual-invoice-tier"
-                label="განთავსების პაკეტი"
-                value={placement}
-                onChange={(v) => setPlacement(v as 'vip' | 'premium')}
-                disabled={busy || Boolean(blockedReason)}
-                options={[
-                  {
-                    value: 'vip',
-                    label: `VIP — ${vipPriceGEL} ₾ / ${vipDays} დღე`,
-                  },
-                  {
-                    value: 'premium',
-                    label: `სუპერ VIP — ${premiumPriceGEL} ₾ / ${premiumDays} დღე`,
-                  },
-                ]}
-              />
-            </label>
             <label htmlFor="manual-invoice-payer">
-              გადამხდელი (ინვოისში მისათითებელი სახელი)
+              გადამხდელი კომპანია *
               <input
                 id="manual-invoice-payer"
                 className="ds-input"
+                placeholder="მაგ: შპს ოლიმპი"
                 value={payerName}
                 onChange={(e) => setPayerName(e.target.value)}
                 maxLength={200}
@@ -279,6 +353,112 @@ export function ManualInvoiceForm({
                 disabled={busy || Boolean(blockedReason)}
               />
             </label>
+            <label htmlFor="manual-invoice-tax-id">
+              საიდენტიფიკაციო კოდი (ს/კ)
+              <input
+                id="manual-invoice-tax-id"
+                className="ds-input"
+                placeholder="მაგ: 421277460"
+                value={payerTaxId}
+                onChange={(e) => setPayerTaxId(e.target.value)}
+                maxLength={32}
+                disabled={busy || Boolean(blockedReason)}
+              />
+            </label>
+            <label htmlFor="manual-invoice-title">
+              ვაკანსია / მომსახურება *
+              <input
+                id="manual-invoice-title"
+                className="ds-input"
+                placeholder="მაგ: გაყიდვების მენეჯერი (სუპერ VIP)"
+                value={vacancyTitle}
+                onChange={(e) => setVacancyTitle(e.target.value)}
+                maxLength={240}
+                required
+                disabled={busy || Boolean(blockedReason)}
+              />
+            </label>
+            <label htmlFor="manual-invoice-tier">
+              პაკეტი
+              <SelectField
+                id="manual-invoice-tier"
+                label="პაკეტი"
+                value={preset}
+                onChange={(v) => setPreset(v as PricePreset)}
+                disabled={busy || Boolean(blockedReason)}
+                options={
+                  mode === 'standalone'
+                    ? [
+                        {
+                          value: 'premium',
+                          label: `სუპერ VIP — ${premiumPriceGEL} ₾ / ${premiumDays} დღე`,
+                        },
+                        {
+                          value: 'vip',
+                          label: `VIP — ${vipPriceGEL} ₾ / ${vipDays} დღე`,
+                        },
+                        {
+                          value: 'custom',
+                          label: 'ინდივიდუალური თანხა / პაკეტი',
+                        },
+                      ]
+                    : [
+                        {
+                          value: 'premium',
+                          label: `სუპერ VIP — ${premiumPriceGEL} ₾ / ${premiumDays} დღე`,
+                        },
+                        {
+                          value: 'vip',
+                          label: `VIP — ${vipPriceGEL} ₾ / ${vipDays} დღე`,
+                        },
+                      ]
+                }
+              />
+            </label>
+            {mode === 'standalone' && preset === 'custom' && (
+              <>
+                <label htmlFor="manual-invoice-amount">
+                  თანხა (₾) *
+                  <input
+                    id="manual-invoice-amount"
+                    type="number"
+                    min={1}
+                    max={50000}
+                    className="ds-input"
+                    value={customAmount}
+                    onChange={(e) => setCustomAmount(e.target.value)}
+                    required
+                    disabled={busy}
+                  />
+                </label>
+                <label htmlFor="manual-invoice-days">
+                  პერიოდი (დღე) *
+                  <input
+                    id="manual-invoice-days"
+                    type="number"
+                    min={1}
+                    max={365}
+                    className="ds-input"
+                    value={customDays}
+                    onChange={(e) => setCustomDays(e.target.value)}
+                    required
+                    disabled={busy}
+                  />
+                </label>
+                <label htmlFor="manual-invoice-service-desc">
+                  მომსახურების დასახელება ცხრილში
+                  <input
+                    id="manual-invoice-service-desc"
+                    className="ds-input"
+                    placeholder="მაგ: სუპერ VIP პაკეტი (3 ვაკანსია)"
+                    value={serviceDescription}
+                    onChange={(e) => setServiceDescription(e.target.value)}
+                    maxLength={200}
+                    disabled={busy}
+                  />
+                </label>
+              </>
+            )}
             <label htmlFor="manual-invoice-email">
               ელფოსტა ინვოისისთვის {sendEmail ? '*' : '(არასავალდებულო)'}
               <input
@@ -319,9 +499,7 @@ export function ManualInvoiceForm({
               disabled={busy || Boolean(blockedReason)}
             >
               {busy && <span className="ds-spinner" aria-hidden="true" />}
-              {busy
-                ? 'იქმნება…'
-                : `ინვოისის შექმნა (${placement === 'vip' ? vipPriceGEL : premiumPriceGEL} ₾)`}
+              {busy ? 'იქმნება…' : `ინვოისის შექმნა (${effectiveAmount} ₾)`}
             </button>
           </div>
         </form>
@@ -340,6 +518,10 @@ export function ManualInvoiceForm({
               ინვოისი #{created.invoice.number} შექმნილია —{' '}
               {invoiceServiceLabel({
                 placement_tier: created.invoice.placementTier,
+                service_description:
+                  mode === 'standalone' && preset === 'custom'
+                    ? serviceDescription.trim()
+                    : undefined,
               })}{' '}
               ({created.invoice.amountGel} ₾ / {created.invoice.serviceDays}{' '}
               დღე)

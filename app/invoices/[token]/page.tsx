@@ -68,13 +68,18 @@ export default async function InvoicePage({
           <section>
             <h2>მიმღები</h2>
             <p>{invoice.payee_name}</p>
+            {invoice.payee_tax_id && <p>პ/ნ · ს/კ: {invoice.payee_tax_id}</p>}
+            {/^(ი\/მ|ინდ\.?\s*მეწარმე)/i.test(invoice.payee_name || '') && (
+              <p>მცირე ბიზნესის სტატუსი (დღგ-ს გარეშე)</p>
+            )}
             <p>{invoice.bank_name}</p>
             <p className="invoice-iban">{invoice.iban}</p>
           </section>
           <section>
             <h2>გადამხდელი</h2>
             <p>{invoice.payer_name}</p>
-            <h2>ვაკანსია</h2>
+            {invoice.payer_tax_id && <p>ს/კ: {invoice.payer_tax_id}</p>}
+            <h2>ვაკანსია / მომსახურება</h2>
             <p>{invoice.vacancy_title}</p>
           </section>
         </div>
@@ -111,7 +116,9 @@ export default async function InvoicePage({
             <p>
               {invoice.renewal_for_expires_at
                 ? `თუ ვადა ჯერ არ დასრულებულა, ახალი ${invoice.service_days} დღე მიმდინარე ვადის დასრულებიდან დაითვლება; სხვა შემთხვევაში — ჩარიცხვის დადასტურებიდან.`
-                : `განთავსება გააქტიურდება განცხადებისა და ჩარიცხვის დადასტურების შემდეგ. ${invoice.service_days} დღის ათვლა დაიწყება გააქტიურებიდან.`}
+                : invoice.job_id
+                  ? `განთავსება გააქტიურდება განცხადებისა და ჩარიცხვის დადასტურების შემდეგ. ${invoice.service_days} დღის ათვლა დაიწყება გააქტიურებიდან.`
+                  : `მომსახურება გააქტიურდება ჩარიცხვის დადასტურების შემდეგ (${invoice.service_days} დღე).`}
             </p>
           </section>
         )}

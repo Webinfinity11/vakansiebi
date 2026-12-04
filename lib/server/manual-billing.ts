@@ -116,6 +116,46 @@ export async function createManualInvoiceInTx(
   input: unknown,
 ): Promise<{ invoice: CompanyInvoiceDetails; emailQueued: boolean }> {
   const data = manualInvoiceSchema.parse(input);
+  const mode = data.mode ?? (data.jobId ? 'job' : 'standalone');
+  const email = data.billingEmail.trim().toLowerCase();
+  const shouldEmail = data.sendEmail && Boolean(email);
+  const payerTaxId = data.payerTaxId.trim();
+
+  if (mode === 'standalone') {
+    const payerName = data.payerName.trim();
+    const title = data.vacancyTitle.trim();
+    const invoice = await createInvoiceDetails(c, {
+      id: null,
+      company: payerName,
+      payerTaxId,
+      title,
+      billingEmail: shouldEmail ? email : '',
+      placement: data.placement,
+      amountGel: data.amountGel,
+      serviceDays: data.serviceDays,
+      serviceDescription: data.serviceDescription.trim(),
+      skipEmail: !shouldEmail,
+    });
+
+    await c.query(
+      `INSERT INTO audit_log(job_id, action, actor, after_data)
+       VALUES(NULL, 'invoice.created.manual', 'admin', $1)`,
+      [
+        {
+          invoiceNumber: invoice.number,
+          placement: data.placement,
+          amountGel: invoice.amountGel,
+          serviceDays: invoice.serviceDays,
+          payerName,
+          payerTaxId,
+          vacancyTitle: title,
+          emailQueued: shouldEmail,
+        },
+      ],
+    );
+
+    return { invoice, emailQueued: shouldEmail };
+  }
 
   const job = (
     await c.query<{
@@ -184,14 +224,13 @@ export async function createManualInvoiceInTx(
     );
   }
 
-  const payerName = data.payerName?.trim() || job.company || 'დამსაქმებელი';
-  const title = job.title || 'ვაკანსია';
-  const email = data.billingEmail.trim().toLowerCase();
-  const shouldEmail = data.sendEmail && Boolean(email);
+  const payerName = data.payerName.trim() || job.company || 'დამსაქმებელი';
+  const title = data.vacancyTitle.trim() || job.title || 'ვაკანსია';
 
   const invoice = await createInvoiceDetails(c, {
     id: job.id,
     company: payerName,
+    payerTaxId,
     title,
     billingEmail: shouldEmail ? email : '',
     placement: data.placement,
@@ -208,6 +247,7 @@ export async function createManualInvoiceInTx(
         placement: data.placement,
         amountGel: invoice.amountGel,
         payerName,
+        payerTaxId,
         emailQueued: shouldEmail,
       },
     ],
@@ -232,14 +272,14 @@ export async function handleBillingInvoiceActionInTx(
   ok: true;
   action: 'confirm-payment' | 'cancel';
   activated: boolean;
-  jobId: string;
+  jobId: string | null;
 }> {
   const { invoiceId, action } = invoiceActionSchema.parse(input);
 
   const invoice = (
     await c.query<{
       id: string;
-      job_id: string;
+      job_id: string | null;
       status: string;
       placement_tier: 'vip' | 'premium';
       activated_at: Date | null;
@@ -249,27 +289,29 @@ export async function handleBillingInvoiceActionInTx(
   ).rows[0];
   if (!invoice) throw new ApiError('ინვოისი ვერ მოიძებნა', 404);
 
-  const job = (
-    await c.query<{
-      id: string;
-      status: string;
-      placement_tier: PlacementTier;
-      placement_expires_at: Date | null;
-      company: string;
-    }>(
-      `SELECT
-         id,
-         status,
-         placement_tier,
-         placement_expires_at,
-         btrim(COALESCE(published->>'company', draft->>'company', '')) AS company
-       FROM jobs
-       WHERE id = $1
-       FOR UPDATE`,
-      [invoice.job_id],
-    )
-  ).rows[0];
-  if (!job) throw new ApiError('ვაკანსია ვერ მოიძებნა', 404);
+  const job = invoice.job_id
+    ? (
+        await c.query<{
+          id: string;
+          status: string;
+          placement_tier: PlacementTier;
+          placement_expires_at: Date | null;
+          company: string;
+        }>(
+          `SELECT
+             id,
+             status,
+             placement_tier,
+             placement_expires_at,
+             btrim(COALESCE(published->>'company', draft->>'company', '')) AS company
+           FROM jobs
+           WHERE id = $1
+           FOR UPDATE`,
+          [invoice.job_id],
+        )
+      ).rows[0]
+    : null;
+  if (invoice.job_id && !job) throw new ApiError('ვაკანსია ვერ მოიძებნა', 404);
 
   if (action === 'cancel') {
     if (invoice.status !== 'pending' || invoice.activated_at) {
@@ -292,7 +334,7 @@ export async function handleBillingInvoiceActionInTx(
       `INSERT INTO audit_log(job_id, action, actor, after_data)
        VALUES($1, 'invoice.cancelled.manual', 'admin', $2)`,
       [
-        job.id,
+        job?.id ?? null,
         {
           invoiceId: invoice.id,
           invoiceNumber: invoice.number,
@@ -300,15 +342,20 @@ export async function handleBillingInvoiceActionInTx(
         },
       ],
     );
-    return { ok: true, action, activated: false, jobId: job.id };
+    return { ok: true, action, activated: false, jobId: job?.id ?? null };
   }
 
   // action === 'confirm-payment'
-  if (['rejected', 'archived', 'merged'].includes(job.status)) {
+  if (job && ['rejected', 'archived', 'merged'].includes(job.status)) {
     throw new ApiError('ეს განცხადება გაუქმებულია', 409);
   }
 
   await confirmInvoice(c, invoice.id, 'confirm-payment');
+
+  // Standalone company invoice (no linked job yet): mark paid cleanly.
+  if (!job) {
+    return { ok: true, action, activated: false, jobId: null };
+  }
 
   // If the vacancy is already published (e.g., an upgraded catalogue or active company job),
   // activate its VIP/Super VIP placement immediately and pause scraper overwrite.
