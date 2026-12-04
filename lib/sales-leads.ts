@@ -429,7 +429,7 @@ export function buildSalesProjection(
 
   const outreachMessage =
     `გამარჯობა, JOBX.ge-დან გწერთ. ${openingProof} ` +
-    `ფასიანი განთავსებით (VIP — ${vipPriceGEL} ₾, სუპერ VIP — ${premiumPriceGEL} ₾ / ${vipDays} დღით) ვაკანსია საიტის თავში ფიქსირდება და საშუალოდ ${superVipViewsForecast} და ${expectedResponsesForecast} მოაქვს 1 პოზიციაზე, პლუს კომპანიის კაბინეტი და CV ბაზა. ` +
+    `სუპერ VIP განთავსების (${premiumPriceGEL} ₾ / ${vipDays} დღე) თანხა 100%-ით სრულად თქვენი ვაკანსიის მიზნობრივ რეკლამას მოხმარდება (VIP — ${vipPriceGEL} ₾), ხოლო საიტის თავში ფიქსაცია, კომპანიის კაბინეტი და CV ბაზა დამატებითი გადასახადის გარეშე გრჩებათ — საშუალოდ ${superVipViewsForecast} და ${expectedResponsesForecast} 1 პოზიციაზე. ` +
     `თუ გსურთ, 1 მთავარ პოზიციაზე ვცადოთ და შედეგს თვითონ ნახავთ?`;
 
   const mainMobile = input.phones.find((p) => p.startsWith('5'));
