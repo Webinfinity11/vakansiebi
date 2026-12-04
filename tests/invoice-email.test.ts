@@ -23,9 +23,9 @@ const invoice: JobInvoice = {
 void test('invoice mail escapes user content, links the private invoice and provides email contact only', () => {
   const email = invoiceEmail(invoice, 'billing@example.com', 'https://jobx.ge');
   assert.deepEqual(email.to, ['billing@example.com']);
-  assert.deepEqual(email.bcc, ['invoice@jobx.ge']);
-  assert.equal(email.from, 'JOBX <invoice@jobx.ge>');
-  assert.equal(email.reply_to, 'invoice@jobx.ge');
+  assert.deepEqual(email.bcc, ['info@jobx.ge']);
+  assert.equal(email.from, 'JOBX <info@jobx.ge>');
+  assert.equal(email.reply_to, 'info@jobx.ge');
   assert.match(email.html, /&lt;img src=x onerror=alert\(1\)&gt;/);
   assert.doesNotMatch(email.html, /<img src=x/);
   assert.match(email.html, /Designer &amp; Developer/);
@@ -44,7 +44,7 @@ void test('invoice mail escapes user content, links the private invoice and prov
 });
 void test('mail does not duplicate the owner address and rejects malformed destinations and links', () => {
   assert.equal(
-    invoiceEmail(invoice, 'INVOICE@jobx.ge', 'https://jobx.ge').bcc,
+    invoiceEmail(invoice, 'INFO@jobx.ge', 'https://jobx.ge').bcc,
     undefined,
   );
   assert.throws(() =>

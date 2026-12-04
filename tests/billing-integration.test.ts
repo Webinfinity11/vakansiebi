@@ -127,7 +127,7 @@ void test(
         )
       ).rows[0];
       assert.deepEqual(queued.payload.to, ['billing@example.com']);
-      assert.deepEqual(queued.payload.bcc, ['invoice@jobx.ge']);
+      assert.deepEqual(queued.payload.bcc, ['info@jobx.ge']);
       for (const body of [queued.payload.html, queued.payload.text])
         assert.match(
           body,

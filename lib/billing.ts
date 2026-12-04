@@ -18,7 +18,7 @@ export function invoiceServiceLabel(invoice: {
     : 'სუპერ VIP განთავსება';
 }
 export const invoiceContact = {
-  email: 'invoice@jobx.ge',
+  email: 'info@jobx.ge',
   phone: '579 53 53 20',
   telephone: '+995579535320',
 } as const;

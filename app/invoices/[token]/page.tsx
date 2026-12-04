@@ -67,17 +67,14 @@ export default async function InvoicePage({
         <div className="invoice-parties">
           <section>
             <h2>მიმღები</h2>
-            <p>{invoice.payee_name}</p>
+            <p><strong>{invoice.payee_name}</strong></p>
             {invoice.payee_tax_id && <p>პ/ნ · ს/კ: {invoice.payee_tax_id}</p>}
-            {/^(ი\/მ|ინდ\.?\s*მეწარმე)/i.test(invoice.payee_name || '') && (
-              <p>მცირე ბიზნესის სტატუსი (დღგ-ს გარეშე)</p>
-            )}
             <p>{invoice.bank_name}</p>
             <p className="invoice-iban">{invoice.iban}</p>
           </section>
           <section>
             <h2>გადამხდელი</h2>
-            <p>{invoice.payer_name}</p>
+            <p><strong>{invoice.payer_name}</strong></p>
             {invoice.payer_tax_id && <p>ს/კ: {invoice.payer_tax_id}</p>}
             <h2>ვაკანსია / მომსახურება</h2>
             <p>{invoice.vacancy_title}</p>
@@ -126,7 +123,9 @@ export default async function InvoicePage({
           <p className="invoice-payment">
             {invoice.activated_at
               ? `${service} გააქტიურებულია.`
-              : 'გადახდა დადასტურებულია. განცხადება ელოდება გამოქვეყნებას.'}
+              : invoice.job_id
+                ? 'გადახდა დადასტურებულია. განცხადება ელოდება გამოქვეყნებას.'
+                : 'გადახდა დადასტურებულია.'}
           </p>
         )}
         {invoice.status === 'cancelled' && (
@@ -145,7 +144,11 @@ export default async function InvoicePage({
         )}
         <footer>
           <p>ინვოისთან ან გადახდასთან დაკავშირებით დაგვიკავშირდით:</p>
-          <a href={`tel:${invoiceContact.telephone}`}>{invoiceContact.phone}</a>
+          <p>
+            <a href={`mailto:${invoiceContact.email}`}>{invoiceContact.email}</a>
+            {' · '}
+            <a href={`tel:${invoiceContact.telephone}`}>{invoiceContact.phone}</a>
+          </p>
           <p>JOBX · jobx.ge</p>
         </footer>
       </article>
