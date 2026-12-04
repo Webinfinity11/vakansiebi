@@ -390,20 +390,25 @@ export function jobPosting(
 /* What the site is, said once, on its front page. Without it a search engine
    has a list of pages and no name to attach them to; with it the brand and the
    site's own search are things it can show. */
-export function siteIdentity() {
+export function siteIdentity(locale: 'ka' | 'en' = 'ka') {
+  const home = locale === 'en' ? siteUrl + '/en' : siteUrl + '/';
+  const searchTemplate =
+    locale === 'en'
+      ? `${siteUrl}/en?q={search_term_string}`
+      : `${siteUrl}/?q={search_term_string}`;
   return [
     {
       '@context': 'https://schema.org',
       '@type': 'WebSite',
       name: siteName,
       alternateName: siteAlternateNames,
-      url: siteUrl + '/',
-      inLanguage: 'ka-GE',
+      url: home,
+      inLanguage: locale === 'en' ? 'en' : 'ka-GE',
       potentialAction: {
         '@type': 'SearchAction',
         target: {
           '@type': 'EntryPoint',
-          urlTemplate: `${siteUrl}/?q={search_term_string}`,
+          urlTemplate: searchTemplate,
         },
         'query-input': 'required name=search_term_string',
       },
@@ -422,13 +427,13 @@ export function siteIdentity() {
           '@type': 'ContactPoint',
           telephone: invoiceContact.telephone,
           contactType: 'sales',
-          availableLanguage: ['Georgian'],
+          availableLanguage: ['Georgian', 'English'],
         },
         {
           '@type': 'ContactPoint',
           email: invoiceContact.email,
           contactType: 'billing support',
-          availableLanguage: ['Georgian'],
+          availableLanguage: ['Georgian', 'English'],
         },
       ],
     },

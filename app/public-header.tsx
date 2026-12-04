@@ -322,7 +322,7 @@ export function PublicHeader({
               icon: FilePlus2,
             },
             {
-              href: '/salaries?period=day',
+              href: '/salaries',
               label: 'ხელფასები',
               place: 'salaries',
               icon: ChartNoAxesCombined,

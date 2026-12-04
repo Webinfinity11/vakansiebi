@@ -187,7 +187,7 @@ export function parseJobText(text: string): JobImportFields {
     }
   }
   if (!fields.title) {
-    for (const [index, line] of lines.entries()) {
+    for (const line of lines) {
       const announced = /აცხადებს ვაკანსიას\s+(.+?)\s+პოზიციაზე[.!]?$/i.exec(
         line,
       )?.[1];

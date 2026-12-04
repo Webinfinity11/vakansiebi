@@ -22,15 +22,12 @@ jobs:
       DATABASE_URL: ${{ secrets.SCRAPER_DATABASE_URL }}
     steps:
       - uses: actions/checkout@v4
-      - uses: pnpm/action-setup@v4
-        with:
-          version: 10
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
-          cache: pnpm
-      - run: pnpm install --frozen-lockfile
-      - run: pnpm exec tsx scripts/blog-generate.ts
+          cache: npm
+      - run: npm ci --ignore-scripts --no-audit --no-fund
+      - run: npx tsx scripts/blog-generate.ts
       - uses: actions/upload-artifact@v4
         with:
           name: blog-editorial-evidence-${{ github.run_id }}

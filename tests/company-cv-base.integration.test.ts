@@ -43,6 +43,13 @@ void test(
         })],
       );
       const entry = 'base:r:' + resume;
+      // By default, a company does not see the shared JOBX CV base until an admin enables it.
+      assert.deepEqual(await companyCvBase(company), []);
+      await assert.rejects(companyCandidateDetail(company, entry), /ვერ მოიძებნა/);
+      await assert.rejects(revealCandidate(company, entry), /ვერ მოიძებნა/);
+      await assert.rejects(candidateCv(company, entry), /ვერ მოიძებნა/);
+      await db().query('UPDATE company_profiles SET cv_base_enabled=true WHERE company_key=$1', [key]);
+
       const {talentPeople,matchScore,terms}=await import('../lib/company-talent-filters');
       const full=await companyCvBase(company);
       for(const query of ['', 'ბუღალტერი', 'EXCEL', 'ბუღალტერი excel', 'no-such-person']) {

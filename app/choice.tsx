@@ -63,11 +63,11 @@ export function Choice({
             className={itemClass}
           >
             <LocateFixed size={16} aria-hidden="true" />
-            {ui(' ჩემთან ახლოს')}
+            {ui('ჩემთან ახლოს')}
           </SelectItem>
         )}
         {['ყველა', ...options].map((o) => (
-          <SelectItem key={ui(o)} value={ui(o)} className={itemClass}>
+          <SelectItem key={o} value={o} className={itemClass}>
             {ui(o)}
           </SelectItem>
         ))}

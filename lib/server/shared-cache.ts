@@ -36,3 +36,4 @@ export function expireSharedCache(tag: string) {
 
 export const publicJobsTag = 'public-jobs';
 export const employerPagesTag = 'employer-pages';
+export const trackingSettingsTag = 'tracking-settings';

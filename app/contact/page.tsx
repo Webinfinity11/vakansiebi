@@ -18,7 +18,7 @@ export default function ContactPage() {
       title={{ ka: 'კონტაქტი', en: 'Contact' }}
       intro={{
         ka: 'დაგვიკავშირდი JOBX-ზე განცხადების განთავსებისა და მომსახურების საკითხებზე.',
-        en: 'Contact us about posting a job or using Jobx services.',
+        en: 'Contact us about posting a job or using JOBX services.',
       }}
     >
       <div className="contact-grid">

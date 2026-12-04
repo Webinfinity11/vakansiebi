@@ -3,7 +3,10 @@ import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
 import type { CompanyIdentity } from '../lib/company-portal';
 
-void test('team listing isolates pending invitations and preserves member permissions', async () => {
+void test(
+  'team listing isolates pending invitations and preserves member permissions',
+  { skip: process.env.RUN_COMPANY_DB_TESTS !== '1' },
+  async () => {
   const url = new URL(process.env.DATABASE_URL || 'postgresql://localhost/invalid');
   assert.ok(['localhost', '127.0.0.1'].includes(url.hostname));
   assert.equal(url.pathname, '/jobx_company_local', 'only the authorized local DB');

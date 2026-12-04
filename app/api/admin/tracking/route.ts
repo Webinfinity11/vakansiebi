@@ -1,5 +1,8 @@
 import { trackingUpdateSchema } from '@/lib/tracking';
-import { trackingSettings } from '@/lib/server/tracking';
+import {
+  expireTrackingSettings,
+  trackingSettings,
+} from '@/lib/server/tracking';
 import { transaction } from '@/lib/server/db';
 import {
   ApiError,
@@ -45,6 +48,7 @@ export async function POST(req: Request) {
       );
       return before.version + 1;
     });
+    expireTrackingSettings();
     return Response.json(
       { settings: value.settings, version },
       { headers: { 'Cache-Control': 'no-store' } },

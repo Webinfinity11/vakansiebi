@@ -45,10 +45,13 @@ import {
 import { titleLexicon } from "./title-lexicon";
 import { logoCompanyKey } from "../company-logo-identity";
 import { resolveCompanyLogos } from "./company-logos";
-import { employerPages, employerPagesIfReady } from "./employers";
+import {
+  clearEmployerPagesCache,
+  employerPages,
+  employerPagesIfReady,
+} from "./employers";
 import { createPublicJobsCache, publicJobsCacheKey } from "./jobs-cache";
 import {
-  employerPagesTag,
   expireSharedCache,
   publicJobsTag,
   sharedCache,
@@ -60,7 +63,7 @@ const publicResponses =
 export function clearPublicJobsCache() {
   publicResponses.clear();
   expireSharedCache(publicJobsTag);
-  expireSharedCache(employerPagesTag);
+  clearEmployerPagesCache();
 }
 /* Two minutes for every server instance: a new vacancy appears that much later, and the
    database is not woken for the same listing by each instance and each visitor. */
@@ -70,11 +73,12 @@ function loadShared(
   params: URLSearchParams,
   preview: boolean,
   options: PublicJobsOptions,
+  revision = "",
 ) {
   return key === null
-    ? loadPublicJobs(params, preview, options)
+    ? loadPublicJobs(params, preview, options, revision)
     : sharedCache(["public-jobs-v1", key], [publicJobsTag], sharedListingSeconds, () =>
-        loadPublicJobs(params, preview, options),
+        loadPublicJobs(params, preview, options, revision),
       );
 }
 type PublicJobsOptions = {
@@ -94,7 +98,7 @@ export async function publicJobs(
   };
   const key = brandingKey(params);
   const answer = await publicResponses.get(key, () =>
-    loadShared(key, params, preview, options),
+    loadShared(key, params, preview, options, revision),
   );
   // A named profession must keep the same title matches as its landing census.
   // A zero-result role page must not quietly become jobs that mention the role
@@ -109,7 +113,7 @@ export async function publicJobs(
   const again = (changed: URLSearchParams) => {
     const key = brandingKey(changed);
     return publicResponses.get(key, () =>
-      loadShared(key, changed, preview, options),
+      loadShared(key, changed, preview, options, revision),
     );
   };
   /* A misspelt word is worth more than an empty page with a button on it: the
@@ -155,6 +159,7 @@ async function loadPublicJobs(
   params: URLSearchParams,
   preview = false,
   options: PublicJobsOptions = {},
+  revision = "",
 ) {
   const page = Math.max(
     1,
@@ -257,9 +262,10 @@ async function loadPublicJobs(
   const correctedTotal = async (query: string) => {
     const changed = new URLSearchParams(params);
     changed.set("q", query);
-    const answer = await publicResponses.get(
-      publicJobsCacheKey(changed, preview, options.jobIds),
-      () => loadPublicJobs(changed, preview, options),
+    const rawKey = publicJobsCacheKey(changed, preview, options.jobIds);
+    const cacheKey = rawKey === null ? null : `${revision}:${rawKey}`;
+    const answer = await publicResponses.get(cacheKey, () =>
+      loadShared(cacheKey, changed, preview, options, revision),
     );
     // A correction found only in descriptions is still the word that was meant.
     return answer.total || answer.search.wider || 0;
@@ -456,7 +462,10 @@ async function savedAvailability(raw: string) {
     ? (
         await publicRead(
           `SELECT id::text, published->>'title' AS title, published->>'company' AS company,
-      COALESCE(published->>'deadline','')<>'' AND published->>'deadline'<to_char(now() AT TIME ZONE 'Asia/Tbilisi','YYYY-MM-DD') AS expired
+      CASE
+        WHEN COALESCE(published->>'deadline','')<>'' THEN published->>'deadline'<to_char(now() AT TIME ZONE 'Asia/Tbilisi','YYYY-MM-DD')
+        ELSE COALESCE(NULLIF(published->>'datePosted',''),to_char(created_at AT TIME ZONE 'Asia/Tbilisi','YYYY-MM-DD'))<to_char((now() AT TIME ZONE 'Asia/Tbilisi')-interval '30 days','YYYY-MM-DD')
+      END AS expired
       FROM jobs WHERE id=ANY($1::uuid[]) AND status IN ('published','archived') AND published IS NOT NULL`,
           [missing],
         )
@@ -651,7 +660,7 @@ export async function mutateJob(
         throw new ApiError("მოქმედება დაუშვებელია.", 403);
       if (
         data.draft &&
-        (companyKey(data.draft.company) !== owner.companyKey ||
+        (companyKey(data.draft.company) !== companyKey(job.draft.company) ||
           data.draft.url !== job.draft.url ||
           data.draft.source !== job.draft.source ||
           data.draft.datePosted !== job.draft.datePosted)

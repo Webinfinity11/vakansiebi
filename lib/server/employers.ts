@@ -18,7 +18,7 @@ import { safeLogoUrl } from '../vacancy-media';
 import { resolveCompanyLogos } from './company-logos';
 import { companyLocationNames } from '../company-locations';
 import { gunzipSync, gzipSync } from 'node:zlib';
-import { employerPagesTag, sharedCache } from './shared-cache';
+import { employerPagesTag, expireSharedCache, sharedCache } from './shared-cache';
 
 export type EmployerName = { name: string; count: number };
 export type EmployerCandidate = {
@@ -113,9 +113,14 @@ export async function decideEmployers(input: unknown) {
       ],
     );
   });
+  clearEmployerPagesCache();
+  return { a, b, decision: data.decision };
+}
+
+export function clearEmployerPagesCache() {
   pages = null;
   directory = null;
-  return { a, b, decision: data.decision };
+  expireSharedCache(employerPagesTag);
 }
 
 /* One published vacancy establishes a company page, even after that vacancy ends. */
@@ -370,7 +375,7 @@ async function buildEmployerDirectory(
   );
   const owned = await publicRead(
     `SELECT o.job_id::text, p.logo_url FROM company_job_ownership o
-     JOIN company_profiles p USING(company_key) WHERE o.job_id=ANY($1::uuid[])`,
+     JOIN company_profiles p USING(company_key) WHERE o.job_id=ANY($1::uuid[]) AND p.approval_status='approved'`,
     [list.flatMap((p) => p.jobIds)],
   );
   const ownedLogos = new Map<string, string>(owned.rows.map((row) => [row.job_id, row.logo_url]));
@@ -378,7 +383,7 @@ async function buildEmployerDirectory(
     (
       await publicRead(
         `SELECT company_key, logo_url FROM company_profiles
-          WHERE logo_url<>'' AND company_key=ANY($1::text[])`,
+          WHERE logo_url<>'' AND approval_status='approved' AND profile_verified AND company_key=ANY($1::text[])`,
         [list.flatMap((p) => p.names.map(companyKey))],
       )
     ).rows.map((r) => [r.company_key, r.logo_url]),

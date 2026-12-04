@@ -31,10 +31,10 @@ export const companySchema = z.object({
   cvBoxEnabled: z.boolean().optional(),
   version: z.number().int().nonnegative(),
 });
-export async function getCompany(name: string) {
+export async function getCompany(name: string, keyOverride?: string) {
   const row = (
     await db().query('SELECT * FROM company_profiles WHERE company_key=$1', [
-      companyKey(name),
+      keyOverride || companyKey(name),
     ])
   ).rows[0];
   return row
@@ -66,10 +66,17 @@ export async function saveCompany(
   owner?: { accountId: string; companyKey: string },
 ) {
   const data = companySchema.parse(input),
-    key = companyKey(data.name);
-  if (!key) throw new ApiError('მიუთითე კომპანიის სახელი');
-  if (owner && key !== owner.companyKey)
+    baseKey = companyKey(data.name);
+  if (!baseKey) throw new ApiError('მიუთითე კომპანიის სახელი');
+  const sameNameKey =
+    owner &&
+    (baseKey === owner.companyKey ||
+      new RegExp(
+        '^' + baseKey.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + '-\\d+$',
+      ).test(owner.companyKey));
+  if (owner && !sameNameKey)
     throw new ApiError('კომპანიის შეცვლა დაუშვებელია.', 403);
+  const key = owner ? owner.companyKey : baseKey;
   return transaction(async (c) => {
     if (
       owner &&
@@ -118,8 +125,8 @@ export async function saveCompany(
     )
       throw new ApiError('ქავერის სურათი ვერ მოიძებნა.');
     await c.query(
-      'INSERT INTO company_profiles(company_key,name,logo_url,website,description) VALUES($1,$2,$3,$4,$5) ON CONFLICT(company_key) DO UPDATE SET name=excluded.name,logo_url=excluded.logo_url,website=excluded.website,description=excluded.description,version=company_profiles.version+1,updated_at=now()',
-      [key, data.name, data.logoUrl, data.website, data.description],
+      'INSERT INTO company_profiles(company_key,name,logo_url,website,description,profile_verified) VALUES($1,$2,$3,$4,$5,$6) ON CONFLICT(company_key) DO UPDATE SET name=excluded.name,logo_url=excluded.logo_url,website=excluded.website,description=excluded.description,profile_verified=company_profiles.profile_verified OR excluded.profile_verified,version=company_profiles.version+1,updated_at=now()',
+      [key, data.name, data.logoUrl, data.website, data.description, !owner],
     );
     await c.query(
       `UPDATE company_profiles SET cover_url=$2,benefits=$3,why_us=$4,cv_box_enabled=$5 WHERE company_key=$1`,

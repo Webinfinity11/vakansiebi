@@ -23,7 +23,13 @@ export default async function Image({
   params: Promise<{ id: string }>;
 }) {
   const { id: segment } = await params;
-  const id = vacancyIdFrom(decodeURIComponent(segment));
+  let decoded = '';
+  try {
+    decoded = decodeURIComponent(segment);
+  } catch {
+    decoded = '';
+  }
+  const id = decoded ? vacancyIdFrom(decoded) : null;
   const job = id ? await getVacancyPage(id, false).catch(() => null) : null;
   const [georgianMedium, georgianBold, latinMedium, latinBold, logo] =
     await Promise.all([

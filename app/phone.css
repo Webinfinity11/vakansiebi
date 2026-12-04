@@ -114,7 +114,7 @@
   .board-shell .hero .hero-title {
     font-size: var(--jobx-font-size-26px);
     line-height: 1.35;
-    letter-spacing: -0.5px;
+    letter-spacing: normal;
   }
   /* The tagline repeats the headline's promise; on a phone it only pushes the search field and
      the first vacancy further down, so the headline carries the message alone. */

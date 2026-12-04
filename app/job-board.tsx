@@ -445,7 +445,6 @@ export default function JobBoard({
       localStorage.setItem("jobx-deck-invite-closed", "1");
     } catch {}
   }, []);
-  const lastRequestedQuery = useRef(initialSearch.query);
   /* The field shows every keystroke; the results, the address and the search history
      follow the word once the reader pauses, so a half-typed word never runs a search. */
   const [query, setQuery] = useState(initialSearch.query),
@@ -604,35 +603,33 @@ export default function JobBoard({
       return;
     const controller = new AbortController();
     const requestKey = JSON.stringify([filterKey, page, retry]);
-    const timer = setTimeout(
-      () => {
-        setRestoreReady(true);
-        lastRequestedQuery.current = query;
-        setLoading(true);
-        setError("");
-        const requested: SearchFilters = {
-          query,
-          city,
-          category,
-          subcategory,
-          source,
-          paid,
-          remote,
-          sort,
-          ...advanced,
-        };
-        const p = searchParams(requested);
-        p.set("page", String(page));
-        p.set("summary", "1");
-        p.set("preview", demo ? "1" : "0");
-        if (savedOnly) p.set("ids", savedFilter);
-        const address = searchParams({
-          query,
-          city,
-          category,
-          subcategory,
-          source,
-          paid,
+    const timer = setTimeout(() => {
+      setRestoreReady(true);
+      setLoading(true);
+      setError("");
+      const requested: SearchFilters = {
+        query: settledQuery,
+        city,
+        category,
+        subcategory,
+        source,
+        paid,
+        remote,
+        sort,
+        ...advanced,
+      };
+      const p = searchParams(requested);
+      p.set("page", String(page));
+      p.set("summary", "1");
+      p.set("preview", demo ? "1" : "0");
+      if (savedOnly) p.set("ids", savedFilter);
+      const address = searchParams({
+        query: settledQuery,
+        city,
+        category,
+        subcategory,
+        source,
+        paid,
           remote,
           sort,
           ...advanced,
@@ -721,15 +718,13 @@ export default function JobBoard({
           .finally(() => {
             if (!controller.signal.aborted) setLoading(false);
           });
-      },
-      lastRequestedQuery.current === query ? 0 : 400,
-    );
+      }, 0);
     return () => {
       clearTimeout(timer);
       controller.abort();
     };
   }, [
-    query,
+    settledQuery,
     city,
     category,
     subcategory,
@@ -895,7 +890,7 @@ export default function JobBoard({
   };
   useEffect(() => {
     if (query === settledQuery) return;
-    const timer = setTimeout(() => setSettledQuery(query), 450);
+    const timer = setTimeout(() => setSettledQuery(query), 400);
     return () => clearTimeout(timer);
   }, [query, settledQuery]);
   const applySearch = (filters: SearchFilters) => {
@@ -1371,8 +1366,9 @@ export default function JobBoard({
                       placeholder={ui("პოზიცია ან კომპანია")}
                       value={query}
                       ref={searchInputRef}
+                      role="combobox"
                       aria-autocomplete="list"
-                      aria-controls="search-suggest"
+                      aria-expanded={false}
                       onChange={(e) => setQuery(e.target.value)}
                     />
                     {query && (
@@ -1411,7 +1407,7 @@ export default function JobBoard({
                     <MapPin size={16} />
                     <Choice
                       label={ui("ყველა ქალაქი")}
-                      value={ui(city)}
+                      value={city}
                       onChange={setCity}
                       options={cities}
                       onLocate={canLocate ? locate : undefined}

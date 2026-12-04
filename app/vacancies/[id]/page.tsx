@@ -51,7 +51,13 @@ async function load({ params, searchParams }: Props) {
   const [{ id: segment }, query] = await Promise.all([params, searchParams]);
   const preview = query.preview === "1";
   if (preview && !(await isAdmin())) notFound();
-  const id = vacancyIdFrom(decodeURIComponent(segment));
+  let decoded: string;
+  try {
+    decoded = decodeURIComponent(segment);
+  } catch {
+    notFound();
+  }
+  const id = vacancyIdFrom(decoded);
   if (!id) notFound();
   const job = await getVacancyPage(id, preview);
   if (!job) notFound();
@@ -84,12 +90,13 @@ export async function generateMetadata(props: Props): Promise<Metadata> {
   const lead = `${job.title}: ${facts}.`;
   const room = 160 - lead.length - 1;
   const opening = job.description.replace(/\s+/g, " ").trim();
+  const cut = opening.lastIndexOf(" ", room - 1);
   const excerpt =
     room < 40 || !opening
       ? ""
       : opening.length <= room
         ? opening
-        : opening.slice(0, opening.lastIndexOf(" ", room - 1)) + "…";
+        : (cut > 0 ? opening.slice(0, cut) : opening.slice(0, room - 1)) + "…";
   const description = (excerpt ? `${lead} ${excerpt}` : lead).slice(0, 200);
   const canonical = vacancyUrl(job);
   return {

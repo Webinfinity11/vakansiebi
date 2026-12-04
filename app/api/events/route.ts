@@ -29,7 +29,7 @@ export async function POST(request: Request) {
     if (!sameSite(request))
       throw new ApiError('მოთხოვნის წყარო დაუშვებელია', 403);
     // A reader produces a handful of events a minute; this only stops a script.
-    if (!rateLimit(clientKey(request), { limit: 60, windowMs: 60_000 }).allowed)
+    if (!rateLimit('events:' + clientKey(request), { limit: 60, windowMs: 60_000 }).allowed)
       return new Response(null, { status: 429 });
     const body = await readBody(request);
     const event = normalizeEvent(body?.kind, body?.value);

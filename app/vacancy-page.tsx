@@ -225,7 +225,7 @@ export default function VacancyPage({
         prefetch={false}
         className="vacancy-step"
         aria-label={ui('{0} ვაკანსია: {1}', [
-          target === neighbours?.next ? 'შემდეგი' : 'წინა',
+          ui(target === neighbours?.next ? 'შემდეგი' : 'წინა'),
           target.title,
         ])}
         onClick={(event) => {
@@ -818,8 +818,7 @@ export default function VacancyPage({
             )}
             {job.fullTextUrl && (
               <>
-                {' '}
-                ·{' '}
+                {job.source !== 'JOBX' && ' · '}
                 <a
                   href={job.fullTextUrl}
                   target="_blank"
@@ -831,9 +830,9 @@ export default function VacancyPage({
             )}
             {job.sourceChanged && (
               <span>
-                {' '}
+                {(job.source !== 'JOBX' || job.fullTextUrl) && ' · '}
                 {ui(
-                  '· წყაროზე პირობები შეიცვალა, გადაამოწმე განაცხადის გაგზავნამდე.',
+                  'წყაროზე პირობები შეიცვალა, გადაამოწმე განაცხადის გაგზავნამდე.',
                 )}
               </span>
             )}

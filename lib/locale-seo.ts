@@ -31,6 +31,7 @@ export function englishLandingStructuredData(
   jobs: readonly { id: string; title: string }[],
 ) {
   const trail = [{ name: 'Home', path: '/en' }];
+  const currentPath = englishSearchPath(params);
   if (landing.city)
     trail.push({
       name: englishLandingHeading({
@@ -42,18 +43,24 @@ export function englishLandingStructuredData(
       }),
       path: '/en/jobs/' + englishCitySlugs[landing.city],
     });
-  if (landing.category)
+  if (landing.category) {
+    const categoryParams = new URLSearchParams();
+    if (landing.city) categoryParams.set('city', landing.city);
+    categoryParams.set('category', landing.category);
+    const categoryPath = englishSearchPath(categoryParams);
     trail.push({
       name:
         englishCategoryNames[landing.category] ??
         translateUi(landing.category, 'en'),
-      path: englishSearchPath(new URLSearchParams(landing.path.split('?')[1])),
+      path: categoryPath,
     });
-  if (!landing.city && !landing.category)
+  }
+  if (trail[trail.length - 1]?.path !== currentPath) {
     trail.push({
       name: englishLandingHeading(landing),
-      path: englishSearchPath(params),
+      path: currentPath,
     });
+  }
   return [
     breadcrumbs(trail),
     {

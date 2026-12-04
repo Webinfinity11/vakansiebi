@@ -65,7 +65,7 @@
   .hero-title {
   font-weight: 700;
   font-size: clamp(var(--jobx-font-size-26px), 3vw, var(--jobx-font-size-38px));
-  letter-spacing: -0.7px;
+  letter-spacing: normal;
 }
 .board-shell.editorial-board.crafted-board.refined-board .discovery-shortcuts {
   gap: var(--jobx-space-10px);

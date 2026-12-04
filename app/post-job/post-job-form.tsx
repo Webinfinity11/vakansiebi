@@ -157,8 +157,23 @@ export function PostJobForm({
     const controller = new AbortController();
     void fetch('/api/posting-options', { signal: controller.signal })
       .then((r) => r.json())
-      .then((d) => setPremiumAvailable(d.premiumAvailable === true))
-      .catch(() => {});
+      .then((d) => {
+        const available = d.premiumAvailable === true;
+        setPremiumAvailable(available);
+        if (!available) {
+          setValues((v) =>
+            v.placement !== 'standard' ? { ...v, placement: 'standard' } : v,
+          );
+        }
+      })
+      .catch(() => {
+        if (!controller.signal.aborted) {
+          setPremiumAvailable(false);
+          setValues((v) =>
+            v.placement !== 'standard' ? { ...v, placement: 'standard' } : v,
+          );
+        }
+      });
     return () => controller.abort();
   }, []);
   const requestId = useRef('');
@@ -573,7 +588,7 @@ export function PostJobForm({
           </p>
           <p>
             {ui(
-              'გამოქვეყნების შემდეგ მითითებულ ელფოსტაზე მოგივა მოკლე წერილი ვაკანსიის ბმულით.',
+              'გამოქვეყნების შემდეგ მითითებულ ელფოსტაზე მოგივათ მოკლე წერილი ვაკანსიის ბმულით.',
             )}
           </p>
           {alreadyReceived && (
@@ -588,7 +603,7 @@ export function PostJobForm({
               <strong>{ui('განთავსების ინვოისი')}</strong>
               <p>
                 {ui(
-                  'საბანკო რეკვიზიტები და გადარიცხვის დანიშნულება იხილე ინვოისში. განთავსება გააქტიურდება განცხადებისა და ჩარიცხვის დადასტურების შემდეგ.',
+                  'საბანკო რეკვიზიტები და გადარიცხვის დანიშნულება იხილეთ ინვოისში. განთავსება გააქტიურდება განცხადებისა და ჩარიცხვის დადასტურების შემდეგ.',
                 )}
               </p>
               <Link className="post-primary" href={invoiceUrl}>
@@ -597,7 +612,7 @@ export function PostJobForm({
               </Link>
               <p>
                 {ui(
-                  'ინვოისის ასლი ავტომატურად იგზავნება განაცხადში მითითებულ ელფოსტაზე. დახმარებისთვის დარეკე:',
+                  'ინვოისის ასლი ავტომატურად იგზავნება განცხადებაში მითითებულ ელფოსტაზე. დახმარებისთვის დარეკეთ:',
                 )}{' '}
                 <a href={`tel:${invoiceContact.telephone}`}>
                   {invoiceContact.phone}
@@ -607,7 +622,7 @@ export function PostJobForm({
             </div>
           )}
           <small>
-            {ui('განაცხადის ნომერი: ')}
+            {ui('განცხადების ნომერი: ')}
             <code>{receipt}</code>
           </small>
           <div className="post-actions">
@@ -761,17 +776,22 @@ export function PostJobForm({
           <fieldset className="post-section post-plans">
             <legend>{ui('განთავსება')}</legend>
             <div className="post-plan-pills">
-              {placementTiers.map((t) => (
+              {placementTiers.map((t) => {
+                const selectedPlacement =
+                  values.placement !== 'standard' && !premiumAvailable && !locked
+                    ? 'standard'
+                    : values.placement;
+                return (
                 <label
                   key={t}
-                  className={`ds-chip${values.placement === t ? ' is-selected' : ''}`}
-                  data-active={values.placement === t}
+                  className={`ds-chip${selectedPlacement === t ? ' is-selected' : ''}`}
+                  data-active={selectedPlacement === t}
                 >
                   <input
                     type="radio"
                     name="placement"
                     value={t}
-                    checked={values.placement === t}
+                    checked={selectedPlacement === t}
                     onChange={() => {
                       choosePlan();
                       change('placement', t);
@@ -786,18 +806,19 @@ export function PostJobForm({
                     {t !== 'standard' && !premiumAvailable ? ui(' · მალე') : ''}
                   </span>
                 </label>
-              ))}
+                );
+              })}
             </div>
             {/* One address for everything: the invoice goes where the confirmation goes. */}
-            {values.placement !== 'standard' && (
+            {values.placement !== 'standard' && (premiumAvailable || locked) && (
               <p className="post-plan-mail">
                 {values.notificationEmail.trim() ? (
                   <>
-                    {ui('ინვოისი მოგივა ამ ელფოსტაზე:')}{' '}
+                    {ui('ინვოისი მოგივათ ამ ელფოსტაზე:')}{' '}
                     <strong>{values.notificationEmail.trim()}</strong>
                   </>
                 ) : (
-                  ui('ინვოისი ზემოთ მითითებულ ელფოსტაზე მოგივა.')
+                  ui('ინვოისი ზემოთ მითითებულ ელფოსტაზე მოგივათ.')
                 )}
               </p>
             )}
@@ -811,7 +832,7 @@ export function PostJobForm({
               </p>
               <p>
                 {ui(
-                  'ნებისმიერი ფილტრისა და დალაგებისას შესაბამისი სუპერ VIP განცხადებები ჩანს პირველ, VIP — მათ შემდეგ, თითოეული გამოქვეყნების თარიღის მიხედვით, უახლესი — ზემოთ.',
+                  'ნებისმიერი ფილტრისა და დალაგებისას შესაბამისი სუპერ VIP განცხადებები ჩანს პირველი, VIP — მათ შემდეგ, თითოეული გამოქვეყნების თარიღის მიხედვით, უახლესი — ზემოთ.',
                 )}
               </p>
             </details>
@@ -881,7 +902,7 @@ export function PostJobForm({
             </div>
             <output className="post-draft-note">
               {busy
-                ? ui('განცხადება იგზავნება. დაელოდე მიღების დასტურს.')
+                ? ui('განცხადება იგზავნება. დაელოდეთ მიღების დასტურს.')
                 : draftNote}
             </output>
           </div>

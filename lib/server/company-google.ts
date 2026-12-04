@@ -7,7 +7,11 @@ import {
 import { cookies } from 'next/headers';
 import { transaction } from './db';
 import { ApiError } from './auth';
-import { createCompanySession, requireCompanyPortal } from './company-auth';
+import {
+  createCompanySession,
+  hashCompanyPassword,
+  requireCompanyPortal,
+} from './company-auth';
 import { approvePendingOwner } from './company-accounts';
 
 /* Google sign-in for company accounts (OpenID Connect, authorization code + PKCE).
@@ -212,8 +216,10 @@ export async function linkGoogleAccount(google: GoogleIdentity) {
       id: string;
       enabled: boolean;
       google_sub: string | null;
+      email_verified: boolean;
+      must_change_password: boolean;
     }>(
-      'SELECT id,enabled,google_sub FROM company_accounts WHERE google_sub=$1 OR lower(email)=$2 ORDER BY (google_sub=$1) DESC NULLS LAST LIMIT 1 FOR UPDATE',
+      'SELECT id,enabled,google_sub,email_verified,must_change_password FROM company_accounts WHERE google_sub=$1 OR lower(email)=$2 ORDER BY (google_sub=$1) DESC NULLS LAST LIMIT 1 FOR UPDATE',
       [google.sub, google.email],
     );
     const account = rows[0];
@@ -227,11 +233,27 @@ export async function linkGoogleAccount(google: GoogleIdentity) {
         409,
       );
     if (!account.google_sub) {
-      // Google has verified the address, which also confirms the account email.
+      // Linking to an unverified account must invalidate any pre-existing password
+      // and sessions so an earlier unverified signup cannot retain access.
+      const replacedHash = !account.email_verified
+        ? await hashCompanyPassword(randomBytes(32).toString('base64url'))
+        : null;
       await c.query(
-        'UPDATE company_accounts SET google_sub=$2,email_verified=true,updated_at=now() WHERE id=$1',
-        [account.id, google.sub],
+        `UPDATE company_accounts
+            SET google_sub=$2,
+                email_verified=true,
+                must_change_password=false,
+                password_hash=COALESCE($3,password_hash),
+                version=version+1,
+                updated_at=now()
+          WHERE id=$1`,
+        [account.id, google.sub, replacedHash],
       );
+      if (!account.email_verified) {
+        await c.query('DELETE FROM company_sessions WHERE account_id=$1', [
+          account.id,
+        ]);
+      }
       await approvePendingOwner(c, account.id);
       await c.query('DELETE FROM company_email_tokens WHERE account_id=$1', [
         account.id,
@@ -239,6 +261,11 @@ export async function linkGoogleAccount(google: GoogleIdentity) {
       await c.query(
         "INSERT INTO audit_log(action,actor,after_data) VALUES('company.google_linked',$1,$2)",
         ['company:' + account.id, { accountId: account.id }],
+      );
+    } else if (account.must_change_password) {
+      await c.query(
+        'UPDATE company_accounts SET must_change_password=false,updated_at=now() WHERE id=$1',
+        [account.id],
       );
     }
     return account.id;

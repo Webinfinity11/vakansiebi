@@ -24,6 +24,7 @@ import {
   cvLanguages,
   cvTemplates,
   cvText,
+  downloadCv,
   emptyCv,
   formatPeriod,
   languageLevels,
@@ -588,33 +589,33 @@ export function CvBuilder() {
     const timer = window.setTimeout(() => {
       try {
         const stored = readCv(window.localStorage);
-        setCv(stored ?? emptyCv('ka'));
+        setCv(stored ?? emptyCv(locale));
         // A visit that resumes a filled CV is a started one, so its later
         // print or leaving counts against a start rather than against nothing.
         if (stored && hasCvContent(stored)) once('started');
       } catch {
         // A browser that refuses storage loses the CV on reload; worth knowing how often.
         once('storage_error');
-        setError(cvText.ka.storageError);
+        setError(cvText[locale].storageError);
       }
       setMounted(true);
     }, 0);
     return () => window.clearTimeout(timer);
-  }, [once]);
+  }, [once, locale]);
 
   useEffect(() => {
     if (!mounted || !dirty.current) return;
     const timer = window.setTimeout(() => {
       try {
         writeCv(window.localStorage, cv);
-        setStatus(cvText.ka.saved);
+        setStatus(cvText[locale].saved);
       } catch {
         once('storage_error');
-        setError(cvText.ka.storageError);
+        setError(cvText[locale].storageError);
       }
     }, 400);
     return () => window.clearTimeout(timer);
-  }, [cv, mounted, once]);
+  }, [cv, mounted, once, locale]);
 
   useEffect(() => {
     let scrollBeforePrint = 0;
@@ -644,7 +645,7 @@ export function CvBuilder() {
     once('printed');
     flushSync(() => setPrinting(true));
     window.requestAnimationFrame(() => {
-      window.print();
+      downloadCv(cv.fullName);
     });
   }
 
@@ -829,7 +830,12 @@ export function CvBuilder() {
               key={language}
               type="button"
               aria-pressed={cv.language === language}
-              onClick={() => update({ language, showPhoto: language === 'ka' })}
+              onClick={() =>
+                update({
+                  language,
+                  showPhoto: cv.photo ? cv.showPhoto : language === 'ka',
+                })
+              }
             >
               {language === 'ka' ? ui('ქართული') : 'English'}
             </button>

@@ -19,12 +19,24 @@ export function CompanyCvBox({
   const [message, setMessage] = useState('');
   const [error, setError] = useState('');
   useEffect(() => {
-    const timer = setTimeout(() => {
+    const refresh = () => {
       try {
         setCv(readCv(localStorage));
       } catch {}
-    }, 0);
-    return () => clearTimeout(timer);
+    };
+    const timer = setTimeout(refresh, 0);
+    const onVisible = () => {
+      if (document.visibilityState === 'visible') refresh();
+    };
+    window.addEventListener('storage', refresh);
+    window.addEventListener('focus', refresh);
+    document.addEventListener('visibilitychange', onVisible);
+    return () => {
+      clearTimeout(timer);
+      window.removeEventListener('storage', refresh);
+      window.removeEventListener('focus', refresh);
+      document.removeEventListener('visibilitychange', onVisible);
+    };
   }, []);
   const missing = cv ? cvMissingForSending(cv) : [];
   const cvDraft = mode === 'jobx' && missing.length > 0;

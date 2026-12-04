@@ -21,6 +21,10 @@ export type CompanyIdentity = {
   role: CompanyRole;
   approvalStatus: 'pending' | 'approved' | 'rejected';
   emailVerified: boolean;
+  /** Whether an administrator granted access to the shared JOBX CV base. */
+  cvBaseEnabled?: boolean;
+  /** Whether scraped listings under this company's names auto-attach on load. */
+  autoSyncJobs?: boolean;
   representativeName: string;
   /** The details a review needs; blank ones are still to be filled in. */
   details?: { code: string; representativeName: string; position: string; phone: string };
@@ -42,6 +46,8 @@ export type CompanyAccount = {
   position: string;
   phone: string;
   email_verified: boolean;
+  cvBaseEnabled: boolean;
+  autoSyncJobs: boolean;
   role: CompanyRole;
   /** Other names the company's vacancies appear under. */
   aliases: string[];

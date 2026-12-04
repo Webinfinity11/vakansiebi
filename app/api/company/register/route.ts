@@ -42,14 +42,23 @@ export async function PATCH(req: Request) {
     return apiError(e);
   }
 }
-export async function GET(req: Request) {
+export async function PUT(req: Request) {
   try {
-    await verifyCompanyEmail(new URL(req.url).searchParams.get('token') || '');
-    return Response.redirect(
-      `${process.env.APP_URL || 'https://jobx.ge'}/company`,
-      303,
-    );
+    checkOrigin(req);
+    const body = await readBody(req);
+    await verifyCompanyEmail(typeof body?.token === 'string' ? body.token : '');
+    return Response.json({ ok: true }, { headers: { 'Cache-Control': 'no-store' } });
   } catch (e) {
     return apiError(e);
   }
+}
+export async function GET(req: Request) {
+  // Never consume the one-time token on GET: mail scanners prefetch links.
+  // Redirect to the confirmation page where a real click submits PUT.
+  const token = new URL(req.url).searchParams.get('token') || '';
+  const base = process.env.APP_URL || 'https://jobx.ge';
+  const target = token
+    ? `${base}/company/verify?token=${encodeURIComponent(token)}`
+    : `${base}/company/verify`;
+  return Response.redirect(target, 303);
 }

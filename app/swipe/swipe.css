@@ -535,7 +535,7 @@ body:has(.swipe-page) {
   position: fixed;
   inset: auto 0 0;
   z-index: 50;
-  width: auto;
+  width: 100%;
   max-width: none;
   max-height: 92dvh;
   margin: 0;
@@ -546,8 +546,10 @@ body:has(.swipe-page) {
   flex-direction: column;
   background: var(--ds-surface);
   color: var(--ds-ink);
-  box-shadow: 0 0 0 100vmax rgba(22, 33, 58, 0.38);
   animation: swipe-attach-up var(--ds-duration) var(--ds-ease);
+}
+.swipe-attach::backdrop {
+  background: rgba(22, 33, 58, 0.38);
 }
 @keyframes swipe-attach-up {
   from {
@@ -844,9 +846,7 @@ body:has(.swipe-page) {
 }
 .swipe-heading h1,
 .swipe-heading small {
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+  overflow-wrap: anywhere;
 }
 .swipe-top .swipe-cv-chip {
   margin-left: 0;

@@ -71,7 +71,7 @@ export const blogGuides: readonly BlogPost[] = [
     ],
     links: [
       { label: 'რეზიუმეს შექმნა', href: '/cv' },
-      { label: 'ვაკანსიები გამოცდილების გარეშე', href: '/?entryLevel=1' },
+      { label: 'ვაკანსიები გამოცდილების გარეშე', href: '/?entryLevel=true' },
       { label: 'ბლოგი', href: '/blog' },
     ],
   },

@@ -15,7 +15,7 @@ const headers = { 'Cache-Control': 'private, no-store' };
 async function changeLogo(req: Request, remove: boolean) {
   try {
     checkOrigin(req);
-    const company = await requireCompanyRole(['owner', 'recruiter']);
+    const company = await requireCompanyRole(['owner', 'recruiter'], true);
     if (!rateLimit('company-logo:' + clientKey(req), { limit: 10, windowMs: 60000 }).allowed)
       throw new ApiError('სცადეთ მოგვიანებით.', 429);
     if (Number(req.headers.get('content-length')) > maxLogoBytes + 100000)
@@ -24,7 +24,7 @@ async function changeLogo(req: Request, remove: boolean) {
     const version = data.get('version');
     if (typeof version !== 'string' || !/^\d+$/.test(version) || !Number.isSafeInteger(Number(version)))
       throw new ApiError('გახსენით კომპანიის გვერდი ხელახლა.', 409);
-    const profile = await getCompany(company.name);
+    const profile = await getCompany(company.name, company.companyKey);
     if (profile.version !== Number(version))
       throw new ApiError('კომპანიის მონაცემები შეიცვალა. გახსენით გვერდი ხელახლა.', 409);
     let logoUrl = '';

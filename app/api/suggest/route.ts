@@ -16,7 +16,7 @@ export async function GET(request: Request) {
       );
     /* A person typing produces a request every 200ms at most, so roughly five in this window;
        twelve leaves that untouched and still bounds a client hammering one instance. */
-    const limit = rateLimit(clientKey(request), {
+    const limit = rateLimit('suggest:' + clientKey(request), {
       limit: 12,
       windowMs: 10_000,
     });

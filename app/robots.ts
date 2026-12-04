@@ -30,6 +30,7 @@ export default function robots(): MetadataRoute.Robots {
       '/api/company-links$',
       '/api/company-links?',
       '/api/logos/',
+      '/api/company-covers/',
       '/api/tracking$',
     ],
     disallow: ['/admin', '/company', '/api/'],

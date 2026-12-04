@@ -12,10 +12,10 @@ export default function AboutPage() {
   return (
     <ContentPage
       path="/about"
-      title={{ ka: 'ჩვენ შესახებ', en: 'About Jobx' }}
+      title={{ ka: 'ჩვენ შესახებ', en: 'About JOBX' }}
       intro={{
         ka: 'JOBX სამსახურის ძიების პლატფორმაა. აქ სხვადასხვა წყაროს ვაკანსიებს ერთ ადგილას ნახავ და პირობების მიხედვით შეადარებ.',
-        en: 'Jobx brings job listings from different sources together so you can find and compare opportunities.',
+        en: 'JOBX brings job listings from different sources together so you can find and compare opportunities.',
       }}
     >
       <div className="content-prose">

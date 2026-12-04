@@ -148,19 +148,22 @@ void test('shared store keys survive instance resets and use the Vercel address'
   assert.equal(JSON.stringify(commands).includes('203.0.113.9'), false);
 });
 
-void test('configured store failures and partial configuration do not open access', async (t) => {
+void test('configured store failures fall back to the local limiter without taking the site offline', async (t) => {
   t.mock.method(console, 'error', () => {});
   process.env.UPSTASH_REDIS_REST_URL = 'https://redis.example';
-  assert.equal((await limitPublicRead(request('/api/jobs')))?.status, 503);
+  assert.equal(await limitPublicRead(request('/api/jobs')), null);
   process.env.UPSTASH_REDIS_REST_TOKEN = 'test-token';
   for (const reply of [{ error: 'failed' }, { result: '0' }, { result: -1 }]) {
     globalThis.fetch = async () => Response.json(reply);
-    assert.equal((await limitPublicRead(request('/api/jobs')))?.status, 503);
+    assert.equal(await limitPublicRead(request('/api/jobs')), null);
   }
   globalThis.fetch = async () => {
     throw new Error('offline');
   };
-  assert.equal((await limitPublicRead(request('/api/jobs')))?.status, 503);
+  for (let i = 0; i < 6; i++) {
+    assert.equal(await limitPublicRead(request('/api/map')), null);
+  }
+  assert.equal((await limitPublicRead(request('/api/map')))?.status, 429);
   assert.equal(await limitPublicRead(request('/api/admin/jobs')), null);
 });
 

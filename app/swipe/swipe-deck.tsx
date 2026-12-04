@@ -444,10 +444,29 @@ export function SwipeDeck() {
   );
 
   // The held send counts down; at zero the letter leaves for the employer.
+  // If the user leaves the page during the countdown, flush it immediately so
+  // an accepted swipe is never silently lost.
+  const pendingRef = useRef(pending);
+  const submitRef = useRef(submit);
+  useEffect(() => {
+    pendingRef.current = pending;
+    submitRef.current = submit;
+  }, [pending, submit]);
+  useEffect(
+    () => () => {
+      if (pendingRef.current) {
+        const job = pendingRef.current.job;
+        pendingRef.current = null;
+        void submitRef.current(job);
+      }
+    },
+    [],
+  );
   useEffect(() => {
     if (!pending) return;
     if (pending.left <= 0) {
       const t = setTimeout(() => {
+        pendingRef.current = null;
         setPending(null);
         void submit(pending.job);
       }, 0);
@@ -730,8 +749,22 @@ export function SwipeDeck() {
     return () => window.removeEventListener('keydown', key);
   }, [started, fling, undo, askCv, filterDraft]);
 
+  const attachDialogRef = useRef<HTMLDialogElement>(null);
+  useEffect(() => {
+    const dialog = attachDialogRef.current;
+    if (!dialog) return;
+    if (askCv && !dialog.open) dialog.showModal();
+    else if (!askCv && dialog.open) dialog.close();
+  }, [askCv]);
+
   const sentCount = history.filter((h) => h.decision === 'sent').length;
-  const remaining = total === null ? 0 : Math.max(0, total - history.length);
+  const hasMorePages = page < pages;
+  const remaining =
+    total === null
+      ? 0
+      : !hasMorePages
+        ? queue.length
+        : Math.max(queue.length, total - history.length);
   const field =
     (key: keyof SwipeApplicant) => (e: ChangeEvent<HTMLInputElement>) =>
       setApplicant((a) => ({ ...a, [key]: e.target.value }));
@@ -747,7 +780,25 @@ export function SwipeDeck() {
   };
 
   const attach = askCv ? (
-    <dialog open className="swipe-attach" aria-label={ui('CV-ის მიმაგრება')}>
+    <dialog
+      ref={attachDialogRef}
+      className="swipe-attach"
+      aria-label={ui('CV-ის მიმაგრება')}
+      onCancel={(event) => {
+        event.preventDefault();
+        setAskCv(false);
+      }}
+      onClick={(event) => {
+        if (event.target !== event.currentTarget) return;
+        const rect = event.currentTarget.getBoundingClientRect();
+        const outside =
+          event.clientX < rect.left ||
+          event.clientX > rect.right ||
+          event.clientY < rect.top ||
+          event.clientY > rect.bottom;
+        if (outside) setAskCv(false);
+      }}
+    >
       <div className="swipe-attach-top">
         <div>
           <h2>{ui('მიამაგრე CV და გააგზავნე')}</h2>
@@ -912,8 +963,7 @@ export function SwipeDeck() {
           <section className="swipe-sent" aria-label={ui('გაგზავნილი CV')}>
             <h2>
               <Check size={16} aria-hidden="true" />
-              {ui(' გაგზავნილი — ')}
-              {sent.length}
+              {ui('გაგზავნილი')} — {sent.length}
             </h2>
             <ul>
               {sent.slice(0, 5).map((item) => (

@@ -7,7 +7,6 @@ import {
   companyCandidates,
   companyCvBaseList,
   companyTalentList,
-  forgetCompanyTalent,
   companyCandidateDetail,
   revealCandidate,
 } from '@/lib/server/company-candidates';

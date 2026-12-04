@@ -8,7 +8,7 @@ import '../cv.css';
 
 const title = `CV-ის შექმნა უფასოდ: რეზიუმე ონლაინ – ${siteName}`;
 const description =
-  'სივის შექმნა ონლაინ, უფასოდ: აირჩიე რეზიუმეს შაბლონი, შეავსე გამოცდილება და ჩამოტვირთე PDF ქართულად ან ინგლისურად.';
+  'რეზიუმეს შექმნა ონლაინ, უფასოდ: აირჩიე CV შაბლონი, შეავსე გამოცდილება და ჩამოტვირთე PDF ქართულად ან ინგლისურად.';
 // A page-level openGraph block replaces the layout's, so it names everything it needs.
 export const metadata: Metadata = {
   title,

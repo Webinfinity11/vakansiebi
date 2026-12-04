@@ -299,7 +299,7 @@
     var(--jobx-font-size-44px)
   );
   line-height: 1.3;
-  letter-spacing: -0.8px;
+  letter-spacing: normal;
   max-width: none;
 }
 .board-shell.editorial-board.crafted-board .hero-copy {
@@ -310,12 +310,6 @@
 .board-shell.editorial-board.crafted-board .discovery-hero .hero-title em {
   display: inline;
   font-style: normal;
-}
-@media (min-width: 761px) {
-  .board-shell.editorial-board.crafted-board .discovery-hero h1,
-  .board-shell.editorial-board.crafted-board .discovery-hero .hero-title {
-    white-space: nowrap;
-  }
 }
 .board-shell.editorial-board.crafted-board .hero-search-wrap {
   padding: var(--jobx-space-8px) 0 var(--jobx-space-16px);

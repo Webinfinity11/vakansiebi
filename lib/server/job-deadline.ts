@@ -30,13 +30,15 @@ export async function companyJobDeadline(company: CompanyIdentity, jobId: string
 }
 export async function extendJobDeadline(company: CompanyIdentity, jobId: string) {
   if (!['owner', 'recruiter'].includes(company.role)) throw new ApiError('ვადის გაგრძელების უფლება არ გაქვთ.', 403);
+  if (company.approvalStatus !== 'approved' || !company.emailVerified)
+    throw new ApiError('ვადის გაგრძელებამდე საჭიროა კომპანიისა და ელფოსტის დადასტურება.', 403);
   if (!z.uuid().safeParse(jobId).success) throw new ApiError('ვაკანსია ვერ მოიძებნა.', 404);
   const result = await transaction(async c => {
     const job = (await c.query<DeadlineJob>(jobSql + ' FOR UPDATE OF j', [jobId, company.companyKey])).rows[0];
     if (!job) throw new ApiError('ვაკანსია ვერ მოიძებნა.', 404);
     const deadline = extendedDeadline(job);
     await c.query(`UPDATE jobs SET draft=jsonb_set(draft,'{deadline}',to_jsonb($2::text)),
-      published=jsonb_set(published,'{deadline}',to_jsonb($2::text)),version=version+1,updated_at=now() WHERE id=$1`, [jobId, deadline]);
+      published=jsonb_set(published,'{deadline}',to_jsonb($2::text)),automation_paused=true,version=version+1,updated_at=now() WHERE id=$1`, [jobId, deadline]);
     await audit(c, jobId, 'deadline.extended', 'company:' + company.id, { deadline: job.published?.deadline }, { deadline });
     return { ok: true, deadline };
   });

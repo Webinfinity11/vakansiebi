@@ -29,7 +29,12 @@ export default async function VacancyLayout({
   params: Promise<{ id: string }>;
 }) {
   const { id: segment } = await params;
-  const asked = decodeURIComponent(segment);
+  let asked: string;
+  try {
+    asked = decodeURIComponent(segment);
+  } catch {
+    notFound();
+  }
   const id = vacancyIdFrom(asked);
   const job = id ? await getVacancyPage(id) : null;
   const admin = await isAdmin();

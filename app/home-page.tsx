@@ -195,8 +195,13 @@ export async function homeMetadata({
   // Out-of-range lists must not become an unlimited set of indexable empty
   // pages. The server seed reuses this request through React's render cache.
   if (candidateIndex && readSearchPage(params) > 1) {
-    const result = await boardJobs(params);
-    if (readSearchPage(params) > result.pages) notFound();
+    let pages: number | null = null;
+    try {
+      pages = (await boardJobs(params)).pages;
+    } catch {
+      // Keep rendering metadata cleanly during a transient database hiccup.
+    }
+    if (pages !== null && readSearchPage(params) > pages) notFound();
   }
   return {
     title,
@@ -264,7 +269,7 @@ export async function Home({
       {!params.size && (
         <script
           type="application/ld+json"
-          dangerouslySetInnerHTML={{ __html: jsonLd(siteIdentity()) }}
+          dangerouslySetInnerHTML={{ __html: jsonLd(siteIdentity(locale)) }}
         />
       )}
       {/* The headings use 700 (also synthesized for 800). Load it alongside

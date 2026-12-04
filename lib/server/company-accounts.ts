@@ -1,9 +1,10 @@
+import { del } from '@vercel/blob';
 import { companyTrusted } from './trusted-companies';
 import { invoiceContact } from '../billing';
 import { randomBytes } from 'node:crypto';
 import { registrationSchema, invitationSchema, companyDetailsSchema } from '../company-registration';
 import { companyPassword, type CompanyIdentity } from '../company-portal';
-import { verifiedCompanyInfo } from './verified-company-info';
+import { forgetCompanyTalent } from './company-candidates';
 import {
   requireCompanyPortal,
   recordAttempt,
@@ -34,7 +35,7 @@ export async function companyAccounts() {
        )
        SELECT a.id,a.company_key,p.name,a.username,a.email,a.enabled,a.must_change_password,a.version,
          p.approval_status,p.trusted_mode AS "trustedMode",p.registration_code,a.representative_name,a.position,a.phone,
-         a.email_verified,a.role,a.created_at AS "createdAt",a.last_login_at AS "lastLoginAt",a.password_changed_at AS "passwordChangedAt",
+         a.email_verified,p.cv_base_enabled AS "cvBaseEnabled",p.auto_sync_jobs AS "autoSyncJobs",a.role,a.created_at AS "createdAt",a.last_login_at AS "lastLoginAt",a.password_changed_at AS "passwordChangedAt",
          (SELECT count(DISTINCT v.entry)::int FROM company_cv_base_views v WHERE v.company_key=a.company_key AND v.created_at>now()-interval '30 days') AS "baseViews",
          (SELECT count(*)::int FROM owned o WHERE o.company_key=a.company_key) AS "jobs",
          (SELECT count(*)::int FROM owned o WHERE o.company_key=a.company_key AND o.live) AS "liveJobs",
@@ -238,8 +239,9 @@ export async function createCompanyAccount(input: unknown) {
         }
       }
       await c.query(
-        'INSERT INTO company_profiles(company_key,name) VALUES($1,$2) ON CONFLICT DO NOTHING',
-        [key, data.name],
+        `INSERT INTO company_profiles(company_key,name,auto_sync_jobs,profile_verified) VALUES($1,$2,$3,true)
+         ON CONFLICT(company_key) DO UPDATE SET auto_sync_jobs=company_profiles.auto_sync_jobs OR excluded.auto_sync_jobs,profile_verified=true,updated_at=now()`,
+        [key, data.name, !!data.attachJobs],
       );
       const { rows } = await c.query(
         'INSERT INTO company_accounts(company_key,username,email,password_hash,must_change_password) VALUES($1,$2,$3,$4,$5) RETURNING id,username,email,company_key',
@@ -277,6 +279,7 @@ export async function changeCompanyAccount(input: unknown) {
       version: z.number().int().positive(),
       action: z.enum([
         'trusted-mode',
+        'cv-base',
         'reset-password',
         'disable',
         'enable',
@@ -290,6 +293,7 @@ export async function changeCompanyAccount(input: unknown) {
       ]),
       jobId: z.uuid().optional(),
       mode: z.enum(['auto', 'on', 'off']).optional(),
+      enabled: z.boolean().optional(),
       name: z.string().trim().min(2).max(160).optional(),
       email: z.string().trim().max(254).refine((s) => !!safeEmail(s)).optional(),
       password: z.preprocess((v) => (v === '' ? undefined : v), companyPassword.optional()),
@@ -313,9 +317,18 @@ export async function changeCompanyAccount(input: unknown) {
     if (!account) throw new ApiError('ანგარიში ვერ მოიძებნა.', 404);
     if (account.version !== data.version)
       throw new ApiError('ანგარიში უკვე შეიცვალა. განაახლე სია.', 409);
+    let clearTalentKey = '';
     if (data.action === 'trusted-mode') {
       if (!data.mode) throw new ApiError('აირჩიე ავტომატური გამოქვეყნების წესი.');
       await c.query('UPDATE company_profiles SET trusted_mode=$2 WHERE company_key=$1', [account.company_key, data.mode]);
+    } else if (data.action === 'cv-base') {
+      if (typeof data.enabled !== 'boolean')
+        throw new ApiError('მიუთითე CV ბაზის წვდომის სტატუსი.');
+      await c.query(
+        'UPDATE company_profiles SET cv_base_enabled=$2,updated_at=now() WHERE company_key=$1',
+        [account.company_key, data.enabled],
+      );
+      clearTalentKey = account.company_key;
     } else if (data.action === 'approve' || data.action === 'reject') {
       if (account.role !== 'owner')
         throw new ApiError(
@@ -324,7 +337,7 @@ export async function changeCompanyAccount(input: unknown) {
       if (data.action === 'approve' && !account.email_verified)
         throw new ApiError('ჯერ ელფოსტა უნდა დადასტურდეს.');
       await c.query(
-        'UPDATE company_profiles SET approval_status=$2 WHERE company_key=$1',
+        'UPDATE company_profiles SET approval_status=$2,profile_verified=CASE WHEN $2=\'approved\' THEN true ELSE profile_verified END,updated_at=now() WHERE company_key=$1',
         [
           account.company_key,
           data.action === 'approve' ? 'approved' : 'rejected',
@@ -360,10 +373,18 @@ export async function changeCompanyAccount(input: unknown) {
         [data.jobId, account.company_key],
       );
     } else if (data.action === 'assign-company-jobs') {
+      await c.query(
+        'UPDATE company_profiles SET auto_sync_jobs=true,profile_verified=true,updated_at=now() WHERE company_key=$1',
+        [account.company_key],
+      );
       attached = await assignCompanyJobs(c, account.company_key, await companyNames(c, account.company_key));
     } else if (data.action === 'add-alias') {
       if (!data.name) throw new ApiError('მიუთითე კომპანიის სახელი.');
       await addAlias(c, account.company_key, data.name);
+      await c.query(
+        'UPDATE company_profiles SET auto_sync_jobs=true,profile_verified=true,updated_at=now() WHERE company_key=$1',
+        [account.company_key],
+      );
       attached = await assignCompanyJobs(c, account.company_key, await companyNames(c, account.company_key));
     } else if (data.action === 'remove-alias') {
       // Vacancies already attached stay; only future ones stop joining.
@@ -373,21 +394,24 @@ export async function changeCompanyAccount(input: unknown) {
       ]);
     } else if (data.action === 'set-login') {
       if (!data.email && !hash) throw new ApiError('მიუთითე ახალი ელფოსტა ან პაროლი.');
+      const emailChanged = Boolean(
+        data.email && data.email.toLowerCase() !== String(account.email ?? '').toLowerCase(),
+      );
       try {
         await c.query(
           `UPDATE company_accounts SET email=coalesce($2,email), email_verified=true,
+             google_sub=CASE WHEN $5 THEN NULL ELSE google_sub END,
              password_hash=coalesce($3,password_hash),
              must_change_password=CASE WHEN $3::text IS NULL THEN must_change_password ELSE $4 END
            WHERE id=$1`,
-          [data.id, data.email ?? null, hash, data.mustChangePassword ?? true],
+          [data.id, data.email ?? null, hash, data.mustChangePassword ?? true, emailChanged],
         );
       } catch (error) {
         if (error && typeof error === 'object' && 'code' in error && error.code === '23505')
           throw new ApiError('ეს ელფოსტა სხვა ანგარიშს აქვს.', 409);
         throw error;
       }
-      if (hash)
-        await c.query('DELETE FROM company_sessions WHERE account_id=$1', [data.id]);
+      await c.query('DELETE FROM company_sessions WHERE account_id=$1', [data.id]);
     } else {
       await c.query(
         `UPDATE company_accounts SET password_hash=coalesce($2,password_hash),must_change_password=CASE WHEN $2 IS NOT NULL THEN true ELSE must_change_password END,enabled=CASE WHEN $3='disable' THEN false WHEN $3='enable' THEN true ELSE enabled END WHERE id=$1`,
@@ -404,12 +428,19 @@ export async function changeCompanyAccount(input: unknown) {
     await c.query(
       "INSERT INTO audit_log(action,actor,after_data) VALUES($1,'admin',$2)",
       [
-        data.action === 'trusted-mode' ? 'company.trusted_mode' : 'company.account_' + data.action,
+        data.action === 'trusted-mode'
+          ? 'company.trusted_mode'
+          : data.action === 'cv-base'
+            ? 'company.cv_base'
+            : 'company.account_' + data.action,
         data.action === 'trusted-mode'
           ? { id: data.id, companyKey: account.company_key, mode: data.mode }
-          : { id: data.id, jobId: data.jobId, attached, name: data.name, email: data.email, passwordChanged: !!hash },
+          : data.action === 'cv-base'
+            ? { id: data.id, companyKey: account.company_key, enabled: data.enabled }
+            : { id: data.id, jobId: data.jobId, attached, name: data.name, email: data.email, passwordChanged: !!hash },
       ],
     );
+    if (clearTalentKey) forgetCompanyTalent(clearTalentKey);
     return {
       ok: true,
       ...(attached !== undefined ? { attached } : {}),
@@ -425,7 +456,8 @@ export async function changeCompanyAccount(input: unknown) {
    stay on the site and are simply no longer tied to an account. */
 export async function deleteCompany(input: unknown) {
   const data = z.object({ id: z.uuid(), version: z.number().int().positive() }).parse(input);
-  return transaction(async (c) => {
+  let blobPaths: string[] = [];
+  const result = await transaction(async (c) => {
     const account = (
       await c.query('SELECT id,company_key,version FROM company_accounts WHERE id=$1 FOR UPDATE', [data.id])
     ).rows[0];
@@ -434,6 +466,12 @@ export async function deleteCompany(input: unknown) {
       throw new ApiError('ანგარიში უკვე შეიცვალა. განაახლე სია.', 409);
     const key: string = account.company_key;
     const profile = (await c.query('SELECT name FROM company_profiles WHERE company_key=$1', [key])).rows[0];
+    blobPaths = (
+      await c.query<{ blob_path: string }>(
+        'SELECT blob_path FROM company_cv_uploads WHERE company_key=$1 AND blob_path IS NOT NULL',
+        [key],
+      )
+    ).rows.map((r) => r.blob_path);
     const released = await c.query('DELETE FROM company_job_ownership WHERE company_key=$1', [key]);
     for (const table of ['company_team_invitations', 'company_job_drafts', 'company_cv_profiles'])
       await c.query(`DELETE FROM ${table} WHERE company_key=$1`, [key]);
@@ -446,6 +484,10 @@ export async function deleteCompany(input: unknown) {
     );
     return { ok: true, releasedJobs: released.rowCount || 0 };
   });
+  if (blobPaths.length && process.env.BLOB_READ_WRITE_TOKEN) {
+    try { await del(blobPaths); } catch { /* Best-effort blob cleanup after DB removal. */ }
+  }
+  return result;
 }
 
 /* The details a company review needs, given at registration or later from the
@@ -555,17 +597,16 @@ export async function registerCompany(
           'კომპანია უკვე არსებობს. ანგარიშის დასაკავშირებლად დაგვიკავშირდით.',
           409,
         );
-      const info = verifiedCompanyInfo([data.name]);
       await c.query(
-        // A new company is approved at once; the verified e-mail is what opens publishing and
-        // candidates. Claiming an existing profile is refused above and stays manual.
-        "INSERT INTO company_profiles(company_key,name,registration_code,approval_status,description,website) VALUES($1,$2,$3,'approved',$4,$5)",
+        // A self-registered company starts with an empty workspace and empty CV base:
+        // it can post its own vacancies and upload its own CVs immediately, while
+        // existing scraped vacancies, shared JOBX CV base access and scraped-page
+        // branding remain admin-controlled.
+        "INSERT INTO company_profiles(company_key,name,registration_code,approval_status,cv_base_enabled,auto_sync_jobs,profile_verified,description,website) VALUES($1,$2,$3,'approved',false,false,false,'','')",
         [
           key,
           data.name,
           data.code || null,
-          info?.description ?? '',
-          info?.website ?? '',
         ],
       );
       const { rows } = await c.query(
@@ -589,7 +630,7 @@ export async function registerCompany(
         );
       return rows[0];
     });
-    const link = `${process.env.APP_URL || 'https://jobx.ge'}/api/company/register?token=${token}`;
+    const link = `${process.env.APP_URL || 'https://jobx.ge'}/company/verify?token=${token}`;
     let deliveryPending = false;
     if (!google)
       try {
@@ -648,7 +689,7 @@ export async function resendCompanyVerification(
   );
   await sendCompanyLink(
     company.email,
-    `${process.env.APP_URL || 'https://jobx.ge'}/api/company/register?token=${token}`,
+    `${process.env.APP_URL || 'https://jobx.ge'}/company/verify?token=${token}`,
   );
 }
 export async function companyTeam(company: CompanyIdentity) {

@@ -64,7 +64,15 @@ const serverIsPhone = () => false;
    which asks the reader to invent a word before the site has offered one. It now
    opens on what they searched before and on the roles this catalogue actually
    answers — one tap instead of one guess. */
-function StartPanel({ onPick }: { onPick: (value: string) => void }) {
+function StartPanel({
+  panelRef,
+  onPick,
+  onLeave,
+}: {
+  panelRef: RefObject<HTMLDivElement | null>;
+  onPick: (value: string) => void;
+  onLeave: () => void;
+}) {
   const { ui } = useUi();
   const phone = useSyncExternalStore(subscribePhone, isPhone, serverIsPhone);
   const [recent, setRecent] = useState<string[]>([]);
@@ -81,8 +89,13 @@ function StartPanel({ onPick }: { onPick: (value: string) => void }) {
   if (!recent.length && !popular.length) return null;
   return (
     <div
+      ref={panelRef}
       className="search-suggest search-start"
       onPointerDown={(event) => event.preventDefault()}
+      onBlur={(event) => {
+        const next = event.relatedTarget as Node | null;
+        if (!next || !panelRef.current?.contains(next)) onLeave();
+      }}
     >
       {recent.length > 0 && (
         <section className="search-start-recent">
@@ -97,7 +110,8 @@ function StartPanel({ onPick }: { onPick: (value: string) => void }) {
               }}
             >
               <Trash2 size={14} aria-hidden="true" />
-              {ui(' გასუფთავება')}
+              {' '}
+              {ui('გასუფთავება')}
             </button>
           </header>
           <ul>
@@ -167,6 +181,7 @@ export function SearchSuggest({
   const [dismissed, setDismissed] = useState('');
   // The empty-field panel is dismissed on its own: it belongs to no query.
   const [startClosed, setStartClosed] = useState(false);
+  const startPanelRef = useRef<HTMLDivElement>(null);
   // The highlighted row belongs to one query; typing on resets it without an effect.
   const [cursor, setCursor] = useState({ key: '', index: -1 });
   const trimmed = query.trim().replace(/\s+/g, ' ');
@@ -204,7 +219,11 @@ export function SearchSuggest({
       setStartClosed(false);
     };
     const onBlur = () => {
-      blurTimer = window.setTimeout(() => setFocused(false), 120);
+      blurTimer = window.setTimeout(() => {
+        const activeEl = document.activeElement;
+        if (activeEl && startPanelRef.current?.contains(activeEl)) return;
+        setFocused(false);
+      }, 120);
     };
     const onKey = (event: KeyboardEvent) => {
       const state = latest.current;
@@ -273,6 +292,7 @@ export function SearchSuggest({
   useEffect(() => {
     const input = inputRef.current;
     if (!input) return;
+    input.setAttribute('role', 'combobox');
     input.setAttribute('aria-autocomplete', 'list');
     input.setAttribute('aria-expanded', open ? 'true' : 'false');
     if (open) input.setAttribute('aria-controls', listId);
@@ -286,9 +306,13 @@ export function SearchSuggest({
   if (focused && !trimmed && !startClosed)
     return (
       <StartPanel
+        panelRef={startPanelRef}
         onPick={(value) => {
           setStartClosed(true);
           onPick(value);
+        }}
+        onLeave={() => {
+          if (document.activeElement !== inputRef.current) setFocused(false);
         }}
       />
     );

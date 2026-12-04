@@ -119,6 +119,9 @@ function StatusPill({ account }: { account: CompanyAccount }) {
   return (
     <span className="account-pills">
       <span className={`account-pill account-pill--${tone}`}>{label}</span>
+      {account.cvBaseEnabled && (
+        <span className="account-pill account-pill--ok">CV ბაზა</span>
+      )}
       {account.must_change_password && (
         <span className="account-pill">დროებითი პაროლი</span>
       )}
@@ -325,15 +328,19 @@ export function CompanyAccounts() {
       setJobId('');
       const rows: CompanyAccount[] = await request();
       setAccounts(rows);
-      // Name changes keep the dialog open on the refreshed account; the rest close it.
+      // Name and setting changes keep the dialog open on the refreshed account; the rest close it.
       setCurrent(
-        ['add-alias', 'remove-alias', 'assign-company-jobs', 'assign-job', 'trusted-mode'].includes(action)
+        ['add-alias', 'remove-alias', 'assign-company-jobs', 'assign-job', 'trusted-mode', 'cv-base'].includes(action)
           ? (rows.find((a) => a.id === current.id) ?? null)
           : null,
       );
       setNotice(
         action === 'assign-job'
           ? 'ვაკანსია კომპანიას მიება.'
+          : action === 'cv-base'
+            ? extra.enabled
+              ? 'JOBX-ის საერთო CV ბაზაზე წვდომა ჩაირთო.'
+              : 'JOBX-ის საერთო CV ბაზაზე წვდომა გაითიშა.'
           : action === 'assign-company-jobs' || action === 'add-alias'
             ? result.attached
               ? `კომპანიას ${result.attached} ვაკანსია მიება.`
@@ -777,6 +784,26 @@ export function CompanyAccounts() {
                 ))}
               </dl>
             )}
+            {current?.role === 'owner' && (
+              <div className="account-approve">
+                <p>
+                  <strong>JOBX-ის საერთო CV ბაზა:</strong>{' '}
+                  {current.cvBaseEnabled
+                    ? 'გაზიარებულია — კომპანია ხედავს საერთო CV ბაზას.'
+                    : 'დახურულია — კომპანია ხედავს მხოლოდ საკუთარ ატვირთულ და თავის ვაკანსიებზე მოსულ CV-ებს.'}
+                </p>
+                <div className="company-row-actions">
+                  <button
+                    type="button"
+                    className={current.cvBaseEnabled ? 'ds-btn ds-btn--secondary' : 'ds-btn ds-btn--primary'}
+                    disabled={busy}
+                    onClick={() => void change('cv-base', { enabled: !current.cvBaseEnabled })}
+                  >
+                    {current.cvBaseEnabled ? 'CV ბაზაზე წვდომის გათიშვა' : 'CV ბაზის გაზიარება'}
+                  </button>
+                </div>
+              </div>
+            )}
             <details className="account-more">
               <summary>
                 ვაკანსიები და სახელები
@@ -784,8 +811,8 @@ export function CompanyAccounts() {
               </summary>
               <div className="company-form">
                 <p className="account-rule">
-                  ებმება საიტზე ამ სახელებით გამოქვეყნებული ვაკანსიები, რომლებიც სხვა კომპანიას არ ეკუთვნის.
-                  ახლებიც თავისით მიება, როცა კომპანია სივრცეს გახსნის.
+                  რეგისტრაციისას სხვა წყაროს ვაკანსიები თავისით არ ებმება. მიბმის შემდეგ ამ სახელებით გამოქვეყნებული
+                  ვაკანსიები, რომლებიც სხვა კომპანიას არ ეკუთვნის, გამოჩნდება კომპანიის კაბინეტში.
                 </p>
                 {ownedJobs === null ? (
                   <p className="account-rule">იტვირთება…</p>

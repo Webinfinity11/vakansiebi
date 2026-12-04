@@ -161,6 +161,17 @@ export const submissionSchema = z
         path: ['billingEmail'],
         message: 'მიუთითეთ ელფოსტა ინვოისის მისაღებად',
       });
+    if (
+      v.title &&
+      v.company &&
+      v.title.normalize('NFKC').replace(/\s+/g, ' ').trim().toLowerCase() ===
+        v.company.normalize('NFKC').replace(/\s+/g, ' ').trim().toLowerCase()
+    )
+      ctx.addIssue({
+        code: 'custom',
+        path: ['company'],
+        message: 'მიუთითეთ კომპანიის დასახელება და არა პოზიცია',
+      });
     if (!contactDestination(v.contact))
       ctx.addIssue({
         code: 'custom',

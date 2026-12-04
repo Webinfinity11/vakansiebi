@@ -51,6 +51,7 @@ import { Avatar } from "./avatar";
 
 export function TalentView({
   canEdit,
+  cvBaseEnabled = false,
   candidates,
   jobs,
   loaded,
@@ -59,6 +60,7 @@ export function TalentView({
   onReveal,
 }: {
   canEdit: boolean;
+  cvBaseEnabled?: boolean;
   candidates: Candidate[];
   jobs: CompanyJob[];
   loaded: boolean;
@@ -211,7 +213,20 @@ export function TalentView({
         <div className="cp-empty">
           <h2>ბაზა ჯერ ცარიელია</h2>
           <p>
-             აქ შეგიძლიათ მოძებნოთ რეზიუმეები და დაამატოთ კანდიდატებში. </p>
+            {cvBaseEnabled
+              ? "აქ შეგიძლიათ მოძებნოთ რეზიუმეები და დაამატოთ კანდიდატებში."
+              : "ატვირთეთ საკუთარი რეზიუმეები ან მიიღეთ განაცხადები თქვენს ვაკანსიებზე. JOBX-ის საერთო CV ბაზაზე წვდომას ადმინისტრატორი რთავს."}
+          </p>
+          {canEdit && (
+            <button
+              type="button"
+              className="cp-btn cp-btn--primary"
+              onClick={() => setUploading(true)}
+            >
+              <Upload size={16} />
+              CV-ის ატვირთვა
+            </button>
+          )}
         </div>
       ) : (
         <div className="ct-layout ct-layout--horizontal">

@@ -19,7 +19,8 @@ export async function jobCompanyProfiles(
     `SELECT input.id, p.company_key, p.logo_url${summary ? '' : ',p.website,p.description,p.benefits,p.why_us'}
      FROM unnest($1::uuid[], $2::text[]) AS input(id, company_key)
      LEFT JOIN company_job_ownership o ON o.job_id=input.id
-     LEFT JOIN company_profiles p ON p.company_key=coalesce(o.company_key,input.company_key)`,
+     LEFT JOIN company_profiles p ON p.approval_status='approved'
+       AND (p.company_key=o.company_key OR (o.company_key IS NULL AND p.company_key=input.company_key AND p.profile_verified))`,
     [jobs.map((job) => job.id), jobs.map((job) => companyKey(job.company))],
   );
   return new Map(rows.map((row) => [row.id, row]));

@@ -4,10 +4,12 @@ const config: NextConfig = {
   distDir: process.env.JOBX_LOCAL_BUILD_DIR || '.next',
   output: 'standalone',
   poweredByHeader: false,
-  // The swipe letter draws a JOBX-built CV as PDF on the server in FiraGO.
+  // Every route that renders a JOBX-built CV to PDF on the server needs FiraGO TTF subsets.
   outputFileTracingIncludes: {
     '/api/swipe/apply': ['./lib/server/fonts/FiraGO-*-subset.ttf'],
     '/api/admin/swipe/download': ['./lib/server/fonts/FiraGO-*-subset.ttf'],
+    '/api/company/candidates/cv': ['./lib/server/fonts/FiraGO-*-subset.ttf'],
+    '/api/companies/cv-box': ['./lib/server/fonts/FiraGO-*-subset.ttf'],
   },
   /* Next streams metadata for anything it believes executes JavaScript, and a
      streamed response has already sent 200 by the time notFound() is reached: a

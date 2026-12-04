@@ -1029,6 +1029,7 @@ export function CompanyPortal({
         {tab === "talent" && approved && (
           <TalentView
             canEdit={canEdit}
+            cvBaseEnabled={!!identity.cvBaseEnabled}
             candidates={candidates}
             jobs={jobs}
             loaded={candidatesLoaded}

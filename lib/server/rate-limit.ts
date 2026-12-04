@@ -72,6 +72,13 @@ export function rateLimitSize() {
    A request without one is rare and shares the "unknown" bucket rather than escaping the
    limit, which is the safer way to be wrong. */
 export function clientKey(request: Request) {
+  if (process.env.VERCEL === '1') {
+    const vercel = request.headers
+      .get('x-vercel-forwarded-for')
+      ?.split(',')[0]
+      ?.trim();
+    if (vercel) return vercel;
+  }
   const forwarded = request.headers.get('x-forwarded-for');
   const first = forwarded?.split(',')[0]?.trim();
   return first || request.headers.get('x-real-ip')?.trim() || 'unknown';

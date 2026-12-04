@@ -83,16 +83,18 @@ WITH base_all AS (
   FROM company_cv_uploads u LEFT JOIN owned o ON o.id=u.job_id
   WHERE u.company_key=$1
   UNION ALL
-  -- The CV base: one entry per person, the most recently updated one, plus any
-  -- older one this company already acted on (its stage and notes stay attached).
+  -- The shared JOBX CV base: visible only when an administrator has granted
+  -- this company access (company_profiles.cv_base_enabled = true).
   SELECT entry, source, job_id, job_title, name, email, phone, title, city, applied_at,
     has_cv, photo_of, cv, question_answers
-  FROM base b WHERE b.rn=1
-    OR EXISTS(SELECT 1 FROM company_saved_candidates sc WHERE sc.company_key=$1 AND sc.entry=b.entry)
-    OR EXISTS(SELECT 1 FROM company_candidate_refs ref WHERE ref.company_key=$1 AND ref.entry=b.entry)
-    OR EXISTS(SELECT 1 FROM company_candidate_states s WHERE s.company_key=$1 AND s.entry=b.entry
-      AND (s.stage<>'new' OR s.rating IS NOT NULL OR s.interview_at IS NOT NULL))
-    OR EXISTS(SELECT 1 FROM company_candidate_notes n WHERE n.company_key=$1 AND n.entry=b.entry)
+  FROM base b
+  WHERE EXISTS(SELECT 1 FROM company_profiles cp WHERE cp.company_key=$1 AND cp.cv_base_enabled)
+    AND (b.rn=1
+      OR EXISTS(SELECT 1 FROM company_saved_candidates sc WHERE sc.company_key=$1 AND sc.entry=b.entry)
+      OR EXISTS(SELECT 1 FROM company_candidate_refs ref WHERE ref.company_key=$1 AND ref.entry=b.entry)
+      OR EXISTS(SELECT 1 FROM company_candidate_states s WHERE s.company_key=$1 AND s.entry=b.entry
+        AND (s.stage<>'new' OR s.rating IS NOT NULL OR s.interview_at IS NOT NULL))
+      OR EXISTS(SELECT 1 FROM company_candidate_notes n WHERE n.company_key=$1 AND n.entry=b.entry))
 )
 SELECT e.*, EXISTS(SELECT 1 FROM company_saved_candidates sc WHERE sc.company_key=$1 AND sc.entry=e.entry) AS saved, ref.entry IS NOT NULL AS has_ref, ref.job_id AS ref_job_id, COALESCE(rj.published->>'title',rj.draft->>'title','') AS ref_job_title, COALESCE(s.stage,'new') AS stage, s.rating, s.seen_at IS NOT NULL AS seen,
   s.interview_at, s.interview_note, s.hired_at, COALESCE(p.parsed, pb.parsed) AS parsed, p.edited,
@@ -306,7 +308,15 @@ export async function companyCandidates(company: CompanyIdentity) {
   return rows.map(candidate);
 }
 
-/** The whole JOBX CV base for the company's CV base view. */
+async function hasCvBaseAccess(companyKey: string) {
+  const { rows } = await db().query<{ cv_base_enabled: boolean }>(
+    'SELECT cv_base_enabled FROM company_profiles WHERE company_key=$1',
+    [companyKey],
+  );
+  return rows[0]?.cv_base_enabled === true;
+}
+
+/** The whole JOBX CV base for the company's CV base view (only if admin-enabled). */
 export async function companyCvBase(
   company: CompanyIdentity,
   // Injectable scheduling keeps direct integration tests independent of Next's request context.
@@ -315,6 +325,7 @@ export async function companyCvBase(
     backfill?: () => Promise<number>;
   } = {},
 ) {
+  if (!(await hasCvBaseAccess(company.companyKey))) return [];
   schedule(async () => {
     try { await backfill(); } catch { /* A later request retries unavailable profiles. */ }
   });
@@ -332,18 +343,24 @@ const talentRows = new Map<string, { at: number; rows: Promise<Candidate[]> }>()
 export function forgetCompanyTalent(companyKey: string) {
   talentRows.delete(companyKey);
 }
-async function loadTalentRows(company: CompanyIdentity) {
-  const [own, base] = await Promise.all([companyCandidates(company), companyCvBase(company)]);
+async function loadTalentRows(company: CompanyIdentity, options?: Parameters<typeof companyCvBase>[1]) {
+  const [own, base] = await Promise.all([companyCandidates(company), companyCvBase(company, options)]);
   const ids = new Set(own.map(c => c.entry));
   return [...own, ...base.filter(c => !ids.has(c.entry))];
 }
 /** Preserve the ordinary candidates payload; trim only the CV base list. */
-export async function companyTalentList(company: CompanyIdentity, filters: Filters, offset = 0, fresh = false) {
+export async function companyTalentList(
+  company: CompanyIdentity,
+  filters: Filters,
+  offset = 0,
+  fresh = false,
+  options?: Parameters<typeof companyCvBase>[1],
+) {
   const now = Date.now();
   let cached = talentRows.get(company.companyKey);
   if (fresh || !cached || now - cached.at > talentTtl) {
     for (const [key, value] of talentRows) if (now - value.at > talentTtl) talentRows.delete(key);
-    cached = { at: now, rows: loadTalentRows(company) };
+    cached = { at: now, rows: loadTalentRows(company, options) };
     talentRows.set(company.companyKey, cached);
     cached.rows.catch(() => { if (talentRows.get(company.companyKey) === cached) talentRows.delete(company.companyKey); });
   }

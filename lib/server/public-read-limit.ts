@@ -118,9 +118,8 @@ export async function limitPublicRead(
         ? refused(429, Math.max(1, Math.ceil(result / 1000)))
         : null;
     } catch {
-      // Do not silently disable configured shared protection during an outage.
-      console.error('Public read rate limit store unavailable');
-      return refused(503, 5);
+      // Keep the public site online during a Redis blip while still bounding per-instance floods.
+      console.error('Public read rate limit store unavailable; using local fallback');
     }
   }
   // No external service is required for local protection. This fallback is

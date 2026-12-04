@@ -182,7 +182,7 @@ export function JobMap() {
     const url = new URL(window.location.href);
     if (value) url.searchParams.set(key, value.slice(0, 120));
     else url.searchParams.delete(key);
-    window.history.replaceState(null, '', url.pathname + url.search);
+    window.history.replaceState(window.history.state, '', url.pathname + url.search);
     setGroup(null);
     setActive(null);
     setDetail(null);
@@ -200,7 +200,7 @@ export function JobMap() {
       url.searchParams.delete('station');
       url.searchParams.delete('walk');
     }
-    window.history.replaceState(null, '', url.pathname + url.search);
+    window.history.replaceState(window.history.state, '', url.pathname + url.search);
     setDetail(null);
     setActive(null);
     setGroup(null);
@@ -1007,7 +1007,7 @@ export function JobMap() {
                 onClick={() => pickCity(name)}
               >
                 <MapPin aria-hidden="true" />
-                {name}
+                {ui(name)}
               </button>
             ))}
           </fieldset>
@@ -1098,7 +1098,7 @@ export function JobMap() {
                       const url = new URL(window.location.href);
                       url.searchParams.set('walk', String(minutes));
                       window.history.replaceState(
-                        null,
+                        window.history.state,
                         '',
                         url.pathname + url.search,
                       );

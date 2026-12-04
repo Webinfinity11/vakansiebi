@@ -7,7 +7,7 @@ export const dynamic = 'force-dynamic';
 export async function POST(req: Request) {
   try {
     checkOrigin(req);
-    const company = await requireCompanyRole(['owner']);
+    const company = await requireCompanyRole(['owner'], true);
     if (
       !rateLimit('company-cover:' + clientKey(req), {
         limit: 10,

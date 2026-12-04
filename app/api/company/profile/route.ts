@@ -10,7 +10,7 @@ export async function GET() {
   try {
     const company = await requireCompanyRole();
     const [profile, directory] = await Promise.all([
-      getCompany(company.name),
+      getCompany(company.name, company.companyKey),
       employerPagesIfReady(),
     ]);
     const publicPath = await companyPublicPath(

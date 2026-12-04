@@ -6,14 +6,34 @@ import { db } from './db';
 import { renderCvPdf } from './cv-pdf';
 import { uploadCandidate } from './company-candidates';
 
-export async function cvBoxCompany(keys: string[]) {
+export async function cvBoxCompany(
+  keys: string[],
+  jobIds?: readonly string[],
+) {
   if (process.env.COMPANY_PORTAL_ENABLED !== 'true') return null;
+  const scoped = Array.isArray(jobIds) && jobIds.length > 0;
   const { rows } = await db().query(
     `SELECT p.company_key,p.name FROM company_profiles p
     WHERE p.company_key=ANY($1) AND p.cv_box_enabled AND p.approval_status='approved'
+    AND (
+      p.profile_verified
+      OR (
+        EXISTS(
+          SELECT 1 FROM company_job_ownership o JOIN jobs j ON j.id=o.job_id
+          WHERE o.company_key=p.company_key AND j.status='published'${scoped ? ' AND o.job_id=ANY($2::uuid[])' : ''}
+        )${
+          scoped
+            ? ` AND NOT EXISTS(
+          SELECT 1 FROM jobs j LEFT JOIN company_job_ownership o ON o.job_id=j.id
+          WHERE j.id=ANY($2::uuid[]) AND j.status='published' AND COALESCE(o.company_key,'')<>p.company_key
+        )`
+            : ''
+        }
+      )
+    )
     AND EXISTS(SELECT 1 FROM company_accounts a WHERE a.company_key=p.company_key AND a.enabled AND a.email_verified AND NOT a.must_change_password)
-    ORDER BY p.updated_at DESC LIMIT 1`,
-    [keys],
+    ORDER BY p.profile_verified DESC, p.updated_at DESC LIMIT 1`,
+    scoped ? [keys, [...jobIds]] : [keys],
   );
   return (rows[0] as { company_key: string; name: string } | undefined) ?? null;
 }

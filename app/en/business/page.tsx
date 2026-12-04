@@ -1,8 +1,7 @@
 import { englishPageCopy } from '@/lib/ui-landings';
 import type { Metadata } from 'next';
-import BusinessPage, {
-  metadata as georgianMetadata,
-} from '../../business/page';
+import { metadata as georgianMetadata } from '../../business/page';
+import { BusinessPageView } from '../../business/business-page';
 import { siteUrl } from '@/lib/seo';
 import { languageAlternates } from '@/lib/locale-seo';
 
@@ -25,4 +24,6 @@ export const metadata: Metadata = {
   },
   twitter: { ...georgianMetadata.twitter, title, description },
 };
-export default BusinessPage;
+export default function EnglishBusinessPage() {
+  return <BusinessPageView locale="en" />;
+}

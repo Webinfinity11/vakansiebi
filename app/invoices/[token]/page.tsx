@@ -124,7 +124,7 @@ export default async function InvoicePage({
         )}
         {invoice.status === 'cancelled' && (
           <p className="invoice-payment">
-            ინვოისი გაუქმებულია. თანხა არ გადარიცხო.
+            ინვოისი გაუქმებულია. თანხა არ გადარიცხოთ.
           </p>
         )}
         {invoice.status === 'refund_required' && (

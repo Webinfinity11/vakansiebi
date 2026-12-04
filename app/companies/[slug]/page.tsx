@@ -104,8 +104,17 @@ const load = cache(async (rawSlug: string, rawQuery: string) => {
        already shows that logo. Taking one whole row lost the logo here. */
     db()
       .query(
-        `SELECT logo_url, website, description FROM company_profiles
-          WHERE (company_key=ANY($1) OR company_key IN (SELECT company_key FROM company_job_ownership WHERE job_id=ANY($2::uuid[]))) AND (website<>'' OR description<>'' OR logo_url<>'') ORDER BY (company_key IN (SELECT company_key FROM company_job_ownership WHERE job_id=ANY($2::uuid[]))) DESC, updated_at DESC`,
+        `SELECT logo_url, website, description FROM company_profiles p
+          WHERE p.approval_status='approved'
+            AND (
+              (p.profile_verified AND (p.company_key=ANY($1) OR p.company_key IN (SELECT company_key FROM company_job_ownership WHERE job_id=ANY($2::uuid[]))))
+              OR (
+                p.company_key IN (SELECT o.company_key FROM company_job_ownership o JOIN jobs j ON j.id=o.job_id WHERE o.job_id=ANY($2::uuid[]) AND j.status='published')
+                AND NOT EXISTS (SELECT 1 FROM jobs j LEFT JOIN company_job_ownership o ON o.job_id=j.id WHERE j.id=ANY($2::uuid[]) AND j.status='published' AND COALESCE(o.company_key,'')<>p.company_key)
+              )
+            )
+            AND (p.website<>'' OR p.description<>'' OR p.logo_url<>'')
+          ORDER BY (p.company_key IN (SELECT company_key FROM company_job_ownership WHERE job_id=ANY($2::uuid[]))) DESC, p.profile_verified DESC, p.updated_at DESC`,
         [employer.names.map(companyKey), employer.jobIds],
       )
       .then((r) => {
@@ -126,10 +135,19 @@ const load = cache(async (rawSlug: string, rawQuery: string) => {
   ]);
   const keys = employer.names.map(companyKey);
   const [cvBox, brandingResult] = await Promise.all([
-    cvBoxCompany(keys),
+    cvBoxCompany(keys, employer.jobIds),
     db().query(
-      `SELECT cover_url,benefits,why_us FROM company_profiles WHERE company_key=ANY($1) ORDER BY updated_at DESC LIMIT 1`,
-      [keys],
+      `SELECT cover_url,benefits,why_us FROM company_profiles p
+        WHERE p.approval_status='approved'
+          AND (
+            (p.profile_verified AND (p.company_key=ANY($1) OR p.company_key IN (SELECT company_key FROM company_job_ownership WHERE job_id=ANY($2::uuid[]))))
+            OR (
+              p.company_key IN (SELECT o.company_key FROM company_job_ownership o JOIN jobs j ON j.id=o.job_id WHERE o.job_id=ANY($2::uuid[]) AND j.status='published')
+              AND NOT EXISTS (SELECT 1 FROM jobs j LEFT JOIN company_job_ownership o ON o.job_id=j.id WHERE j.id=ANY($2::uuid[]) AND j.status='published' AND COALESCE(o.company_key,'')<>p.company_key)
+            )
+          )
+        ORDER BY p.profile_verified DESC, p.updated_at DESC LIMIT 1`,
+      [keys, employer.jobIds],
     ),
   ]);
   const branding = brandingResult.rows[0] as

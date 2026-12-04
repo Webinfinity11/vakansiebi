@@ -130,7 +130,7 @@ export const englishUi: Readonly<Record<string, string>> = {
   'VIP განთავსება ღირს {0} ₾ და მოქმედებს {1} დღე გააქტიურებიდან. ვადის ამოწურვის შემდეგ განცხადება სტანდარტულად დარჩება, თუ განაცხადების მიღების ვადა ჯერ არ გასულა.':
     'VIP placement costs {0} GEL for {1} days from activation. Afterwards the listing remains standard until its application deadline.',
   'როგორ გადავიხადო განთავსების საფასური?': 'How do I pay for a placement?',
-  'განაცხადში VIP-ის ან სუპერ VIP-ის არჩევისას მიიღებთ ინვოისს საბანკო რეკვიზიტებითა და გადარიცხვის დანიშნულებით. სუპერ VIP-ის ფასი {0} ₾-ია {1} დღისთვის. განთავსება განცხადებისა და ჩარიცხვის დადასტურების შემდეგ გააქტიურდება. თანხა ავტომატურად არ ჩამოიჭრება.':
+  'განცხადებაში VIP-ის ან სუპერ VIP-ის არჩევისას მიიღებთ ინვოისს საბანკო რეკვიზიტებითა და გადარიცხვის დანიშნულებით. სუპერ VIP-ის ფასი {0} ₾-ია {1} დღისთვის. განთავსება განცხადებისა და ჩარიცხვის დადასტურების შემდეგ გააქტიურდება. თანხა ავტომატურად არ ჩამოიჭრება.':
     'Choose VIP or Super VIP to receive an invoice with bank details and a payment reference. Super VIP costs {0} GEL for {1} days. Placement starts after the listing and payment are approved. There are no automatic charges.',
   'ფასიანი განთავსება ამჟამად მიუწვდომელია.':
     'Paid placement is currently unavailable.',
@@ -417,6 +417,8 @@ export const englishUi: Readonly<Record<string, string>> = {
   'სრული ტექსტი დამსაქმებელთან': 'Full listing at the source',
   '· წყაროზე პირობები შეიცვალა, გადაამოწმე განაცხადის გაგზავნამდე.':
     '· The source has changed. Review the conditions before applying.',
+  'წყაროზე პირობები შეიცვალა, გადაამოწმე განაცხადის გაგზავნამდე.':
+    'The source has changed. Review the conditions before applying.',
   'განაგრძე ძებნა': 'Continue searching',
   'კომპანია ·': 'companies ·',
   'აქტიური ვაკანსია': 'active jobs',
@@ -484,6 +486,7 @@ export const englishUi: Readonly<Record<string, string>> = {
   ' ასლი 12 თვე ინახება.': ' A copy is kept for 12 months.',
   'მიამაგრე და გააგზავნე': 'Attach and send',
   'გაგზავნილი CV': 'Sent CV',
+  გაგზავნილი: 'Sent',
   'გაგზავნილი —': 'Sent —',
   'სიაში დაბრუნება': 'Back to the list',
   'გაგზავნილია {0} · დარჩა {1}': 'Sent: {0} · Remaining: {1}',
@@ -764,7 +767,7 @@ export const englishUi: Readonly<Record<string, string>> = {
   'განცხადება გაგზავნილია': 'Listing submitted',
   '“ განსახილველად გაიგზავნა. საიტზე ადმინისტრატორის დამტკიცების შემდეგ გამოჩნდება.':
     '” was submitted for review. It will appear after administrator approval.',
-  'გამოქვეყნების შემდეგ მითითებულ ელფოსტაზე მოგივა მოკლე წერილი ვაკანსიის ბმულით.':
+  'გამოქვეყნების შემდეგ მითითებულ ელფოსტაზე მოგივათ მოკლე წერილი ვაკანსიის ბმულით.':
     'After publication, you will receive an email with a link to your job.',
   'ეს განცხადება უკვე მიღებული იყო პირველი გაგზავნისას; მას შემდეგ შეტანილი ცვლილებები არ შენახულა.':
     'This listing was received on your first submission. Later changes were not saved.',
@@ -773,12 +776,12 @@ export const englishUi: Readonly<Record<string, string>> = {
   'დღე უფასო იქნება — ამას ადმინისტრატორი დამტკიცებისას ამოწმებს.':
     'days will be free. The administrator checks eligibility during approval.',
   'სუპერ VIP ·': 'Super VIP ·',
-  'საბანკო რეკვიზიტები და გადარიცხვის დანიშნულება იხილე ინვოისში. განთავსება გააქტიურდება განცხადებისა და ჩარიცხვის დადასტურების შემდეგ.':
+  'საბანკო რეკვიზიტები და გადარიცხვის დანიშნულება იხილეთ ინვოისში. განთავსება გააქტიურდება განცხადებისა და ჩარიცხვის დადასტურების შემდეგ.':
     'See the invoice for bank details and the payment reference. Placement starts after the listing and payment are approved.',
   'ინვოისის ნახვა': 'View invoice',
-  'ინვოისის ასლი ავტომატურად იგზავნება განაცხადში მითითებულ ელფოსტაზე. დახმარებისთვის დარეკე:':
+  'ინვოისის ასლი ავტომატურად იგზავნება განცხადებაში მითითებულ ელფოსტაზე. დახმარებისთვის დარეკეთ:':
     'A copy of the invoice is emailed to the address in your submission. For help, call:',
-  'განაცხადის ნომერი:': 'Submission number:',
+  'განცხადების ნომერი:': 'Submission number:',
   'ვაკანსიებზე დაბრუნება': 'Back to jobs',
   'ახალი განცხადების დამატება': 'Add another listing',
   'განცხადების დამატება': 'Post a job',
@@ -818,8 +821,8 @@ export const englishUi: Readonly<Record<string, string>> = {
   'პირველი VIP': 'First VIP placement',
   'დღით უფასოა — ერთხელ თითო კომპანიაზე; ელიგიბელობა შემოწმებისას დადგინდება.':
     'days free, once per company. Eligibility is checked during review.',
-  'ინვოისი მოგივა ამ ელფოსტაზე:': 'The invoice will be sent to:',
-  'ინვოისი ზემოთ მითითებულ ელფოსტაზე მოგივა.': 'The invoice will be sent to the email above.',
+  'ინვოისი მოგივათ ამ ელფოსტაზე:': 'The invoice will be sent to:',
+  'ინვოისი ზემოთ მითითებულ ელფოსტაზე მოგივათ.': 'The invoice will be sent to the email above.',
   'შეთავაზების პირობები': 'Offer terms',
   'პირველი VIP განთავსება': 'First VIP placement',
   'დღით უფასოა — ერთხელ თითო კომპანიაზე; შემოწმდება დამტკიცებისას. სუპერ VIP ღირს':
@@ -829,14 +832,14 @@ export const englishUi: Readonly<Record<string, string>> = {
   'დღე და სუპერ VIP-ის': 'days and Super VIP lasts',
   'დღე ითვლება განთავსების გააქტიურებიდან. ვადის ამოწურვის შემდეგ განცხადება სტანდარტულ რეჟიმში რჩება. თანხა ავტომატურად არ ჩამოიჭრება.':
     'days from activation. When placement ends, the listing remains as standard. No automatic charges apply.',
-  'ნებისმიერი ფილტრისა და დალაგებისას შესაბამისი სუპერ VIP განცხადებები ჩანს პირველ, VIP — მათ შემდეგ, თითოეული გამოქვეყნების თარიღის მიხედვით, უახლესი — ზემოთ.':
+  'ნებისმიერი ფილტრისა და დალაგებისას შესაბამისი სუპერ VIP განცხადებები ჩანს პირველი, VIP — მათ შემდეგ, თითოეული გამოქვეყნების თარიღის მიხედვით, უახლესი — ზემოთ.':
     'For any filters or sort order, matching Super VIP listings appear first, followed by VIP listings. Each group is ordered by publication date, newest first.',
   'ვადასტურებ, რომ უფლებამოსილი ვარ და ვეთანხმები საკონტაქტო მონაცემების საჯარო გამოქვეყნებას.':
     'I confirm that I am authorised to submit this listing and consent to publishing its contact details.',
   'იგზავნება…': 'Sending…',
   'ხელახლა გაგზავნა': 'Send again',
   'განცხადების გაგზავნა': 'Submit listing',
-  'განცხადება იგზავნება. დაელოდე მიღების დასტურს.':
+  'განცხადება იგზავნება. დაელოდეთ მიღების დასტურს.':
     'Your listing is being sent. Please wait for confirmation.',
   '{0}: თვე': '{0}: month',
   '{0}: წელი': '{0}: year',
@@ -858,7 +861,7 @@ export const englishUi: Readonly<Record<string, string>> = {
   'რეგისტრაციის გარეშე': 'No registration',
   'უფასო სტანდარტული განთავსება': 'Free standard listing',
   'კანდიდატთან პირდაპირი კავშირი': 'Direct contact with candidates',
-  'როგორ განათავსო ვაკანსია უფასოდ': 'How to post a job for free',
+  'როგორ განათავსოთ ვაკანსია უფასოდ': 'How to post a job for free',
   'შეავსეთ განცხადება': 'Complete your listing',
   'მიუთითეთ პოზიცია, პირობები, კომპანიის მონაცემები და განაცხადის მიღების გზა.':
     'Add the role, conditions, company details and how candidates should apply.',
@@ -1141,4 +1144,16 @@ export const englishUi: Readonly<Record<string, string>> = {
   "ვაკანსია საიტზე იქნება {0}": "The job will be listed until {0}",
   "საიტზე იქნება {0}": "Listed until {0}",
   "ფაილის ატვირთვა ვერ მოხერხდა.": "The file could not be uploaded.",
+  "დაგვიტოვეთ რეზიუმე": "Leave your CV",
+  "რეზიუმე კომპანიას ვაკანსიის გარეშეც შეგიძლია გაუგზავნო.": "You can send your CV to this company even without an open vacancy.",
+  "PDF ან DOCX-ის ატვირთვა": "Upload PDF or DOCX",
+  "ჩემი JOBX რეზიუმე": "My JOBX CV",
+  "PDF ან DOCX, მაქსიმუმ 5 მბ": "PDF or DOCX, max 5 MB",
+  "გაიგზავნება ამ მოწყობილობაზე შენახული JOBX რეზიუმე.": "Your JOBX CV saved on this device will be sent.",
+  "ვეთანხმები, რომ ჩემი რეზიუმე გადაეცეს კომპანიას „{0}“ და შეინახოს JOBX-ზე ამ კომპანიის კერძო ბაზაში, მომავალი ვაკანსიებისთვის.": "I agree for my CV to be shared with \"{0}\" and stored in its private candidate base on JOBX for future vacancies.",
+  "ამ კომპანიას შენი რეზიუმე უკვე მიღებული აქვს.": "This company has already received your CV.",
+  "რეზიუმე კომპანიას გადაეცა.": "Your CV has been sent to the company.",
+  "რეზიუმე მაქსიმუმ 5 მბ უნდა იყოს.": "The CV must be at most 5 MB.",
+  "რეზიუმეს გაგზავნა": "Send CV",
+  "მიუთითეთ კომპანიის დასახელება და არა პოზიცია": "Enter the company name, not the job title",
 };

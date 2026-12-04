@@ -34,16 +34,23 @@ export async function mapVacancies(): Promise<MapVacancy[]> {
        coalesce(j.published->>'city', '') AS city,
        coalesce((SELECT c.source FROM job_place_checks c WHERE c.job_id=j.id), '') AS "addressText",
        (j.placement_tier <> 'standard' AND j.placement_expires_at > now()) AS premium,
-       coalesce(j.published->>'datePosted', j.published_at::date::text, '') AS "datePosted",
+       coalesce(NULLIF(j.published->>'datePosted', ''), to_char(j.published_at AT TIME ZONE 'Asia/Tbilisi', 'YYYY-MM-DD'), '') AS "datePosted",
        json_agg(json_build_array(p.lat, p.lon, p.label) ORDER BY p.query) AS places
      FROM job_places p JOIN jobs j ON j.id = p.job_id
      WHERE j.status = 'published'
-       -- The board's own visibility: an active source, a live deadline, no tenders.
+       -- The board's own visibility: active source, live deadline (or undated within 30 days), no tenders or seeker ads.
        AND EXISTS (SELECT 1 FROM source_items si JOIN sources s ON s.id = si.source_id
                     WHERE si.job_id = j.id AND NOT s.retired)
-       AND (coalesce(j.published->>'deadline', '') = ''
-            OR j.published->>'deadline' >= to_char(now() AT TIME ZONE 'Asia/Tbilisi', 'YYYY-MM-DD'))
-       AND NOT (lower(j.published->>'title') ~ '^(ტენდერი([[:space:]]|$)|tender[[:space:]]+for[[:space:]])')
+       AND (
+         CASE
+           WHEN coalesce(j.published->>'deadline', '') = '' THEN
+             coalesce(NULLIF(j.published->>'datePosted', ''), to_char(j.created_at AT TIME ZONE 'Asia/Tbilisi', 'YYYY-MM-DD'))
+               >= to_char((now() AT TIME ZONE 'Asia/Tbilisi') - interval '30 days', 'YYYY-MM-DD')
+           ELSE
+             j.published->>'deadline' >= to_char(now() AT TIME ZONE 'Asia/Tbilisi', 'YYYY-MM-DD')
+         END
+       )
+       AND NOT (lower(j.published->>'title') ~ '^(ტენდერი([[:space:]]|$)|tender[[:space:]]+for[[:space:]]|(?:სამსახურის[[:space:]]+მაძიებელი|ვეძებ[[:space:]]+სამსახურს)(?:[[:space:]!.,]|$))')
      GROUP BY j.id
      ORDER BY premium DESC, j.published_at DESC NULLS LAST
      LIMIT 5000`,
