@@ -48,6 +48,33 @@ export const billingSettingsSchema = z.object({
     .transform((v) => v.replace(/\s/g, '').toUpperCase())
     .refine(validGeorgianIban, 'შეამოწმე ქართული IBAN-ის სისწორე'),
 });
+
+export const manualInvoiceSchema = z
+  .object({
+    jobId: z.uuid('აირჩიე ვალიდური ვაკანსია'),
+    placement: z.enum(['vip', 'premium']),
+    payerName: z.string().trim().max(200).optional(),
+    billingEmail: z.string().trim().max(254).optional().default(''),
+    sendEmail: z.boolean().default(false),
+  })
+  .superRefine((data, ctx) => {
+    const email = data.billingEmail.trim();
+    if (data.sendEmail && !email) {
+      ctx.addIssue({
+        code: 'custom',
+        path: ['billingEmail'],
+        message: 'ელფოსტაზე გასაგზავნად მიუთითე მიმღების მისამართი',
+      });
+      return;
+    }
+    if (email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+      ctx.addIssue({
+        code: 'custom',
+        path: ['billingEmail'],
+        message: 'შეამოწმე ელფოსტის მისამართი',
+      });
+    }
+  });
 export function invoiceNumber(number: string | number) {
   const digits = String(number);
   // Never wrap or truncate the unique sequence to reuse a payment code.

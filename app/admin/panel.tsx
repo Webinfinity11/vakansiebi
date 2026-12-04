@@ -1912,7 +1912,7 @@ export default function AdminPanel() {
                 </p>
               )}
 
-              {submission && (
+              {(submission || selected.invoice) && (
                 <SubmissionPayment
                   job={selected}
                   tier={placement}

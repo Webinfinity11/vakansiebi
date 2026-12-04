@@ -42,6 +42,7 @@ export async function createInvoiceDetails(
     billingEmail: string;
     placement: 'vip' | 'premium';
     renewalForExpiresAt?: Date;
+    skipEmail?: boolean;
   },
 ) {
   const settings = (
@@ -76,7 +77,8 @@ export async function createInvoiceDetails(
     )
   ).rows[0];
   // Renewals have one combined reminder/invoice email in the notification queue.
-  if (!job.renewalForExpiresAt) await queueInvoiceEmail(c, invoice, job.billingEmail);
+  if (!job.renewalForExpiresAt && !job.skipEmail && job.billingEmail)
+    await queueInvoiceEmail(c, invoice, job.billingEmail);
   return invoiceDetails(invoice, `/invoices/${token}`);
 }
 /** Preserve the URL-only contract for public submissions. */

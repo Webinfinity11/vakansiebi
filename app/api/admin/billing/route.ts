@@ -1,5 +1,6 @@
 import { billingSettingsSchema } from '@/lib/billing';
 import { billingOverview, billingSettings } from '@/lib/server/billing';
+import { invoiceEmailEnabled } from '@/lib/server/invoice-email';
 import { db, transaction } from '@/lib/server/db';
 import {
   apiError,
@@ -20,7 +21,7 @@ export async function GET(req: Request) {
     );
     const invoices = (
       await db().query(
-        'SELECT job_id,number,token,payer_name,vacancy_title,amount_gel,placement_tier,service_days,status,created_at FROM job_invoices ORDER BY created_at DESC LIMIT 30 OFFSET $1',
+        'SELECT id,job_id,number,token,payer_name,vacancy_title,amount_gel,placement_tier,service_days,status,created_at,activated_at FROM job_invoices ORDER BY created_at DESC LIMIT 30 OFFSET $1',
         [(page - 1) * 30],
       )
     ).rows;
@@ -30,6 +31,7 @@ export async function GET(req: Request) {
     return Response.json(
       {
         settings: await billingSettings(),
+        emailEnabled: invoiceEmailEnabled(),
         invoices,
         total,
         ...(await billingOverview()),

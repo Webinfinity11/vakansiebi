@@ -24,11 +24,13 @@ export async function approvePlacement(
     )
   ).rows[0];
   if (!submission) {
-    if (requested !== 'standard')
+    if (requested === 'standard') return;
+    // Manual admin invoices can promote an already-published catalogue vacancy once paid.
+    const paidInvoice = await currentJobInvoice(c, job.id);
+    if (!paidInvoice || paidInvoice.status !== 'paid')
       throw new ApiError(
         'შეთავაზება მხოლოდ JOBX-ზე დამატებულ განცხადებებზე მოქმედებს',
       );
-    return;
   }
   if (requested !== 'standard') {
     const invoice = await currentJobInvoice(c, job.id);

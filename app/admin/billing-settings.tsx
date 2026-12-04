@@ -1,9 +1,17 @@
 'use client';
 import { adminUntil } from '@/lib/admin-format';
 import { useEffect, useState, type SubmitEvent } from 'react';
-import { ChevronDown, ExternalLink, Pencil } from 'lucide-react';
+import {
+  Check,
+  ChevronDown,
+  Copy,
+  ExternalLink,
+  Pencil,
+  Plus,
+} from 'lucide-react';
 import { SkeletonRows } from '../skeleton';
 import { InvoiceEmailTest } from './invoice-email-test';
+import { ManualInvoiceForm } from './manual-invoice-form';
 import './admin-records.css';
 import {
   billingSettingsSchema,
@@ -68,6 +76,15 @@ export function BillingSettings({
   const [message, setMessage] = useState('');
   const [loadError, setLoadError] = useState('');
   const [version, setVersion] = useState(0);
+  const [emailEnabled, setEmailEnabled] = useState(false);
+  const [creating, setCreating] = useState(false);
+  const [invoiceMessage, setInvoiceMessage] = useState('');
+  const [actionBusyId, setActionBusyId] = useState('');
+  const [pendingConfirm, setPendingConfirm] = useState<{
+    id: string;
+    action: 'confirm-payment' | 'cancel';
+  } | null>(null);
+  const [copiedToken, setCopiedToken] = useState('');
   useEffect(() => {
     const controller = new AbortController();
     void fetch(`/api/admin/billing?page=${page}`, {
@@ -81,6 +98,7 @@ export function BillingSettings({
           setValues(d.settings);
           setSaved(d.settings);
         }
+        setEmailEnabled(Boolean(d.emailEnabled));
         setInvoices(d.invoices || []);
         setTotal(d.total || 0);
         setPlacements(d.placements || []);
@@ -94,6 +112,52 @@ export function BillingSettings({
       });
     return () => controller.abort();
   }, [page, version]);
+
+  async function runInvoiceAction(
+    invoiceId: string,
+    action: 'confirm-payment' | 'cancel',
+  ) {
+    setActionBusyId(invoiceId);
+    setInvoiceMessage('');
+    try {
+      const r = await fetch('/api/admin/billing/invoices', {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ invoiceId, action }),
+      });
+      const d = await r.json();
+      if (!r.ok) throw Error(d.error || 'მოქმედება ვერ შესრულდა');
+      setPendingConfirm(null);
+      setInvoiceMessage(
+        action === 'cancel'
+          ? 'ინვოისი გაუქმდა.'
+          : d.activated
+            ? 'ჩარიცხვა დადასტურდა და ფასიანი განთავსება გააქტიურდა.'
+            : 'ჩარიცხვა დადასტურდა. ახლა შეგიძლია განცხადება გამოაქვეყნო.',
+      );
+      setVersion((n) => n + 1);
+    } catch (e) {
+      setInvoiceMessage(
+        e instanceof Error ? e.message : 'მოქმედება ვერ შესრულდა',
+      );
+    } finally {
+      setActionBusyId('');
+    }
+  }
+
+  async function copyLink(token: string) {
+    const fullUrl = `${window.location.origin}/invoices/${token}`;
+    try {
+      await navigator.clipboard.writeText(fullUrl);
+      setCopiedToken(token);
+      setTimeout(
+        () => setCopiedToken((curr) => (curr === token ? '' : curr)),
+        2200,
+      );
+    } catch {
+      setInvoiceMessage(`ბმული: ${fullUrl}`);
+    }
+  }
   async function save(event: SubmitEvent<HTMLFormElement>) {
     event.preventDefault();
     const parsed = billingSettingsSchema.safeParse(values);
@@ -230,12 +294,38 @@ export function BillingSettings({
               </p>
             )}
           </section>
+          {creating && (
+            <ManualInvoiceForm
+              emailEnabled={emailEnabled}
+              onCreated={() => {
+                setPage(1);
+                setVersion((n) => n + 1);
+              }}
+              onClose={() => setCreating(false)}
+            />
+          )}
           <section className="records-card ds-card" aria-labelledby="bl-inv">
             <header>
               <h2 id="bl-inv">
                 ინვოისები <b>{total}</b>
               </h2>
+              {!creating && (
+                <button
+                  type="button"
+                  className="ds-btn ds-btn--primary ds-btn--sm"
+                  onClick={() => {
+                    setInvoiceMessage('');
+                    setCreating(true);
+                  }}
+                >
+                  <Plus size={16} aria-hidden="true" />
+                  ინვოისის შექმნა
+                </button>
+              )}
             </header>
+            {invoiceMessage && (
+              <output className="records-message">{invoiceMessage}</output>
+            )}
             {invoices.length ? (
               <ul className="records-rows records-rows--invoices">
                 <li className="records-head" aria-hidden="true">
@@ -245,46 +335,121 @@ export function BillingSettings({
                   <span>სტატუსი</span>
                   <span />
                 </li>
-                {invoices.map((inv) => (
-                  <li key={inv.token}>
-                    <span className="records-num records-strong">
-                      {invoiceNumber(inv.number)}
-                    </span>
-                    <div className="records-main">
-                      <strong>{inv.payer_name}</strong>
-                      <span>{inv.vacancy_title}</span>
-                      <small>
-                        {invoiceServiceLabel(inv)} · {inv.service_days} დღე
-                      </small>
-                    </div>
-                    <span className="records-num records-strong">
-                      {inv.amount_gel} ₾
-                    </span>
-                    <span className="records-cell">
-                      <span className={invoiceTone[inv.status]}>
-                        {invoiceStatuses[inv.status]}
+                {invoices.map((inv) => {
+                  const rowBusy = actionBusyId === inv.id;
+                  const isConfirming = pendingConfirm?.id === inv.id;
+                  return (
+                    <li key={inv.token}>
+                      <span className="records-num records-strong">
+                        {invoiceNumber(inv.number)}
                       </span>
-                    </span>
-                    <span className="records-actions">
-                      <a
-                        className="ds-btn ds-btn--secondary ds-btn--sm"
-                        href={`/invoices/${inv.token}`}
-                        target="_blank"
-                        rel="noopener noreferrer"
-                      >
-                        <ExternalLink size={16} aria-hidden="true" />
-                        ინვოისი
-                      </a>
-                      <button
-                        type="button"
-                        className="ds-btn ds-btn--ghost ds-btn--sm"
-                        onClick={() => onReview(inv.job_id)}
-                      >
-                        განცხადება
-                      </button>
-                    </span>
-                  </li>
-                ))}
+                      <div className="records-main">
+                        <strong>{inv.payer_name}</strong>
+                        <span>{inv.vacancy_title}</span>
+                        <small>
+                          {invoiceServiceLabel(inv)} · {inv.service_days} დღე
+                        </small>
+                      </div>
+                      <span className="records-num records-strong">
+                        {inv.amount_gel} ₾
+                      </span>
+                      <span className="records-cell">
+                        <span className={invoiceTone[inv.status]}>
+                          {invoiceStatuses[inv.status]}
+                        </span>
+                      </span>
+                      <span className="records-actions">
+                        {inv.status === 'pending' && inv.id && !isConfirming && (
+                          <>
+                            <button
+                              type="button"
+                              className="ds-btn ds-btn--primary ds-btn--sm"
+                              disabled={rowBusy}
+                              onClick={() =>
+                                setPendingConfirm({
+                                  id: inv.id,
+                                  action: 'confirm-payment',
+                                })
+                              }
+                            >
+                              ჩარიცხვის დადასტურება
+                            </button>
+                            <button
+                              type="button"
+                              className="ds-btn ds-btn--ghost ds-btn--sm"
+                              disabled={rowBusy}
+                              onClick={() =>
+                                setPendingConfirm({
+                                  id: inv.id,
+                                  action: 'cancel',
+                                })
+                              }
+                            >
+                              გაუქმება
+                            </button>
+                          </>
+                        )}
+                        {isConfirming && pendingConfirm && (
+                          <>
+                            <button
+                              type="button"
+                              className="ds-btn ds-btn--primary ds-btn--sm"
+                              disabled={rowBusy}
+                              onClick={() =>
+                                void runInvoiceAction(
+                                  pendingConfirm.id,
+                                  pendingConfirm.action,
+                                )
+                              }
+                            >
+                              {rowBusy
+                                ? 'მუშავდება…'
+                                : pendingConfirm.action === 'confirm-payment'
+                                  ? 'დიახ, ჩაირიცხა'
+                                  : 'დიახ, გააუქმე'}
+                            </button>
+                            <button
+                              type="button"
+                              className="ds-btn ds-btn--secondary ds-btn--sm"
+                              disabled={rowBusy}
+                              onClick={() => setPendingConfirm(null)}
+                            >
+                              უკან
+                            </button>
+                          </>
+                        )}
+                        <button
+                          type="button"
+                          className="ds-btn ds-btn--secondary ds-btn--sm"
+                          onClick={() => void copyLink(inv.token)}
+                        >
+                          {copiedToken === inv.token ? (
+                            <Check size={15} aria-hidden="true" />
+                          ) : (
+                            <Copy size={15} aria-hidden="true" />
+                          )}
+                          {copiedToken === inv.token ? 'დაკოპირდა' : 'ბმული'}
+                        </button>
+                        <a
+                          className="ds-btn ds-btn--secondary ds-btn--sm"
+                          href={`/invoices/${inv.token}`}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                        >
+                          <ExternalLink size={16} aria-hidden="true" />
+                          ინვოისი
+                        </a>
+                        <button
+                          type="button"
+                          className="ds-btn ds-btn--ghost ds-btn--sm"
+                          onClick={() => onReview(inv.job_id)}
+                        >
+                          განცხადება
+                        </button>
+                      </span>
+                    </li>
+                  );
+                })}
               </ul>
             ) : (
               <p className="records-empty">ინვოისები ჯერ არ არის.</p>
