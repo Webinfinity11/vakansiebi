@@ -56,6 +56,13 @@ export const adminSections = [
     description: 'განმთავსებლების საკონტაქტო ინფორმაცია და ისტორია',
   },
   {
+    id: 'calls',
+    group: 'დამსაქმებლები',
+    label: 'ზარების რიგი',
+    description: 'ქოლცენტრის ლიდები, ოპერატორები და საერთო ბმული',
+    href: '/admin/calls',
+  },
+  {
     id: 'company-accounts',
     group: 'დამსაქმებლები',
     label: 'კომპანიის ანგარიშები',

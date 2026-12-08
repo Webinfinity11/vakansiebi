@@ -1,0 +1,117 @@
+.admin-calls {
+  min-width: 0;
+  color: var(--ds-ink);
+  font-size: var(--ds-text-md);
+  line-height: 1.7;
+  overflow-wrap: anywhere;
+}
+.admin-calls *, .admin-calls *::before, .admin-calls *::after { box-sizing: border-box; }
+.admin-calls .ac-stack { display: grid; gap: var(--ds-space-4); min-width: 0; }
+.admin-calls.ac-stack { display: grid; gap: var(--ds-space-4); }
+.admin-calls [hidden] { display: none; }
+.admin-calls :is(h2, h3, p, dl) { margin: 0; }
+.admin-calls :is(h2, h3) { font-size: var(--ds-text-lg); font-weight: 600; line-height: 1.7; }
+.admin-calls .ac-card {
+  padding: var(--ds-space-4);
+  border: 1px solid var(--ds-line);
+  border-radius: var(--ds-radius-lg);
+  background: var(--ds-surface);
+  min-width: 0;
+}
+.admin-calls .ac-inline { display: flex; flex-wrap: wrap; gap: var(--ds-space-3); align-items: center; min-width: 0; }
+.admin-calls .ac-between { justify-content: space-between; }
+.admin-calls .ac-grow { flex: 1 1 220px; min-width: 0; }
+.admin-calls .ac-assignment { display: grid; gap: var(--ds-space-2); }
+.admin-calls .ac-lead-meta { display: grid; gap: var(--ds-space-1); min-width: 0; }
+.admin-calls .ac-lead-meta:empty { display: none; }
+.admin-calls .ac-fields { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--ds-space-4); align-items: start; }
+.admin-calls label { display: grid; gap: var(--ds-space-2); min-width: 0; font-size: var(--ds-text-sm); }
+.admin-calls :is(input, select, textarea) {
+  min-width: 0;
+  max-width: 100%;
+  width: 100%;
+  border: 1px solid var(--ds-line);
+  border-radius: var(--ds-radius-sm);
+  padding: var(--ds-space-2) var(--ds-space-3);
+  background: var(--ds-surface);
+  color: var(--ds-ink);
+  font: inherit;
+  min-height: 44px;
+}
+.admin-calls textarea { resize: vertical; }
+.admin-calls .ac-check { display: flex; align-items: center; gap: var(--ds-space-2); min-height: 44px; }
+.admin-calls input[type='checkbox'] { width: 18px; min-height: 18px; flex: none; accent-color: var(--ds-accent); }
+.admin-calls button {
+  max-width: 100%;
+  min-height: 44px;
+  padding: var(--ds-space-2) var(--ds-space-3);
+  border: 1px solid var(--ds-line);
+  border-radius: var(--ds-radius-sm);
+  background: var(--ds-surface);
+  color: var(--ds-ink);
+  font: inherit;
+  font-size: var(--ds-text-sm);
+  line-height: 1.7;
+  white-space: normal;
+  cursor: pointer;
+}
+.admin-calls button:hover:not(:disabled) { background: var(--ds-surface-muted); border-color: var(--ds-accent); }
+.admin-calls button:disabled { opacity: 0.55; cursor: wait; }
+.admin-calls :is(button, input, select, textarea, a, summary):focus-visible { outline: 2px solid var(--ds-focus); outline-offset: 3px; }
+.admin-calls a { color: var(--ds-accent); text-underline-offset: 3px; }
+.admin-calls .ac-muted, .admin-calls small, .admin-calls time { color: var(--ds-ink-3); font-size: var(--ds-text-xs); }
+.admin-calls .ac-stats { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); border-block: 1px solid var(--ds-line); }
+.admin-calls .ac-stats > div { padding: var(--ds-space-3); min-width: 0; }
+.admin-calls .ac-stats dt { font-size: var(--ds-text-xs); color: var(--ds-ink-2); }
+.admin-calls .ac-stats dd { margin: 0; font-size: var(--ds-text-num); font-weight: 600; }
+.admin-calls .ac-stats .ac-overdue { color: var(--ds-danger); }
+.admin-calls .ac-tabs { display: flex; flex-wrap: wrap; gap: var(--ds-space-2); border-bottom: 1px solid var(--ds-line); padding-bottom: var(--ds-space-3); }
+.admin-calls button[aria-pressed='true'] { background: var(--ds-accent-soft); color: var(--ds-accent-ink); border-color: var(--ds-accent-border); }
+.admin-calls .ac-badge { padding: var(--ds-space-1) var(--ds-space-2); background: var(--ds-surface-muted); border-radius: var(--ds-radius-pill); font-size: var(--ds-text-xs); }
+.admin-calls .ac-urgent { background: var(--ds-warning-soft); color: var(--ds-warning); }
+.admin-calls .ac-feedback { padding: var(--ds-space-3); border-radius: var(--ds-radius-sm); }
+.admin-calls .ac-error { background: var(--ds-danger-soft); color: var(--ds-danger); }
+.admin-calls .ac-live:empty { display: none; }
+.admin-calls .ac-credentials { border-color: var(--ds-accent-border); background: var(--ds-accent-soft); }
+.admin-calls code { user-select: all; overflow-wrap: anywhere; }
+.admin-calls .ac-url { overflow-wrap: anywhere; }
+.admin-calls details { border-top: 1px solid var(--ds-line); padding-top: var(--ds-space-3); min-width: 0; }
+.admin-calls summary { cursor: pointer; padding-block: var(--ds-space-2); }
+.admin-calls .ac-detail-actions { margin-block: var(--ds-space-3); }
+.admin-calls .ac-events { list-style: none; padding: 0; margin: 0; }
+.admin-calls .ac-events li { padding-block: var(--ds-space-3); border-bottom: 1px solid var(--ds-line); }
+.admin-calls .ac-events li:last-child { border-bottom: 0; }
+.admin-calls .ac-note { white-space: pre-wrap; }
+@media (max-width: 760px) {
+  .admin-calls .ac-fields { grid-template-columns: minmax(0, 1fr); }
+  .admin-calls .ac-stats { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .admin-calls :is(input, select, textarea) { font-size: var(--ds-text-lg); }
+  .admin-calls .ac-tabs button { flex: 1 1 100%; text-align: start; }
+}
+
+.admin-calls .ac-email-actions { align-items: end; }
+.admin-calls .ac-btn-primary {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 0;
+  max-width: 100%;
+  min-height: 44px;
+  padding: var(--ds-space-2) var(--ds-space-3);
+  border: 1px solid var(--ds-accent-border);
+  border-radius: var(--ds-radius-sm);
+  background: var(--ds-accent-soft);
+  color: var(--ds-accent-ink);
+  font-size: var(--ds-text-sm);
+  text-decoration: none;
+  text-align: center;
+}
+.admin-calls .ac-btn-primary:hover { border-color: var(--ds-accent); }
+.admin-calls .ac-email-list { display: grid; gap: var(--ds-space-2); padding: 0; margin: 0; list-style: none; min-width: 0; }
+.admin-calls .ac-email-row { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--ds-space-3); }
+.admin-calls .ac-email-row > div { min-width: 0; }
+.admin-calls .ac-email-address { overflow-wrap: anywhere; user-select: all; }
+@media (max-width: 760px) {
+  .admin-calls .ac-email-row { grid-template-columns: minmax(0, 1fr); }
+  .admin-calls .ac-email-actions > :is(label, button, a) { flex: 1 1 100%; }
+}

@@ -1,0 +1,555 @@
+import { z } from 'zod';
+import { isUsableLeadEmail } from './sales-leads';
+
+export const CALL_OUTCOMES = [
+  'არ უპასუხა',
+  'გადასარეკია',
+  'დაინტერესდა',
+  'პრეზენტაცია უნდა',
+  'შეკვეთა / დათანხმდა',
+  'უარი',
+  'არასწორი ნომერი',
+  'აღარ დავუკავშირდეთ',
+] as const;
+export type CallOutcome = (typeof CALL_OUTCOMES)[number];
+export const CLOSED_OUTCOMES = new Set<CallOutcome>([
+  'შეკვეთა / დათანხმდა',
+  'უარი',
+  'არასწორი ნომერი',
+  'აღარ დავუკავშირდეთ',
+]);
+export const CALL_REJECTION_REASONS = [
+  'ძვირია', 'ახლა არ ეძებენ', 'უკვე იპოვეს კადრი', 'სხვა საიტს იყენებენ', 'სხვა მიზეზი',
+] as const;
+export type CallRejectionReason = (typeof CALL_REJECTION_REASONS)[number];
+export const CALL_TABS = ['new', 'working', 'today', 'all'] as const;
+export type CallTab = (typeof CALL_TABS)[number];
+export const CALL_OPERATOR_ROLES = ['operator', 'supervisor'] as const;
+export type CallOperatorRole = (typeof CALL_OPERATOR_ROLES)[number];
+export type CallActor = {
+  id: string | null;
+  username: string;
+  displayName: string;
+  role: CallOperatorRole | 'admin';
+  mustChangePassword: boolean;
+};
+export type CallOperatorSummary = {
+  id: string;
+  displayName: string;
+  role: CallOperatorRole;
+  enabled: boolean;
+};
+export type CallOperatorPublic = CallOperatorSummary & {
+  username: string;
+  mustChangePassword: boolean;
+  lastLoginAt: string | null;
+  version: number;
+  createdAt: string;
+};
+export type CallLeadVacancy = {
+  id: string;
+  title: string;
+  datePosted: string;
+  publishedAt: string | null;
+  deadline: string;
+  city: string;
+  source: string;
+  url: string;
+  active: boolean;
+};
+export type CallLeadEvent = {
+  id: string;
+  employerKey: string;
+  actorType: 'operator' | 'admin' | 'system';
+  actorOperatorId: string | null;
+  actorName: string;
+  eventType:
+    | 'claimed'
+    | 'reassigned'
+    | 'released'
+    | 'outcome_saved'
+    | 'note_updated'
+    | 'urgent_toggled'
+    | 'dnc_toggled';
+  outcome: CallOutcome | null;
+  rejectionReason: string;
+  followupAt: string | null;
+  nextStep: string;
+  note: string;
+  meta: Record<string, unknown>;
+  createdAt: string;
+};
+export type CallLeadWork = {
+  attemptCount: number;
+  noAnswerCount: number;
+  contactName: string;
+  contactRole: string;
+  contactEmail: string;
+  extraPhone: string;
+  employerKey: string;
+  assignedOperatorId: string | null;
+  assignedActorLabel: string;
+  assignedIsAdmin: boolean;
+  claimedAt: string | null;
+  status: 'in_progress' | 'closed';
+  outcome: CallOutcome | null;
+  rejectionReason: string;
+  nextStep: string;
+  followupAt: string | null;
+  note: string;
+  isUrgent: boolean;
+  doNotContact: boolean;
+  lastCallAt: string | null;
+  version: number;
+  updatedBy: string;
+  createdAt: string;
+  updatedAt: string;
+};
+export type CallLeadPriorityKind =
+  | 'overdue'
+  | 'due_today'
+  | 'urgent_marked'
+  | 'deadline_soon'
+  | 'cv_traction'
+  | 'recent'
+  | 'active'
+  | 'closed_vacancies';
+export type CallLeadDuplicate = {
+  employerKey: string;
+  company: string;
+  phone: string;
+};
+export type CallLeadItem = {
+  paidBoardNames: string[];
+  cities: string[];
+  hasCompanyAccount: boolean;
+  directSubmissionsCount: number;
+  employerKey: string;
+  company: string;
+  phones: string[];
+  emails: string[];
+  sources: string[];
+  vacancies: CallLeadVacancy[];
+  activeJobsCount: number;
+  totalJobsCount: number;
+  sentCvs: number;
+  latestDatePosted: string | null;
+  latestPublishedAt: string | null;
+  nearestDeadline: string | null;
+  isRecent: boolean;
+  priorityKind: CallLeadPriorityKind;
+  priorityLabel: string;
+  isUrgent: boolean;
+  duplicatePhoneCompanies: CallLeadDuplicate[];
+  work: CallLeadWork | null;
+  events: CallLeadEvent[];
+};
+export type CallQueueSettings = {
+  defaultRecentDays: number;
+  requirePhoneForNew: boolean;
+  callScriptHint: string;
+  version: number;
+  updatedAt: string;
+};
+export type CallQueueResponse = {
+  actor: CallActor;
+  leads: CallLeadItem[];
+  counts: {
+    new: number;
+    working: number;
+    today: number;
+    all: number;
+    mine: number;
+    overdue: number;
+  };
+  operators: CallOperatorSummary[];
+  settings: CallQueueSettings;
+  generatedAt: string;
+};
+export type AdminCallsOverviewResponse = {
+  stats: CallQueueResponse['counts'] & {
+    callsToday: number;
+    closed: number;
+    won: number;
+    operators: number;
+  };
+  operatorStats: Array<
+    CallOperatorSummary & {
+      assigned: number;
+      callsToday: number;
+      lastActivityAt: string | null;
+    }
+  >;
+  operators: CallOperatorPublic[];
+  leads: CallLeadItem[];
+  recentEvents: CallLeadEvent[];
+  settings: CallQueueSettings;
+  generatedAt: string;
+};
+
+export const callUsernameSchema = z
+  .string()
+  .trim()
+  .toLowerCase()
+  .min(3)
+  .max(64)
+  .regex(/^[a-z0-9][a-z0-9._-]*$/);
+export const callPasswordSchema = z.string().min(8).max(128);
+export const callDisplayNameSchema = z.string().trim().min(2).max(80);
+export const callLoginSchema = z.object({
+  username: callUsernameSchema,
+  password: z.string().min(1).max(128),
+});
+export const callChangePasswordSchema = z.object({
+  currentPassword: z.string().max(128).default(''),
+  nextPassword: callPasswordSchema,
+});
+const expectedVersion = z.number().int().min(0);
+export const claimCallLeadSchema = z.object({
+  expectedVersion,
+  force: z.boolean().default(false),
+});
+export const claimNextLeadSchema = z.object({
+  recentOnly: z.boolean().default(false),
+  phoneOnly: z.boolean().default(false),
+});
+// Explicitly distinguish an empty follow-up from an invalid date.
+const followupAt = z
+  .union([
+    z.literal(''),
+    z.null(),
+    z.string().refine((v) => tbilisiLocalInputToIso(v) !== null),
+  ])
+  .transform((v) => (v ? tbilisiLocalInputToIso(v) : null));
+export const saveCallWorkSchema = z.object({
+  rejectionReason: z.string().trim().max(120).optional(),
+  contactName: z.string().trim().max(120).optional(),
+  contactRole: z.string().trim().max(120).optional(),
+  contactEmail: z.string().trim().max(254).optional(),
+  extraPhone: z.string().trim().max(40).optional(),
+  expectedVersion,
+  outcome: z.enum(CALL_OUTCOMES).nullable().optional(),
+  nextStep: z.string().trim().max(2000).optional(),
+  followupAt: followupAt.optional(),
+  note: z.string().trim().max(10000).optional(),
+  isUrgent: z.boolean().optional(),
+  doNotContact: z.boolean().optional(),
+});
+export const adminCreateOperatorSchema = z.object({
+  username: callUsernameSchema,
+  displayName: callDisplayNameSchema,
+  role: z.enum(CALL_OPERATOR_ROLES).default('operator'),
+});
+export const adminUpdateOperatorSchema = z.object({
+  id: z.uuid(),
+  displayName: callDisplayNameSchema,
+  role: z.enum(CALL_OPERATOR_ROLES),
+  enabled: z.boolean(),
+  expectedVersion,
+});
+export const adminResetPasswordSchema = z.object({
+  id: z.uuid(),
+  expectedVersion,
+});
+export const adminReassignLeadSchema = z.object({
+  employerKey: z.string().min(1).max(500),
+  operatorId: z.uuid().nullable(),
+  expectedVersion,
+  note: z.string().trim().max(10000).optional(),
+});
+export const adminUpdateSettingsSchema = z.object({
+  defaultRecentDays: z.number().int().min(1).max(90),
+  requirePhoneForNew: z.boolean(),
+  callScriptHint: z.string().trim().max(10000),
+  expectedVersion,
+});
+
+const timeParts = (date: Date) =>
+  Object.fromEntries(
+    new Intl.DateTimeFormat('en-GB', {
+      timeZone: 'Asia/Tbilisi',
+      year: 'numeric',
+      month: '2-digit',
+      day: '2-digit',
+      hour: '2-digit',
+      minute: '2-digit',
+      hourCycle: 'h23',
+    })
+      .formatToParts(date)
+      .map((p) => [p.type, p.value]),
+  );
+export function tbilisiDateString(now = new Date()): string {
+  const p = timeParts(now);
+  return `${p.year}-${p.month}-${p.day}`;
+}
+export function offsetTbilisiDate(days: number, now = new Date()): string {
+  return new Date(
+    Date.parse(tbilisiDateString(now) + 'T00:00:00Z') + days * 86400000,
+  )
+    .toISOString()
+    .slice(0, 10);
+}
+export function suggestNoAnswerFollowup(now = new Date()): string {
+  return Number(timeParts(now).hour) < 15
+    ? isoToTbilisiLocalInput(new Date(now.getTime() + 3 * 3600000).toISOString())
+    : offsetTbilisiDate(1, now) + 'T10:00';
+}
+export function daysBetweenYmd(fromYmd: string, toYmd: string): number {
+  return Math.round(
+    (Date.parse(toYmd + 'T00:00:00Z') - Date.parse(fromYmd + 'T00:00:00Z')) /
+      86400000,
+  );
+}
+export function tbilisiLocalInputToIso(input: string): string | null {
+  const local = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/.test(input);
+  if (
+    !local &&
+    !/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}(?::\d{2}(?:\.\d+)?)?(?:Z|[+-]\d{2}:\d{2})$/.test(
+      input,
+    )
+  )
+    return null;
+  const date = new Date(local ? input + ':00+04:00' : input);
+  if (!Number.isFinite(date.getTime())) return null;
+  if (local && isoToTbilisiLocalInput(date.toISOString()) !== input)
+    return null;
+  return date.toISOString();
+}
+export function isoToTbilisiLocalInput(iso: string | null): string {
+  if (!iso || !Number.isFinite(Date.parse(iso))) return '';
+  const p = timeParts(new Date(iso));
+  return `${p.year}-${p.month}-${p.day}T${p.hour}:${p.minute}`;
+}
+export function normalizePhoneKey(phone: string): string {
+  return phone.replace(/\D/g, '').replace(/^995/, '').replace(/^0/, '');
+}
+export function isLeadWorkPending(work: CallLeadWork | null): boolean {
+  return (
+    !!work &&
+    work.status === 'in_progress' &&
+    !CLOSED_OUTCOMES.has(work.outcome as CallOutcome)
+  );
+}
+export function isFollowupOverdue(
+  work: CallLeadWork | null,
+  now = new Date(),
+): boolean {
+  return (
+    isLeadWorkPending(work) &&
+    !!work?.followupAt &&
+    Date.parse(work.followupAt) < now.getTime()
+  );
+}
+export function isFollowupDueToday(
+  work: CallLeadWork | null,
+  now = new Date(),
+): boolean {
+  return (
+    isLeadWorkPending(work) &&
+    !!work?.followupAt &&
+    tbilisiDateString(new Date(work.followupAt)) <= tbilisiDateString(now)
+  );
+}
+export function computeLeadPriority({
+  work,
+  activeJobsCount,
+  nearestDeadline,
+  sentCvs,
+  isRecent,
+  recentDays,
+  now = new Date(),
+}: {
+  work: CallLeadWork | null;
+  activeJobsCount: number;
+  nearestDeadline: string | null;
+  sentCvs: number;
+  isRecent: boolean;
+  recentDays: number;
+  now?: Date;
+}): { kind: CallLeadPriorityKind; label: string; isUrgent: boolean } {
+  if (isFollowupOverdue(work, now))
+    return { kind: 'overdue', label: 'გადაცილებული გადარეკვა', isUrgent: true };
+  if (isFollowupDueToday(work, now))
+    return { kind: 'due_today', label: 'დღეს გადასარეკია', isUrgent: true };
+  if (work?.isUrgent)
+    return { kind: 'urgent_marked', label: 'სასწრაფო', isUrgent: true };
+  const days = nearestDeadline
+    ? daysBetweenYmd(tbilisiDateString(now), nearestDeadline)
+    : Infinity;
+  if (activeJobsCount > 0 && days >= 0 && days <= 3)
+    return {
+      kind: 'deadline_soon',
+      label: 'ვადა მალე იწურება',
+      isUrgent: true,
+    };
+  if (!activeJobsCount)
+    return {
+      kind: 'closed_vacancies',
+      label: 'აქტიური ვაკანსიის გარეშე',
+      isUrgent: false,
+    };
+  if (sentCvs > 0)
+    return {
+      kind: 'cv_traction',
+      label: 'რეზიუმეები გაგზავნილია',
+      isUrgent: false,
+    };
+  if (isRecent)
+    return {
+      kind: 'recent',
+      label: `ბოლო ${recentDays} დღის განცხადება`,
+      isUrgent: false,
+    };
+  return { kind: 'active', label: 'აქტიური ვაკანსია', isUrgent: false };
+}
+export function computePhoneDuplicates(
+  leads: Array<{ employerKey: string; company: string; phones: string[] }>,
+): Map<string, CallLeadDuplicate[]> {
+  const phones = new Map<string, CallLeadDuplicate[]>(),
+    result = new Map<string, CallLeadDuplicate[]>();
+  for (const lead of leads)
+    for (const phone of new Set(
+      lead.phones.map(normalizePhoneKey).filter(Boolean),
+    )) {
+      const entries = phones.get(phone) ?? [];
+      entries.push({
+        employerKey: lead.employerKey,
+        company: lead.company,
+        phone,
+      });
+      phones.set(phone, entries);
+    }
+  for (const lead of leads) {
+    const duplicates = new Map<string, CallLeadDuplicate>();
+    for (const phone of lead.phones)
+      for (const other of phones.get(normalizePhoneKey(phone)) ?? [])
+        if (other.employerKey !== lead.employerKey)
+          duplicates.set(other.employerKey + ':' + other.phone, other);
+    result.set(lead.employerKey, [...duplicates.values()]);
+  }
+  return result;
+}
+export function leadMatchesTab(lead: CallLeadItem, tab: CallTab): boolean {
+  return tab === 'new'
+    ? !lead.work && lead.activeJobsCount > 0
+    : tab === 'working'
+      ? isLeadWorkPending(lead.work)
+      : tab === 'today'
+        ? isFollowupDueToday(lead.work)
+        : true;
+}
+
+export const CALL_EMAIL_SEGMENTS = ['all_eligible', 'presentation', 'interested', 'no_answer', 'new_with_email'] as const;
+export type CallEmailSegment = (typeof CALL_EMAIL_SEGMENTS)[number];
+export type CallEmailLeadRow = {
+  email: string;
+  employerKey: string;
+  company: string;
+  contactName: string;
+  contactRole: string;
+  phone: string;
+  outcome: CallOutcome | null;
+  activeJobsCount: number;
+  sources: string[];
+  sentCvs: number;
+  nextStep: string;
+  note: string;
+};
+export type AdminCallEmailsResponse = {
+  segment: CallEmailSegment;
+  counts: Record<CallEmailSegment, number>;
+  excludedDncOrRejected: number;
+  excludedSuppressed: number;
+  rows: CallEmailLeadRow[];
+  generatedAt: string;
+};
+
+export function buildCallEmailSegments(
+  leads: readonly CallLeadItem[],
+  options?: {
+    suppressedKeys?: ReadonlySet<string>;
+    suppressedEmails?: ReadonlySet<string>;
+    suppressedNames?: ReadonlySet<string>;
+  },
+): {
+  bySegment: Record<CallEmailSegment, CallEmailLeadRow[]>;
+  counts: Record<CallEmailSegment, number>;
+  excludedDncOrRejected: number;
+  excludedSuppressed: number;
+} {
+  const bySegment: Record<CallEmailSegment, CallEmailLeadRow[]> = {
+    all_eligible: [], presentation: [], interested: [], no_answer: [], new_with_email: [],
+  };
+  const seen = new Map<CallEmailSegment, Set<string>>(
+    CALL_EMAIL_SEGMENTS.map((segment) => [segment, new Set<string>()]),
+  );
+  let excludedDncOrRejected = 0, excludedSuppressed = 0;
+  const sorted = [...leads].sort((a, b) =>
+    Number(!!b.work?.contactEmail?.trim()) - Number(!!a.work?.contactEmail?.trim()) ||
+    Number(!!b.work) - Number(!!a.work) ||
+    b.activeJobsCount - a.activeJobsCount ||
+    a.company.localeCompare(b.company, 'ka') || a.employerKey.localeCompare(b.employerKey),
+  );
+  for (const lead of sorted) {
+    if (options?.suppressedKeys?.has(lead.employerKey) ||
+        options?.suppressedNames?.has(lead.company.trim().toLowerCase())) {
+      excludedSuppressed++;
+      continue;
+    }
+    const work = lead.work;
+    if (work?.doNotContact || work?.outcome === 'აღარ დავუკავშირდეთ' || work?.outcome === 'უარი') {
+      excludedDncOrRejected++;
+      continue;
+    }
+    let email: string | undefined;
+    let hadSuppressedEmail = false;
+    for (const raw of [work?.contactEmail ?? '', ...lead.emails]) {
+      const normalized = isUsableLeadEmail(raw);
+      if (options?.suppressedEmails?.has(normalized ?? raw.trim().toLowerCase())) {
+        hadSuppressedEmail = true;
+        continue;
+      }
+      if (normalized) { email = normalized; break; }
+    }
+    if (!email) {
+      if (hadSuppressedEmail) excludedSuppressed++;
+      continue;
+    }
+    const row: CallEmailLeadRow = {
+      email, employerKey: lead.employerKey, company: lead.company,
+      contactName: work?.contactName ?? '', contactRole: work?.contactRole ?? '',
+      phone: work?.extraPhone || lead.phones[0] || '', outcome: work?.outcome ?? null,
+      activeJobsCount: lead.activeJobsCount,
+      sources: [...(lead.paidBoardNames.length ? lead.paidBoardNames : lead.sources)],
+      sentCvs: lead.sentCvs, nextStep: work?.nextStep ?? '', note: work?.note ?? '',
+    };
+    const segments: CallEmailSegment[] = ['all_eligible'];
+    if (work?.outcome === 'პრეზენტაცია უნდა') segments.push('presentation');
+    if (work?.outcome === 'დაინტერესდა') segments.push('interested');
+    if (work?.outcome === 'არ უპასუხა') segments.push('no_answer');
+    if (!work && lead.activeJobsCount > 0) segments.push('new_with_email');
+    for (const segment of segments) {
+      if (seen.get(segment)!.has(email)) continue;
+      seen.get(segment)!.add(email);
+      bySegment[segment].push(row);
+    }
+  }
+  const counts = Object.fromEntries(CALL_EMAIL_SEGMENTS.map((segment) =>
+    [segment, bySegment[segment].length],
+  )) as Record<CallEmailSegment, number>;
+  return { bySegment, counts, excludedDncOrRejected, excludedSuppressed };
+}
+
+export function callEmailLeadsToCsv(rows: readonly CallEmailLeadRow[]): string {
+  const escapeCell = (value: string | number | null): string => {
+    const raw = value == null ? '' : String(value);
+    const safe = /^[=+\-@\t\r]/.test(raw) ? `'${raw}` : raw;
+    return /[",\r\n]/.test(safe) ? `"${safe.replace(/"/g, '""')}"` : safe;
+  };
+  const headers = ['ელფოსტა', 'კომპანია', 'საკონტაქტო პირი', 'პოზიცია', 'ტელეფონი', 'შედეგი', 'აქტიური ვაკანსია', 'წყაროები', 'გაგზავნილი CV', 'შემდეგი ნაბიჯი', 'შენიშვნა'];
+  const lines = [headers, ...rows.map((row) => [
+    row.email, row.company, row.contactName, row.contactRole, row.phone, row.outcome,
+    row.activeJobsCount, row.sources.join(', '), row.sentCvs, row.nextStep, row.note,
+  ])].map((row) => row.map(escapeCell).join(','));
+  return `\uFEFF${lines.join('\r\n')}\r\n`;
+}

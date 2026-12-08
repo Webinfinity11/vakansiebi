@@ -33,7 +33,7 @@ export default function robots(): MetadataRoute.Robots {
       '/api/company-covers/',
       '/api/tracking$',
     ],
-    disallow: ['/admin', '/company', '/api/'],
+    disallow: ['/admin', '/company', '/calls', '/api/'],
   };
   return {
     rules: [

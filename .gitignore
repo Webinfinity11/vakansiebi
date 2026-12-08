@@ -47,3 +47,6 @@ next-env.d.ts
 
 .next-release/
 /.threadrig/
+
+# extra Next.js build folders from parallel dev servers
+/.next-*/
