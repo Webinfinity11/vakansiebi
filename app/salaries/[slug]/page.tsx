@@ -6,6 +6,12 @@ import { LocalText } from '@/app/local-text';
 import { contentMetadata } from '@/lib/content-seo';
 import { salaryPages } from '@/lib/server/salary-pages';
 import { translateUi } from '@/lib/ui-language';
+import {
+  salaryDescription,
+  salaryHeading,
+  salaryIntro,
+  salaryTitle,
+} from '@/lib/salary-seo';
 
 export const dynamic = 'force-dynamic';
 async function findRole(slug: string) {
@@ -22,10 +28,8 @@ export async function generateMetadata({
   return {
     ...contentMetadata(
       `/salaries/${role.slug}`,
-      role.kind === 'legacy'
-        ? `${role.genitive} ხელფასი`
-        : `${role.label} — ხელფასები`,
-      'აქტიურ ვაკანსიებში მითითებული საწყისი ანაზღაურება, თანხების განაწილება და შესაბამისი ვაკანსიები.',
+      salaryTitle(role),
+      salaryDescription(role),
     ),
     robots: { index: !!(role.month || role.day), follow: true },
   };
@@ -46,15 +50,12 @@ export default async function SalaryPage({
     <ContentPage
       path={`/salaries/${role.slug}`}
       title={{
-        ka:
-          role.kind === 'legacy'
-            ? `${role.genitive} ხელფასი`
-            : `${role.label} — ხელფასები`,
+        ka: salaryHeading(role),
         en: `${translateUi(role.label, 'en')} salaries`,
       }}
       intro={{
-        ka: `ამ პროფესიისთვის ${role.total} აქტიური განცხადებაა. ქვემოთ მოცემულია მხოლოდ განცხადებებში მითითებული საწყისი თანხები.`,
-        en: `${role.total} active listings for this profession. The figures below use only starting amounts stated in listings.`,
+        ka: salaryIntro(role),
+        en: `${role.total} active listings. The figures below use only starting amounts stated in listings.`,
       }}
     >
       <SalaryExplorer

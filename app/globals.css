@@ -1,6 +1,9 @@
 @import "tailwindcss";
 @import "tw-animate-css";
 @import "shadcn/tailwind.css";
+/* Extra Next.js build folders (".next-*-preview") hold minified chunks whose
+   bytes Tailwind would read as class names and fail to parse. */
+@source not "../.next-*";
 
 @custom-variant dark (&:is(.dark *));
 

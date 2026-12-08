@@ -5,7 +5,12 @@ import { ArrowUpRight, ChevronDown, Search, X } from 'lucide-react';
 import { useUi } from '../ui-language';
 import { translateUi } from '@/lib/ui-language';
 import { textSearch } from '@/lib/search-text';
-import { salaryVacanciesHref, type SalaryRole } from '@/lib/salary-pages';
+import {
+  roundPay,
+  salaryVacanciesHref,
+  type SalaryRole,
+} from '@/lib/salary-pages';
+import { groupDigits } from '@/lib/landing-facts';
 import { categories } from '@/lib/types';
 import { SelectField } from '../select-field';
 import { CategoryIcon } from '@/components/category-icon';
@@ -38,7 +43,9 @@ export function SalaryExplorer({
   const [offer, setOffer] = useState('');
   const [showAll, setShowAll] = useState(false);
   const [expanded, setExpanded] = useState(false);
-  const number = (n: number) => new Intl.NumberFormat('en-GB').format(n);
+  // The site's own grouping ("1 500"), never "1,500".
+  const number = groupDigits;
+  const pay = (n: number) => groupDigits(roundPay(n, period));
   const filtered = useMemo(() => {
     const match = textSearch(query);
     return roles
@@ -253,7 +260,7 @@ export function SalaryExplorer({
                   {t('შუა მაჩვენებელი', 'Median')}
                 </span>
                 <strong>
-                  {number(sample.median)} <small>₾</small>
+                  {pay(sample.median)} <small>₾</small>
                 </strong>
                 <p>
                   {t(
@@ -267,7 +274,7 @@ export function SalaryExplorer({
                   {t('განცხადებების შუა 50%', 'Middle 50% of listings')}
                 </span>
                 <strong>
-                  {number(sample.low)} – {number(sample.high)} ₾
+                  {pay(sample.low)} – {pay(sample.high)} ₾
                 </strong>
                 <div className="salary-range-track" aria-hidden="true">
                   <i
@@ -443,7 +450,7 @@ export function SalaryExplorer({
                         {s ? (
                           <>
                             <strong>
-                              {number(s.low)} – {number(s.high)}{' '}
+                              {pay(s.low)} – {pay(s.high)}{' '}
                               <small>₾</small>
                               <span className="salary-amount-period">
                                 /{' '}
@@ -479,7 +486,7 @@ export function SalaryExplorer({
                         </span>
                         {s ? (
                           <strong>
-                            {number(s.median)} <small>₾</small>
+                            {pay(s.median)} <small>₾</small>
                           </strong>
                         ) : (
                           <span>—</span>

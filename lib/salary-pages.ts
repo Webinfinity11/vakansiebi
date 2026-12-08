@@ -42,6 +42,12 @@ export const salaryRoles: SalaryDefinition[] = [
     href: `/?category=${searchUrlValue('category', role.category)}&subcategory=${role.id}`,
   })),
 ];
+/* A reader quotes pay in round figures: "1 026 ₾" reads as a statistic, not a
+   salary. Monthly amounts go to the nearest 50, daily ones to the nearest 5. */
+export function roundPay(value: number, period: 'month' | 'day') {
+  const step = period === 'day' ? 5 : 50;
+  return Math.round(value / step) * step || value;
+}
 export type SalarySample = {
   count: number;
   low: number;

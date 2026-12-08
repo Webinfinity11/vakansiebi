@@ -106,7 +106,8 @@
 .salary-table-head,
 .salary-row {
   display: grid;
-  grid-template-columns: minmax(160px, 1fr) minmax(160px, 1fr) 110px 100px 112px;
+  /* The narrow columns hold a word as long as "მითითებულია" in any font. */
+  grid-template-columns: minmax(140px, 1fr) minmax(140px, 1fr) 150px 150px auto;
   align-items: center;
   gap: 20px;
   padding: 18px 24px;
@@ -979,5 +980,16 @@ fieldset.salary-period {
   }
   .salary-vacancies-unavailable {
     grid-column: 1 / -1;
+  }
+}
+
+/* Between the phone cards and a wide screen the five columns must still fit:
+   flexible columns and tighter gaps, so the last one is never cut off. */
+@media (min-width: 701px) and (max-width: 900px) {
+  .salary-table-head,
+  .content-main .salary-row {
+    grid-template-columns: minmax(0, 1.4fr) minmax(0, 1.1fr) 96px 96px auto;
+    gap: 12px;
+    padding-inline: 16px;
   }
 }
