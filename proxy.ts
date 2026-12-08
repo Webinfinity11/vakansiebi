@@ -1,10 +1,12 @@
 import { NextResponse, type NextRequest } from 'next/server';
 import { limitPublicRead } from './lib/server/public-read-limit';
+import { vacancyGone, vacancyGoneResponse } from './lib/server/vacancy-gone';
 
 // Retired navigation context is kept in browser history, not public URLs.
 export async function proxy(request: NextRequest) {
   const limited = await limitPublicRead(request);
   if (limited) return limited;
+  if (await vacancyGone(request)) return vacancyGoneResponse(request.method);
   if (
     request.nextUrl.pathname.startsWith('/api/') ||
     !['GET', 'HEAD'].includes(request.method) ||
