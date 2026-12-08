@@ -1,13 +1,20 @@
 'use client';
 
 import { useCallback, useEffect, useRef, useState, useSyncExternalStore, type SyntheticEvent } from 'react';
-import { adminTime } from '@/lib/admin-format';
+import { adminDate, adminTime } from '@/lib/admin-format';
 import {
+  emailRowMatchesQuery,
   CALL_OPERATOR_ROLES,
   CALL_EMAIL_SEGMENTS,
   type CallEmailSegment,
   type AdminCallEmailsResponse,
   isFollowupDueToday,
+  isFollowupDueTomorrow,
+  isLeadNewCallable,
+  leadMatchesDateFilter,
+  leadMatchesPreset,
+  leadMatchesTier,
+  type CallDateFilter,
   isLeadWorkPending,
   type AdminCallsOverviewResponse,
   type CallLeadEvent,
@@ -20,15 +27,29 @@ import './admin-calls.css';
 
 type Mutation = (body: Record<string, unknown>) => Promise<boolean>;
 const emailSegmentNames: Record<CallEmailSegment, string> = {
+  hot_email: 'ცხელი / მაღალი (50+)', warm_cv_email: 'თბილი და CV', email_only: 'მხოლოდ ელფოსტით',
   all_eligible: 'ყველა დაშვებული', presentation: 'პრეზენტაცია უნდა',
   interested: 'დაინტერესდა', no_answer: 'არ უპასუხა', new_with_email: 'ახალი ელფოსტით',
 };
 const roleNames: Record<CallOperatorRole, string> = { operator: 'ოპერატორი', supervisor: 'ზედამხედველი' };
 const eventNames: Record<CallLeadEvent['eventType'], string> = {
+  email_outreach_marked: 'შეთავაზების ელფოსტა აღრიცხა',
   claimed: 'ლიდი აიყვანა', reassigned: 'ლიდი გადაანაწილა', released: 'ლიდი გაათავისუფლა',
   outcome_saved: 'ზარის შედეგი შეინახა', note_updated: 'შენიშვნა განაახლა',
   urgent_toggled: 'სასწრაფო მონიშვნა შეცვალა', dnc_toggled: 'დაკავშირების შეზღუდვა შეცვალა',
 };
+
+const entityNames = { company: 'კომპანია', individual: 'კერძო პირი', unknown: 'დაუზუსტებელი' };
+const dates = { all: 'ყველა', today: 'დღეს', yesterday: 'გუშინ', last7d: 'ბოლო 7 დღე' };
+const tiers = { all: 'ყველა', A: 'A — ცხელი', B: 'B — მაღალი', C: 'C — საშუალო', D: 'D — დაბალი' };
+function Options({ values }: { values: Record<string, string> }) {
+  return Object.entries(values).map(([value, label]) => <option key={value} value={value}>{label}</option>);
+}
+function tierClass(tier: string) { return tier.startsWith('A') ? 'ac-danger' : tier.startsWith('B') ? 'ac-warning' : 'ac-blue'; }
+function outcomeClass(outcome: string | null | undefined) {
+  return ['შეკვეთა / დათანხმდა', 'დაინტერესდა'].includes(outcome ?? '') ? 'ac-success'
+    : ['უარი', 'არასწორი ნომერი', 'აღარ დავუკავშირდეთ'].includes(outcome ?? '') ? 'ac-danger' : 'ac-warning';
+}
 
 function Roles() {
   return CALL_OPERATOR_ROLES.map(role => <option key={role} value={role}>{roleNames[role]}</option>);
@@ -82,11 +103,23 @@ function LeadRow({ lead, operators, busy, mutate }: { lead: CallLeadItem; operat
   return <article className="ac-card ac-stack">
     <div className="ac-inline ac-between"><h3>{lead.company}</h3><span className={lead.isUrgent ? 'ac-badge ac-urgent' : 'ac-badge'}>{lead.priorityLabel}</span></div>
     <p>{lead.phones.length ? lead.phones.join(' · ') : 'ტელეფონი არ არის'} · {lead.activeJobsCount ? `${lead.activeJobsCount} აქტიური ვაკანსია` : 'დახურულია'}</p>
+    <div className="ac-inline ac-badges">
+      <span className={`ac-badge ${tierClass(lead.tier)}`}>{lead.tier} · {lead.score}</span>
+      <span className={`ac-badge ${lead.phones.length ? 'ac-blue' : 'ac-violet'}`}>{lead.phones.length ? 'ტელეფონით' : lead.contactChannel === 'email_only' ? 'მხოლოდ ელფოსტა' : 'უკონტაქტო'}</span>
+      {lead.entityType !== 'company' && <span className="ac-badge ac-violet">{entityNames[lead.entityType]}</span>}
+      <span className={`ac-badge ${outcomeClass(lead.work?.outcome)}`}>{lead.work?.outcome ?? 'შედეგი ჯერ არ არის'}</span>
+      <span className={`ac-badge ${lead.work?.emailOutreachSentAt ? 'ac-success' : 'ac-warning'}`}>{lead.work?.emailOutreachSentAt ? 'ელფოსტა გაგზავნილია' : 'ელფოსტა გაუგზავნელია'}</span>
+    </div>
+    {lead.duplicatePhoneCompanies.length > 0 && <div className="ac-feedback ac-warning">
+      <strong>{lead.duplicatePhoneContacted ? 'ამ ნომერზე ზარი უკვე დაფიქსირებულია' : 'ნომერი სხვა ჩანაწერშიც არის'}</strong>
+      {lead.duplicatePhoneCompanies.map(other => <p key={`${other.employerKey}:${other.phone}`}>{other.company} · {other.phone} · {other.outcome ?? 'შედეგი არ არის'}{other.lastCallAt && ` · ${adminTime(other.lastCallAt)}`}{other.assignedActorLabel && ` · ${other.assignedActorLabel}`}{other.doNotContact && ' · აღარ დავუკავშირდეთ'}</p>)}
+    </div>}
+    <p className="ac-muted">წყაროები: {lead.sourceLabels.join(', ') || '—'} · ნახვა (30დ): {lead.views30d} · CV: {lead.sentCvs} · გადახდილი: {lead.paidInvoices}</p>
+    <p className="ac-muted">გამოქვეყნდა: {lead.latestDatePosted ? adminDate(lead.latestDatePosted) : '—'} · {lead.emails.join(' · ')}</p>
     <p className="ac-muted">შედეგი: {lead.work?.outcome ?? 'ჯერ არ არის'}{lead.work?.rejectionReason && ` · ${lead.work.rejectionReason}`}{lead.work?.followupAt && <> · გადარეკვა: {adminTime(lead.work.followupAt)}</>}</p>
     <div className="ac-lead-meta ac-muted">
       {(lead.work?.attemptCount ?? 0) > 0 && <p>მცდელობა: {lead.work?.attemptCount}{(lead.work?.noAnswerCount ?? 0) >= 3 && ` · უპასუხო: ${lead.work?.noAnswerCount}`}</p>}
       {(lead.work?.contactName || lead.work?.contactRole || lead.work?.contactEmail?.trim()) && <p>საკონტაქტო: {[lead.work.contactName, lead.work.contactRole, lead.work.contactEmail?.trim()].filter(Boolean).join(' · ')}</p>}
-      {(lead.paidBoardNames.length > 0 || lead.sentCvs > 0) && <p>{lead.paidBoardNames.length > 0 && `წყარო: ${lead.paidBoardNames.join(', ')}`}{lead.paidBoardNames.length > 0 && lead.sentCvs > 0 && ' · '}{lead.sentCvs > 0 && `CV: ${lead.sentCvs}`}</p>}
     </div>
     <p>მიმაგრებულია: {lead.work?.assignedIsAdmin ? lead.work.assignedActorLabel || 'ადმინი' : (current?.displayName ?? lead.work?.assignedActorLabel) || 'თავისუფალია'}</p>
     <form className="ac-inline" onSubmit={event => {
@@ -144,6 +177,17 @@ export function AdminCalls() {
   const [search, setSearch] = useState('');
   const [status, setStatus] = useState('all');
   const [owner, setOwner] = useState('all');
+  const [channel, setChannel] = useState('all');
+  const [entity, setEntity] = useState('all');
+  const [date, setDate] = useState<CallDateFilter>('all');
+  const [source, setSource] = useState('all');
+  const [heat, setHeat] = useState('all');
+  const [emailFilters, setEmailFilters] = useState({ source: 'all', dateFilter: 'all', entityType: 'all', tier: 'all', emailStatus: 'unsent' });
+  const emailQuery = new URLSearchParams({ segment: emailSegment, ...emailFilters }).toString();
+  const changeEmailFilter = (key: keyof typeof emailFilters, value: string) => {
+    setEmailFilters(previous => ({ ...previous, [key]: value }));
+    setEmailsData(null); setEmailError(''); setCopied('');
+  };
   const refresh = useCallback(async (signal?: AbortSignal) => {
     const response = await fetch('/api/admin/calls', { cache: 'no-store', signal });
     if (response.status === 401) { window.location.assign('/admin'); return; }
@@ -168,7 +212,7 @@ export function AdminCalls() {
   useEffect(() => {
     if (tab !== 'emails') return;
     const controller = new AbortController();
-    void fetch(`/api/admin/calls/emails?segment=${emailSegment}`, { cache: 'no-store', signal: controller.signal })
+    void fetch(`/api/admin/calls/emails?${emailQuery}`, { cache: 'no-store', signal: controller.signal })
       .then(async response => {
         if (controller.signal.aborted) return;
         if (response.status === 401) { window.location.assign('/admin'); return; }
@@ -180,7 +224,7 @@ export function AdminCalls() {
         if (!controller.signal.aborted) setEmailError('ელფოსტები ვერ ჩაიტვირთა. სცადეთ განახლება.');
       });
     return () => controller.abort();
-  }, [tab, emailSegment, emailReload]);
+  }, [tab, emailQuery, emailReload]);
   const reload = async () => {
     if (lock.current) return;
     lock.current = true; setBusy(true); setError('');
@@ -223,6 +267,30 @@ export function AdminCalls() {
       return saved;
     } finally { lock.current = false; setBusy(false); }
   };
+  const markEmails = async (employerKeys: string[], sent: boolean) => {
+    if (lock.current || !employerKeys.length) return;
+    lock.current = true; setBusy(true); setError(''); setMessage('');
+    let saved = false;
+    try {
+      const uniqueKeys = [...new Set(employerKeys)];
+      for (let offset = 0; offset < uniqueKeys.length; offset += 500) {
+        const response = await fetch('/api/admin/calls/emails', {
+          method: 'POST', headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ action: sent ? 'mark-sent' : 'unmark-sent', employerKeys: uniqueKeys.slice(offset, offset + 500) }),
+        });
+        if (response.status === 401) { window.location.assign('/admin'); return; }
+        if (!response.ok) throw new Error('აღრიცხვა ვერ დასრულდა. განაახლეთ სია და გადაამოწმეთ შედეგი.');
+        saved = true;
+      }
+      setMessage(sent ? 'შეთავაზების გაგზავნა აღრიცხულია. სისტემა ელფოსტას ავტომატურად არ აგზავნის.' : 'გაგზავნის მონიშვნა მოხსნილია.');
+      await refresh();
+    } catch {
+      setError(saved ? 'ცვლილებები ნაწილობრივ შენახულია. გადაამოწმეთ განახლებული სია.' : 'აღრიცხვა ვერ დასრულდა. განაახლეთ სია და გადაამოწმეთ შედეგი.');
+    } finally {
+      setEmailsData(null); setEmailError(''); setEmailReload(value => value + 1);
+      lock.current = false; setBusy(false);
+    }
+  };
   const copy = async (text: string, kind: string) => {
     try { await navigator.clipboard.writeText(text); setCopied(kind); }
     catch { setError('კოპირება ვერ მოხერხდა. მონიშნეთ და დააკოპირეთ ტექსტი ხელით.'); }
@@ -234,14 +302,21 @@ export function AdminCalls() {
     if (await mutate({ action: 'create-operator', displayName: fields.get('displayName'), username: fields.get('username'), role: fields.get('role') })) form.reset();
   };
   const leads = data?.leads.filter(lead => {
-    const matchesSearch = `${lead.company} ${lead.phones.join(' ')} ${lead.work?.contactName ?? ''}`.toLowerCase().includes(search.trim().toLowerCase());
-    const matchesStatus = status === 'all' || (status === 'new' && !lead.work && lead.activeJobsCount > 0) || (status === 'working' && isLeadWorkPending(lead.work)) || (status === 'today' && isFollowupDueToday(lead.work)) || (status === 'closed' && lead.work?.status === 'closed') || (status === 'won' && lead.work?.outcome === 'შეკვეთა / დათანხმდა');
+    const matchesSearch = `${lead.company} ${lead.phones.join(' ')} ${lead.emails.join(' ')} ${lead.work?.contactEmail ?? ''} ${lead.work?.contactName ?? ''}`.toLowerCase().includes(search.trim().toLowerCase());
+    const matchesStatus = status === 'all' || (status === 'new' && isLeadNewCallable(lead)) || (status === 'working' && isLeadWorkPending(lead.work)) || (status === 'today' && isFollowupDueToday(lead.work)) || (status === 'tomorrow' && isFollowupDueTomorrow(lead.work)) || (status === 'closed' && lead.work?.status === 'closed') || (status === 'won' && lead.work?.outcome === 'შეკვეთა / დათანხმდა');
     const matchesOwner = owner === 'all' || (owner === 'free' ? !lead.work?.assignedOperatorId && !lead.work?.assignedIsAdmin : owner === 'admin' ? lead.work?.assignedIsAdmin : lead.work?.assignedOperatorId === owner);
-    return matchesSearch && matchesStatus && matchesOwner;
+    const matchesChannel = channel === 'all' || (channel === 'phone' ? ['phone_only', 'phone_and_email'].includes(lead.contactChannel) : lead.contactChannel === channel);
+    const matchesHeat = heat === 'quick_sme' || heat === 'warm_cv' ? leadMatchesPreset(lead, heat) : leadMatchesTier(lead, heat);
+    return matchesSearch && matchesStatus && matchesOwner && matchesChannel && matchesHeat
+      && (entity === 'all' || lead.entityType === entity) && leadMatchesDateFilter(lead, date)
+      && (source === 'all' || lead.sourceLabels.includes(source));
   }) ?? [];
-  const emailRows = emailsData?.rows.filter(row =>
-    `${row.company} ${row.email} ${row.contactName} ${row.contactRole}`.toLowerCase().includes(emailSearch.trim().toLowerCase()),
-  ) ?? [];
+  const emailRows = emailsData?.rows.filter(row => emailRowMatchesQuery(row, emailSearch)) ?? [];
+  const emailCsvParams = new URLSearchParams(emailQuery);
+  if (emailSearch.trim()) emailCsvParams.set('q', emailSearch.trim());
+  emailCsvParams.set('format', 'csv');
+  const sourceOptions = Object.fromEntries(['all', ...new Set(data?.leads.flatMap(lead => lead.sourceLabels) ?? [])].map(value => [value, value === 'all' ? 'ყველა' : value]));
+  const unsentKeys = [...new Set(emailRows.filter(row => !row.emailOutreachSentAt).map(row => row.employerKey))];
   return <div className="admin-calls ac-stack" aria-busy={busy}>
     <section className="ac-card ac-stack" aria-label="საერთო სამუშაო ბმული">
       <h2>საერთო სამუშაო ბმული</h2><a className="ac-url" href="/calls" target="_blank" rel="noreferrer">{url}</a>
@@ -253,13 +328,31 @@ export function AdminCalls() {
     <output className="ac-live">{message}</output>
     {data && <>
       <dl className="ac-stats">
-        <div><dt>ახალი</dt><dd>{data.stats.new}</dd></div><div><dt>მუშაობაში</dt><dd>{data.stats.working}</dd></div>
-        <div><dt>დღეს გადასარეკი</dt><dd>{data.stats.today}</dd>{data.stats.overdue > 0 && <small className="ac-overdue">გადაცილებული: {data.stats.overdue}</small>}</div>
-        <div><dt>აქტიური ოპერატორები</dt><dd>{data.stats.operators}</dd></div>
-        <div><dt>შეკვეთა</dt><dd>{data.stats.won}</dd></div>
+        <div className="ac-blue"><dt>დასარეკები</dt><dd>{data.stats.new}</dd><small>ტელეფონით</small></div>
+        <div className="ac-violet"><dt>მუშაობაში</dt><dd>{data.stats.working}</dd></div>
+        <div className="ac-warning"><dt>გადასარეკები დღეს / ხვალ</dt><dd>{data.stats.today}</dd><small>ხვალ: {data.stats.tomorrow}</small>{data.stats.overdue > 0 && <span className="ac-badge ac-danger">ვადაგადაცილებული: {data.stats.overdue}</span>}</div>
+        <div className="ac-blue"><dt>დაფიქსირებული ზარები დღეს</dt><dd>{data.stats.callsToday}</dd><small>უპასუხა {data.stats.answeredToday} · დაინტერესდა {data.stats.interestedToday}</small></div>
+        <div className="ac-violet"><dt>გაუგზავნელი ელფოსტები</dt><dd>{data.stats.emailsUnsent}</dd></div>
+        <div className="ac-success"><dt>შეკვეთა</dt><dd>{data.stats.won}</dd></div>
       </dl>
       <div className="ac-tabs" aria-label="მართვის განყოფილებები">{[['operators', 'ოპერატორები'], ['leads', 'ლიდები და გადანაწილება'], ['settings', 'პარამეტრები და ისტორია'], ['emails', 'ელფოსტები და ექსპორტი']].map(([value, label]) => <button type="button" key={value} aria-pressed={tab === value} onClick={() => { if (value !== tab) { setEmailsData(null); setEmailError(''); setCopied(''); setTab(value); } }}>{label}</button>)}</div>
       <section hidden={tab !== 'operators'} className="ac-stack" aria-label="ოპერატორები">
+        <section className="ac-card ac-stack" aria-label="თანამშრომლების დღის შეჯამება">
+          <h2>თანამშრომლების დღის შეჯამება</h2>
+          <p className="ac-muted">მაჩვენებლები ეფუძნება თანამშრომლის მიერ სისტემაში დაფიქსირებულ ზარებს.</p>
+          <div className="ac-operator-summary">{data.operatorStats.map(operator => <article className="ac-summary-card" key={operator.id}>
+            <h3>{operator.displayName}</h3>
+            <dl className="ac-summary-values">
+              <div><dt>მიმაგრებული</dt><dd>{operator.assigned}</dd></div>
+              <div><dt>დაფიქსირებული ზარი დღეს</dt><dd>{operator.callsToday}</dd></div>
+              <div><dt>უპასუხა</dt><dd>{operator.answeredToday}</dd></div>
+              <div><dt>დაინტერესდა</dt><dd>{operator.interestedToday}</dd></div>
+              <div><dt>შეთანხმდა</dt><dd>{operator.wonToday}</dd></div>
+              <div><dt>გადასარეკი დღეს</dt><dd>{operator.callbacksDue}</dd></div>
+            </dl>
+            <p className="ac-muted">ბოლო აქტივობა: {operator.lastActivityAt ? adminTime(operator.lastActivityAt) : '—'}</p>
+          </article>)}</div>
+        </section>
         <form className="ac-card ac-stack" onSubmit={event => void create(event)}>
           <h2>ოპერატორის დამატება</h2><div className="ac-fields">
             <label>სახელი და გვარი<input name="displayName" required minLength={2} maxLength={80} autoComplete="off" /></label>
@@ -276,8 +369,14 @@ export function AdminCalls() {
         {data.operators.map(operator => <OperatorRow key={`${operator.id}:${operator.version}`} operator={operator} stats={data.operatorStats.find(item => item.id === operator.id)} busy={busy} mutate={mutate} />)}
       </section>
       <section hidden={tab !== 'leads'} className="ac-stack" aria-label="ლიდები და გადანაწილება">
-        <div className="ac-fields"><label>კომპანია, ტელეფონი ან საკონტაქტო პირი<input type="search" value={search} onChange={event => setSearch(event.target.value)} /></label>
-          <label>სტატუსი<select value={status} onChange={event => setStatus(event.target.value)}><option value="all">ყველა</option><option value="new">ახალი</option><option value="working">მუშაობაში</option><option value="today">დღეს გადასარეკი</option><option value="closed">დასრულებული</option><option value="won">შეკვეთა / დათანხმდა</option></select></label>
+        <h2>სრული ბაზა</h2>
+        <div className="ac-fields ac-filters"><label>განმთავსებელი, ნომერი, ელფოსტა, საკონტაქტო პირი<input type="search" value={search} onChange={event => setSearch(event.target.value)} /></label>
+          <label>არხი<select value={channel} onChange={event => setChannel(event.target.value)}><Options values={{ all: 'ყველა', phone: 'ტელეფონით', email_only: 'მხოლოდ ელფოსტით', none: 'უკონტაქტო' }} /></select></label>
+          <label>ტიპი<select value={entity} onChange={event => setEntity(event.target.value)}><Options values={{ all: 'ყველა', ...entityNames }} /></select></label>
+          <label>გამოქვეყნების თარიღი<select value={date} onChange={event => setDate(event.target.value as CallDateFilter)}><Options values={dates} /></select></label>
+          <label>წყარო<select value={source} onChange={event => setSource(event.target.value)}><Options values={sourceOptions} /></select></label>
+          <label>Excel სიცხე / პრესეტი<select value={heat} onChange={event => setHeat(event.target.value)}><Options values={{ all: 'ყველა', quick_sme: 'სწრაფი SME', warm_cv: 'თბილი და CV', ...Object.fromEntries(Object.entries(tiers).filter(([key]) => key !== 'all')) }} /></select></label>
+          <label>სამუშაო სტატუსი<select value={status} onChange={event => setStatus(event.target.value)}><option value="all">ყველა</option><option value="new">დასარეკები</option><option value="working">მუშაობაში</option><option value="today">დღეს გადასარეკი</option><option value="tomorrow">ხვალ გადასარეკი</option><option value="closed">დასრულებული</option><option value="won">შეკვეთა / დათანხმდა</option></select></label>
           <label>ოპერატორი<select value={owner} onChange={event => setOwner(event.target.value)}><option value="all">ყველა</option><option value="free">თავისუფალი</option><option value="admin">ადმინი</option>{data.operators.map(operator => <option key={operator.id} value={operator.id}>{operator.displayName}{!operator.enabled ? ' (გათიშულია)' : ''}</option>)}</select></label>
         </div>
         <p className="ac-muted">ნაპოვნია: {leads.length}</p>
@@ -290,25 +389,38 @@ export function AdminCalls() {
             if (segment !== emailSegment) { setEmailSegment(segment); setEmailsData(null); setEmailError(''); setCopied(''); }
           }}>{emailSegmentNames[segment]} ({emailsData?.counts[segment] ?? '…'})</button>)}
         </div>
+        <div className="ac-fields ac-filters">
+          <label>გამოქვეყნების თარიღი<select value={emailFilters.dateFilter} onChange={event => changeEmailFilter('dateFilter', event.target.value)}><Options values={dates} /></select></label>
+          <label>წყარო<select value={emailFilters.source} onChange={event => changeEmailFilter('source', event.target.value)}><Options values={sourceOptions} /></select></label>
+          <label>ტიპი<select value={emailFilters.entityType} onChange={event => changeEmailFilter('entityType', event.target.value)}><Options values={{ all: 'ყველა', ...entityNames }} /></select></label>
+          <label>სიცხე<select value={emailFilters.tier} onChange={event => changeEmailFilter('tier', event.target.value)}><Options values={tiers} /></select></label>
+          <label>გაგზავნის სტატუსი<select value={emailFilters.emailStatus} onChange={event => changeEmailFilter('emailStatus', event.target.value)}><Options values={{ unsent: 'გაუგზავნელი', sent: 'გაგზავნილი', all: 'ყველა' }} /></select></label>
+        </div>
         {emailError && <p className="ac-feedback ac-error" role="alert">{emailError}</p>}
         {!emailsData && !emailError && <output>ელფოსტები იტვირთება…</output>}
         {emailsData && <p className="ac-muted">ავტომატურად გამორიცხულია „აღარ დავუკავშირდეთ“ და „უარი“ ({emailsData.excludedDncOrRejected}), ასევე დაბლოკილი/ამოღებული კომპანიები ({emailsData.excludedSuppressed}); ელფოსტები დედუპლიცირებულია.</p>}
         <div className="ac-inline ac-email-actions">
           <label className="ac-grow">კომპანია, ელფოსტა ან კონტაქტი<input type="search" value={emailSearch} onChange={event => { setEmailSearch(event.target.value); setCopied(''); }} /></label>
-          {emailsData && emailsData.rows.length > 0
-            ? <a className="ac-btn-primary" href={`/api/admin/calls/emails?segment=${emailSegment}&format=csv`} download>CSV ჩამოტვირთვა ({emailsData.rows.length})</a>
+          {emailRows.length > 0
+            ? <a className="ac-btn-primary" href={`/api/admin/calls/emails?${emailCsvParams}`} download>CSV ჩამოტვირთვა ({emailRows.length})</a>
             : <button className="ac-btn-primary" type="button" disabled>CSV ჩამოტვირთვა (0)</button>}
           <button type="button" disabled={!emailRows.length} onClick={() => void copy([...new Set(emailRows.map(row => row.email.trim().toLowerCase()))].join('\n'), 'emails')}>ელფოსტების კოპირება</button>
           <output className="ac-live">{copied === 'emails' ? 'დაკოპირდა' : ''}</output>
         </div>
-        <p className="ac-muted">ძებნა ფილტრავს ქვემოთ ნაჩვენებ სიას; CSV შეიცავს არჩეული სეგმენტის ყველა ელფოსტას.</p>
+        <p className="ac-muted">CSV შეიცავს ზუსტად ნაჩვენებ სიას (სეგმენტი, ფილტრები და ძებნა); სისტემა წერილებს ავტომატურად არ აგზავნის.</p>
+        <button type="button" disabled={busy || !unsentKeys.length} onClick={() => void markEmails(unsentKeys, true)}>ნაჩვენები გაუგზავნელების აღრიცხვა — შეთავაზება გაგზავნილია ({unsentKeys.length})</button>
         {emailsData && <output>ნაჩვენებია: {emailRows.length}</output>}
         {emailsData && !emailRows.length && <p>არჩეული ფილტრებით ელფოსტები ვერ მოიძებნა.</p>}
         <ul className="ac-email-list">{emailRows.map(row => <li className="ac-card ac-email-row" key={row.email}>
-          <div><strong className="ac-email-address">{row.email}</strong><p>{row.company}</p></div>
+          <div className="ac-stack">
+            <div className="ac-inline"><span className={`ac-badge ${tierClass(row.tier)}`}>{row.tier}</span><span className="ac-badge ac-violet">{entityNames[row.entityType]}</span></div>
+            <span className={`ac-badge ${row.emailOutreachSentAt ? 'ac-success' : 'ac-warning'}`}>{row.emailOutreachSentAt ? `გაგზავნილია · ${adminTime(row.emailOutreachSentAt)} · ${row.emailOutreachSentBy}` : 'გაუგზავნელი'}</span>
+            <button type="button" disabled={busy} aria-label={`${row.company}: ${row.emailOutreachSentAt ? 'გაგზავნის მონიშვნის მოხსნა' : 'შეთავაზება გაგზავნილია'}`} onClick={() => void markEmails([row.employerKey], !row.emailOutreachSentAt)}>{row.emailOutreachSentAt ? 'მოხსნა' : 'გაგზავნილია'}</button>
+            <strong className="ac-email-address">{row.email}</strong><p>{row.company}</p></div>
           <div className="ac-lead-meta ac-muted">
             {(row.contactName || row.contactRole) && <p>საკონტაქტო: {[row.contactName, row.contactRole].filter(Boolean).join(' · ')}</p>}
             {row.outcome && <p>შედეგი: {row.outcome}</p>}
+            <p>გამოქვეყნდა: {row.latestDatePosted ? adminDate(row.latestDatePosted) : '—'}</p>
             <p>აქტიური ვაკანსიები: {row.activeJobsCount}</p>
             {row.sources.length > 0 && <p>წყარო: {row.sources.join(', ')}</p>}
             {row.sentCvs > 0 && <p>CV: {row.sentCvs}</p>}

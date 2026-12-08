@@ -1,5 +1,42 @@
 import { z } from 'zod';
-import { isUsableLeadEmail } from './sales-leads';
+import {
+  type SalesLeadSegment,
+  type SalesLeadTier,
+  isUsableLeadEmail,
+} from './sales-leads';
+
+export const CALL_ENTITY_TYPES = ['company', 'individual', 'unknown'] as const;
+export type CallLeadEntityType = (typeof CALL_ENTITY_TYPES)[number];
+export const CALL_CONTACT_CHANNELS = [
+  'phone_and_email',
+  'phone_only',
+  'email_only',
+  'none',
+] as const;
+export type CallLeadContactChannel = (typeof CALL_CONTACT_CHANNELS)[number];
+export const CALL_DATE_FILTERS = [
+  'all',
+  'today',
+  'yesterday',
+  'last7d',
+] as const;
+export type CallDateFilter = (typeof CALL_DATE_FILTERS)[number];
+export const CALL_FOLLOWUP_FILTERS = [
+  'all',
+  'overdue',
+  'today',
+  'tomorrow',
+] as const;
+export type CallFollowupFilter = (typeof CALL_FOLLOWUP_FILTERS)[number];
+export const CALL_QUEUE_PRESETS = [
+  'all',
+  'quick_sme',
+  'warm_cv',
+  'hot',
+] as const;
+export type CallQueuePreset = (typeof CALL_QUEUE_PRESETS)[number];
+export const CALL_EMAIL_STATUS_FILTERS = ['all', 'unsent', 'sent'] as const;
+export type CallEmailStatusFilter = (typeof CALL_EMAIL_STATUS_FILTERS)[number];
 
 export const CALL_OUTCOMES = [
   'არ უპასუხა',
@@ -19,7 +56,11 @@ export const CLOSED_OUTCOMES = new Set<CallOutcome>([
   'აღარ დავუკავშირდეთ',
 ]);
 export const CALL_REJECTION_REASONS = [
-  'ძვირია', 'ახლა არ ეძებენ', 'უკვე იპოვეს კადრი', 'სხვა საიტს იყენებენ', 'სხვა მიზეზი',
+  'ძვირია',
+  'ახლა არ ეძებენ',
+  'უკვე იპოვეს კადრი',
+  'სხვა საიტს იყენებენ',
+  'სხვა მიზეზი',
 ] as const;
 export type CallRejectionReason = (typeof CALL_REJECTION_REASONS)[number];
 export const CALL_TABS = ['new', 'working', 'today', 'all'] as const;
@@ -70,7 +111,8 @@ export type CallLeadEvent = {
     | 'outcome_saved'
     | 'note_updated'
     | 'urgent_toggled'
-    | 'dnc_toggled';
+    | 'dnc_toggled'
+    | 'email_outreach_marked';
   outcome: CallOutcome | null;
   rejectionReason: string;
   followupAt: string | null;
@@ -80,6 +122,9 @@ export type CallLeadEvent = {
   createdAt: string;
 };
 export type CallLeadWork = {
+  emailOutreachSentAt: string | null;
+  emailOutreachSentBy: string;
+  emailOutreachCount: number;
   attemptCount: number;
   noAnswerCount: number;
   contactName: string;
@@ -115,11 +160,26 @@ export type CallLeadPriorityKind =
   | 'active'
   | 'closed_vacancies';
 export type CallLeadDuplicate = {
+  outcome: CallOutcome | null;
+  assignedActorLabel: string;
+  lastCallAt: string | null;
+  doNotContact: boolean;
   employerKey: string;
   company: string;
   phone: string;
 };
 export type CallLeadItem = {
+  entityType: CallLeadEntityType;
+  contactChannel: CallLeadContactChannel;
+  score: number;
+  tier: SalesLeadTier;
+  segment: SalesLeadSegment;
+  views30d: number;
+  actions30d: number;
+  paidInvoices: number;
+  categories: string[];
+  sourceLabels: string[];
+  duplicatePhoneContacted: boolean;
   paidBoardNames: string[];
   cities: string[];
   hasCompanyAccount: boolean;
@@ -161,6 +221,16 @@ export type CallQueueResponse = {
     all: number;
     mine: number;
     overdue: number;
+    tomorrow: number;
+    callbacks: number;
+    withPhone: number;
+    emailOnly: number;
+    noContact: number;
+    emailsEligible: number;
+    emailsUnsent: number;
+    companies: number;
+    individuals: number;
+    unknownEntity: number;
   };
   operators: CallOperatorSummary[];
   settings: CallQueueSettings;
@@ -169,6 +239,8 @@ export type CallQueueResponse = {
 export type AdminCallsOverviewResponse = {
   stats: CallQueueResponse['counts'] & {
     callsToday: number;
+    answeredToday: number;
+    interestedToday: number;
     closed: number;
     won: number;
     operators: number;
@@ -177,6 +249,10 @@ export type AdminCallsOverviewResponse = {
     CallOperatorSummary & {
       assigned: number;
       callsToday: number;
+      answeredToday: number;
+      interestedToday: number;
+      wonToday: number;
+      callbacksDue: number;
       lastActivityAt: string | null;
     }
   >;
@@ -211,7 +287,29 @@ export const claimCallLeadSchema = z.object({
 });
 export const claimNextLeadSchema = z.object({
   recentOnly: z.boolean().default(false),
-  phoneOnly: z.boolean().default(false),
+  phoneOnly: z.boolean().default(true),
+  dateFilter: z.enum(CALL_DATE_FILTERS).default('all'),
+  source: z.string().trim().max(100).default('all'),
+  entityType: z.enum(['all', ...CALL_ENTITY_TYPES]).default('all'),
+  preset: z.enum(CALL_QUEUE_PRESETS).default('all'),
+  tier: z
+    .enum([
+      'all',
+      'A',
+      'B',
+      'C',
+      'D',
+      'A — ცხელი',
+      'B — მაღალი',
+      'C — საშუალო',
+      'D — დაბალი',
+    ])
+    .default('all'),
+});
+export const markEmailOutreachSchema = z.object({
+  employerKeys: z.array(z.string().min(1).max(500)).min(1).max(500),
+  sent: z.boolean().default(true),
+  note: z.string().trim().max(1000).optional(),
 });
 // Explicitly distinguish an empty follow-up from an invalid date.
 const followupAt = z
@@ -291,7 +389,9 @@ export function offsetTbilisiDate(days: number, now = new Date()): string {
 }
 export function suggestNoAnswerFollowup(now = new Date()): string {
   return Number(timeParts(now).hour) < 15
-    ? isoToTbilisiLocalInput(new Date(now.getTime() + 3 * 3600000).toISOString())
+    ? isoToTbilisiLocalInput(
+        new Date(now.getTime() + 3 * 3600000).toISOString(),
+      )
     : offsetTbilisiDate(1, now) + 'T10:00';
 }
 export function daysBetweenYmd(fromYmd: string, toYmd: string): number {
@@ -323,11 +423,34 @@ export function isoToTbilisiLocalInput(iso: string | null): string {
 export function normalizePhoneKey(phone: string): string {
   return phone.replace(/\D/g, '').replace(/^995/, '').replace(/^0/, '');
 }
+export function hasCallActivity(work: CallLeadWork | null): boolean {
+  return (
+    !!work &&
+    (!!work.assignedOperatorId ||
+      !!work.assignedIsAdmin ||
+      !!work.outcome ||
+      !!work.lastCallAt ||
+      !!work.followupAt ||
+      !!work.note ||
+      !!work.nextStep ||
+      work.isUrgent ||
+      work.doNotContact ||
+      work.status === 'closed')
+  );
+}
+export function isLeadNewCallable(lead: CallLeadItem): boolean {
+  return (
+    lead.activeJobsCount > 0 &&
+    lead.phones.length > 0 &&
+    !hasCallActivity(lead.work)
+  );
+}
 export function isLeadWorkPending(work: CallLeadWork | null): boolean {
   return (
     !!work &&
     work.status === 'in_progress' &&
-    !CLOSED_OUTCOMES.has(work.outcome as CallOutcome)
+    !CLOSED_OUTCOMES.has(work.outcome as CallOutcome) &&
+    hasCallActivity(work)
   );
 }
 export function isFollowupOverdue(
@@ -403,7 +526,12 @@ export function computeLeadPriority({
   return { kind: 'active', label: 'აქტიური ვაკანსია', isUrgent: false };
 }
 export function computePhoneDuplicates(
-  leads: Array<{ employerKey: string; company: string; phones: string[] }>,
+  leads: Array<{
+    employerKey: string;
+    company: string;
+    phones: string[];
+    work?: CallLeadWork | null;
+  }>,
 ): Map<string, CallLeadDuplicate[]> {
   const phones = new Map<string, CallLeadDuplicate[]>(),
     result = new Map<string, CallLeadDuplicate[]>();
@@ -416,6 +544,10 @@ export function computePhoneDuplicates(
         employerKey: lead.employerKey,
         company: lead.company,
         phone,
+        outcome: lead.work?.outcome ?? null,
+        assignedActorLabel: lead.work?.assignedActorLabel ?? '',
+        lastCallAt: lead.work?.lastCallAt ?? null,
+        doNotContact: lead.work?.doNotContact ?? false,
       });
       phones.set(phone, entries);
     }
@@ -429,19 +561,115 @@ export function computePhoneDuplicates(
   }
   return result;
 }
-export function leadMatchesTab(lead: CallLeadItem, tab: CallTab): boolean {
+export function leadMatchesTab(
+  lead: CallLeadItem,
+  tab: CallTab,
+  now = new Date(),
+): boolean {
   return tab === 'new'
-    ? !lead.work && lead.activeJobsCount > 0
+    ? isLeadNewCallable(lead)
     : tab === 'working'
       ? isLeadWorkPending(lead.work)
       : tab === 'today'
-        ? isFollowupDueToday(lead.work)
+        ? isFollowupDueToday(lead.work, now)
         : true;
 }
 
-export const CALL_EMAIL_SEGMENTS = ['all_eligible', 'presentation', 'interested', 'no_answer', 'new_with_email'] as const;
+export function isFollowupDueTomorrow(
+  work: CallLeadWork | null,
+  now = new Date(),
+): boolean {
+  return (
+    isLeadWorkPending(work) &&
+    !!work?.followupAt &&
+    tbilisiDateString(new Date(work.followupAt)) === offsetTbilisiDate(1, now)
+  );
+}
+export function leadPublishedDateYmd(lead: CallLeadItem): string | null {
+  return (
+    lead.latestDatePosted ||
+    (lead.latestPublishedAt
+      ? tbilisiDateString(new Date(lead.latestPublishedAt))
+      : null)
+  );
+}
+export function leadMatchesDateFilter(
+  lead: CallLeadItem,
+  filter: CallDateFilter,
+  now = new Date(),
+): boolean {
+  if (filter === 'all') return true;
+  const date = leadPublishedDateYmd(lead);
+  if (!date) return false;
+  if (filter === 'last7d')
+    return date >= offsetTbilisiDate(-6, now) && date <= tbilisiDateString(now);
+  return date === offsetTbilisiDate(filter === 'yesterday' ? -1 : 0, now);
+}
+export function leadMatchesFollowupFilter(
+  work: CallLeadWork | null,
+  filter: CallFollowupFilter,
+  now = new Date(),
+): boolean {
+  if (filter === 'overdue') return isFollowupOverdue(work, now);
+  if (filter === 'tomorrow') return isFollowupDueTomorrow(work, now);
+  if (filter === 'today')
+    return (
+      isLeadWorkPending(work) &&
+      !!work?.followupAt &&
+      tbilisiDateString(new Date(work.followupAt)) === tbilisiDateString(now)
+    );
+  return isLeadWorkPending(work) && !!work?.followupAt;
+}
+export function leadMatchesPreset(
+  lead: CallLeadItem,
+  preset: CallQueuePreset,
+): boolean {
+  if (preset === 'quick_sme')
+    return (
+      lead.entityType === 'company' &&
+      lead.phones.some((p) => /^5\d{8}$/.test(normalizePhoneKey(p))) &&
+      lead.activeJobsCount >= 2 &&
+      lead.activeJobsCount <= 15 &&
+      lead.score >= 55
+    );
+  if (preset === 'warm_cv')
+    return [
+      'არსებული კლიენტი',
+      'თბილი ლიდი (JOBX)',
+      'CV გაგზავნილი (JOBX)',
+    ].includes(lead.segment);
+  return preset === 'hot' ? lead.score >= 70 : true;
+}
+export function leadMatchesTier(
+  lead: Pick<CallLeadItem, 'tier'>,
+  tier: string,
+): boolean {
+  return (
+    tier === 'all' || lead.tier === tier || lead.tier.startsWith(tier + ' —')
+  );
+}
+
+export const CALL_EMAIL_SEGMENTS = [
+  'all_eligible',
+  'hot_email',
+  'warm_cv_email',
+  'email_only',
+  'presentation',
+  'interested',
+  'no_answer',
+  'new_with_email',
+] as const;
 export type CallEmailSegment = (typeof CALL_EMAIL_SEGMENTS)[number];
 export type CallEmailLeadRow = {
+  entityType: CallLeadEntityType;
+  tier: SalesLeadTier;
+  segment: SalesLeadSegment;
+  score: number;
+  views30d: number;
+  latestDatePosted: string | null;
+  emailOutreachSentAt: string | null;
+  emailOutreachSentBy: string;
+  emailOutreachCount: number;
   email: string;
   employerKey: string;
   company: string;
@@ -455,7 +683,28 @@ export type CallEmailLeadRow = {
   nextStep: string;
   note: string;
 };
+export function emailRowMatchesQuery(
+  row: Pick<CallEmailLeadRow, 'email' | 'company' | 'contactName' | 'contactRole' | 'phone'>,
+  query: string,
+): boolean {
+  const q = query.trim().toLocaleLowerCase();
+  if (!q) return true;
+  return [row.email, row.company, row.contactName, row.contactRole, row.phone]
+    .join(' ')
+    .toLocaleLowerCase()
+    .includes(q);
+}
+
+export const callEmailFiltersSchema = claimNextLeadSchema
+  .pick({ source: true, dateFilter: true, entityType: true, tier: true })
+  .extend({
+    q: z.string().trim().max(200).default(''),
+    segment: z.enum(CALL_EMAIL_SEGMENTS).default('all_eligible'),
+    emailStatus: z.enum(CALL_EMAIL_STATUS_FILTERS).default('all'),
+  });
+export type CallEmailFilters = z.infer<typeof callEmailFiltersSchema>;
 export type AdminCallEmailsResponse = {
+  filters: Omit<CallEmailFilters, 'segment'>;
   segment: CallEmailSegment;
   counts: Record<CallEmailSegment, number>;
   excludedDncOrRejected: number;
@@ -466,7 +715,8 @@ export type AdminCallEmailsResponse = {
 
 export function buildCallEmailSegments(
   leads: readonly CallLeadItem[],
-  options?: {
+  options?: Partial<CallEmailFilters> & {
+    now?: Date;
     suppressedKeys?: ReadonlySet<string>;
     suppressedEmails?: ReadonlySet<string>;
     suppressedNames?: ReadonlySet<string>;
@@ -478,26 +728,65 @@ export function buildCallEmailSegments(
   excludedSuppressed: number;
 } {
   const bySegment: Record<CallEmailSegment, CallEmailLeadRow[]> = {
-    all_eligible: [], presentation: [], interested: [], no_answer: [], new_with_email: [],
+    all_eligible: [],
+    hot_email: [],
+    warm_cv_email: [],
+    email_only: [],
+    presentation: [],
+    interested: [],
+    no_answer: [],
+    new_with_email: [],
   };
   const seen = new Map<CallEmailSegment, Set<string>>(
     CALL_EMAIL_SEGMENTS.map((segment) => [segment, new Set<string>()]),
   );
-  let excludedDncOrRejected = 0, excludedSuppressed = 0;
-  const sorted = [...leads].sort((a, b) =>
-    Number(!!b.work?.contactEmail?.trim()) - Number(!!a.work?.contactEmail?.trim()) ||
-    Number(!!b.work) - Number(!!a.work) ||
-    b.activeJobsCount - a.activeJobsCount ||
-    a.company.localeCompare(b.company, 'ka') || a.employerKey.localeCompare(b.employerKey),
+  let excludedDncOrRejected = 0,
+    excludedSuppressed = 0;
+  const sorted = [...leads].sort(
+    (a, b) =>
+      Number(!!b.work?.contactEmail?.trim()) -
+        Number(!!a.work?.contactEmail?.trim()) ||
+      Number(!!b.work) - Number(!!a.work) ||
+      b.activeJobsCount - a.activeJobsCount ||
+      a.company.localeCompare(b.company, 'ka') ||
+      a.employerKey.localeCompare(b.employerKey),
   );
   for (const lead of sorted) {
-    if (options?.suppressedKeys?.has(lead.employerKey) ||
-        options?.suppressedNames?.has(lead.company.trim().toLowerCase())) {
+    if (
+      options?.source &&
+      options.source !== 'all' &&
+      !lead.sources.includes(options.source) &&
+      !lead.sourceLabels?.includes(options.source)
+    )
+      continue;
+    if (
+      !leadMatchesDateFilter(lead, options?.dateFilter ?? 'all', options?.now)
+    )
+      continue;
+    if (
+      options?.entityType &&
+      options.entityType !== 'all' &&
+      lead.entityType !== options.entityType
+    )
+      continue;
+    if (!leadMatchesTier(lead, options?.tier ?? 'all')) continue;
+    if (options?.emailStatus === 'sent' && !lead.work?.emailOutreachSentAt)
+      continue;
+    if (options?.emailStatus === 'unsent' && lead.work?.emailOutreachSentAt)
+      continue;
+    if (
+      options?.suppressedKeys?.has(lead.employerKey) ||
+      options?.suppressedNames?.has(lead.company.trim().toLowerCase())
+    ) {
       excludedSuppressed++;
       continue;
     }
     const work = lead.work;
-    if (work?.doNotContact || work?.outcome === 'აღარ დავუკავშირდეთ' || work?.outcome === 'უარი') {
+    if (
+      work?.doNotContact ||
+      work?.outcome === 'აღარ დავუკავშირდეთ' ||
+      work?.outcome === 'უარი'
+    ) {
       excludedDncOrRejected++;
       continue;
     }
@@ -505,38 +794,67 @@ export function buildCallEmailSegments(
     let hadSuppressedEmail = false;
     for (const raw of [work?.contactEmail ?? '', ...lead.emails]) {
       const normalized = isUsableLeadEmail(raw);
-      if (options?.suppressedEmails?.has(normalized ?? raw.trim().toLowerCase())) {
+      if (
+        options?.suppressedEmails?.has(normalized ?? raw.trim().toLowerCase())
+      ) {
         hadSuppressedEmail = true;
         continue;
       }
-      if (normalized) { email = normalized; break; }
+      if (normalized) {
+        email = normalized;
+        break;
+      }
     }
     if (!email) {
       if (hadSuppressedEmail) excludedSuppressed++;
       continue;
     }
     const row: CallEmailLeadRow = {
-      email, employerKey: lead.employerKey, company: lead.company,
-      contactName: work?.contactName ?? '', contactRole: work?.contactRole ?? '',
-      phone: work?.extraPhone || lead.phones[0] || '', outcome: work?.outcome ?? null,
+      entityType: lead.entityType,
+      tier: lead.tier,
+      segment: lead.segment,
+      score: lead.score,
+      views30d: lead.views30d,
+      latestDatePosted: leadPublishedDateYmd(lead),
+      emailOutreachSentAt: work?.emailOutreachSentAt ?? null,
+      emailOutreachSentBy: work?.emailOutreachSentBy ?? '',
+      emailOutreachCount: work?.emailOutreachCount ?? 0,
+      email,
+      employerKey: lead.employerKey,
+      company: lead.company,
+      contactName: work?.contactName ?? '',
+      contactRole: work?.contactRole ?? '',
+      phone: work?.extraPhone || lead.phones[0] || '',
+      outcome: work?.outcome ?? null,
       activeJobsCount: lead.activeJobsCount,
-      sources: [...(lead.paidBoardNames.length ? lead.paidBoardNames : lead.sources)],
-      sentCvs: lead.sentCvs, nextStep: work?.nextStep ?? '', note: work?.note ?? '',
+      sources: [...(lead.sourceLabels ?? lead.sources)],
+      sentCvs: lead.sentCvs,
+      nextStep: work?.nextStep ?? '',
+      note: work?.note ?? '',
     };
     const segments: CallEmailSegment[] = ['all_eligible'];
     if (work?.outcome === 'პრეზენტაცია უნდა') segments.push('presentation');
     if (work?.outcome === 'დაინტერესდა') segments.push('interested');
     if (work?.outcome === 'არ უპასუხა') segments.push('no_answer');
-    if (!work && lead.activeJobsCount > 0) segments.push('new_with_email');
+    if (lead.score >= 50) segments.push('hot_email');
+    if (leadMatchesPreset(lead, 'warm_cv')) segments.push('warm_cv_email');
+    if (!lead.phones.length) segments.push('email_only');
+    if (!hasCallActivity(work) && lead.activeJobsCount > 0)
+      segments.push('new_with_email');
     for (const segment of segments) {
       if (seen.get(segment)!.has(email)) continue;
       seen.get(segment)!.add(email);
       bySegment[segment].push(row);
     }
   }
-  const counts = Object.fromEntries(CALL_EMAIL_SEGMENTS.map((segment) =>
-    [segment, bySegment[segment].length],
-  )) as Record<CallEmailSegment, number>;
+  if (options?.q?.trim()) {
+    for (const segment of CALL_EMAIL_SEGMENTS) {
+      bySegment[segment] = bySegment[segment].filter((row) => emailRowMatchesQuery(row, options.q!));
+    }
+  }
+  const counts = Object.fromEntries(
+    CALL_EMAIL_SEGMENTS.map((segment) => [segment, bySegment[segment].length]),
+  ) as Record<CallEmailSegment, number>;
   return { bySegment, counts, excludedDncOrRejected, excludedSuppressed };
 }
 
@@ -546,10 +864,50 @@ export function callEmailLeadsToCsv(rows: readonly CallEmailLeadRow[]): string {
     const safe = /^[=+\-@\t\r]/.test(raw) ? `'${raw}` : raw;
     return /[",\r\n]/.test(safe) ? `"${safe.replace(/"/g, '""')}"` : safe;
   };
-  const headers = ['ელფოსტა', 'კომპანია', 'საკონტაქტო პირი', 'პოზიცია', 'ტელეფონი', 'შედეგი', 'აქტიური ვაკანსია', 'წყაროები', 'გაგზავნილი CV', 'შემდეგი ნაბიჯი', 'შენიშვნა'];
-  const lines = [headers, ...rows.map((row) => [
-    row.email, row.company, row.contactName, row.contactRole, row.phone, row.outcome,
-    row.activeJobsCount, row.sources.join(', '), row.sentCvs, row.nextStep, row.note,
-  ])].map((row) => row.map(escapeCell).join(','));
+  const headers = [
+    'ელფოსტა',
+    'განმთავსებელი',
+    'ტიპი',
+    'პრიორიტეტი',
+    'სეგმენტი',
+    'წყაროები',
+    'გამოქვეყნების თარიღი',
+    'აქტიური ვაკანსია',
+    'ნახვა (30დ)',
+    'გაგზავნილი CV',
+    'ტელეფონი',
+    'საკონტაქტო პირი',
+    'პოზიცია',
+    'ზარის შედეგი',
+    'შეთავაზება გაგზავნილია',
+    'შემდეგი ნაბიჯი',
+    'შენიშვნა',
+  ];
+  const lines = [
+    headers,
+    ...rows.map((row) => [
+      row.email,
+      row.company,
+      {
+        company: 'კომპანია',
+        individual: 'კერძო პირი',
+        unknown: 'დაუზუსტებელი',
+      }[row.entityType],
+      row.tier,
+      row.segment,
+      row.sources.join(', '),
+      row.latestDatePosted,
+      row.activeJobsCount,
+      row.views30d,
+      row.sentCvs,
+      row.phone,
+      row.contactName,
+      row.contactRole,
+      row.outcome,
+      row.emailOutreachSentAt,
+      row.nextStep,
+      row.note,
+    ]),
+  ].map((row) => row.map(escapeCell).join(','));
   return `\uFEFF${lines.join('\r\n')}\r\n`;
 }

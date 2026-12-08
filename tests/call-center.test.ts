@@ -1,7 +1,18 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
+  CALL_EMAIL_SEGMENTS,
+  callEmailFiltersSchema,
+  emailRowMatchesQuery,
   CALL_OUTCOMES,
+  hasCallActivity,
+  isLeadNewCallable,
+  isLeadWorkPending,
+  leadMatchesDateFilter,
+  leadMatchesFollowupFilter,
+  isFollowupDueTomorrow,
+  leadMatchesPreset,
+  leadMatchesTier,
   buildCallEmailSegments,
   callEmailLeadsToCsv,
   CLOSED_OUTCOMES,
@@ -21,6 +32,9 @@ import {
   type CallLeadItem,
 } from '../lib/call-center';
 const work = (patch: Partial<CallLeadWork> = {}): CallLeadWork => ({
+  emailOutreachSentAt: null,
+  emailOutreachSentBy: '',
+  emailOutreachCount: 0,
   employerKey: 'test-company',
   assignedOperatorId: null,
   assignedActorLabel: 'test-operator',
@@ -50,11 +64,22 @@ const work = (patch: Partial<CallLeadWork> = {}): CallLeadWork => ({
 const lead = (patch: Partial<CallLeadItem> = {}): CallLeadItem => ({
   employerKey: 'test-company',
   company: 'test-company',
+  entityType: 'company',
+  contactChannel: 'phone_only',
+  score: 0,
+  tier: 'D — დაბალი',
+  segment: 'სტანდარტული კომერციული',
+  views30d: 0,
+  actions30d: 0,
+  paidInvoices: 0,
+  categories: [],
+  sourceLabels: [],
+  duplicatePhoneContacted: false,
   paidBoardNames: [],
   cities: [],
   hasCompanyAccount: false,
   directSubmissionsCount: 0,
-  phones: [],
+  phones: ['555112233'],
   emails: [],
   sources: [],
   vacancies: [],
@@ -272,13 +297,15 @@ void test('work schema trims optional contact and rejection fields and enforces 
 void test('claim-next schema defaults filters and rejects non-boolean inputs', () => {
   assert.deepEqual(claimNextLeadSchema.parse({}), {
     recentOnly: false,
-    phoneOnly: false,
+    phoneOnly: true,
+    dateFilter: 'all', source: 'all', entityType: 'all', preset: 'all', tier: 'all',
   });
   for (const recentOnly of [false, true]) {
     for (const phoneOnly of [false, true]) {
       assert.deepEqual(claimNextLeadSchema.parse({ recentOnly, phoneOnly }), {
         recentOnly,
         phoneOnly,
+        dateFilter: 'all', source: 'all', entityType: 'all', preset: 'all', tier: 'all',
       });
     }
   }
@@ -289,23 +316,24 @@ void test('claim-next schema defaults filters and rejects non-boolean inputs', (
   }
 });
 
-void test('email segments classify eligible leads and count all five segments', () => {
+void test('email segments classify eligible leads and count all eight segments', () => {
   const fixtures = [
     lead({ employerKey: 'presentation', emails: ['presentation@examplecorp.ge'], work: work({ outcome: 'პრეზენტაცია უნდა' }) }),
     lead({ employerKey: 'interested', emails: ['interested@examplecorp.ge'], work: work({ outcome: 'დაინტერესდა' }) }),
     lead({ employerKey: 'no-answer', emails: ['no-answer@examplecorp.ge'], work: work({ outcome: 'არ უპასუხა' }) }),
     lead({ employerKey: 'new', emails: ['new@examplecorp.ge'] }),
-    lead({ employerKey: 'pending', emails: ['pending@examplecorp.ge'], work: work() }),
+    lead({ employerKey: 'pending', emails: ['pending@examplecorp.ge'], score: 55, segment: 'CV გაგზავნილი (JOBX)', phones: [], contactChannel: 'email_only', work: work({ assignedOperatorId: 'operator' }) }),
     lead({ employerKey: 'empty' }),
     lead({ employerKey: 'invalid', emails: ['bad-email', 'noreply@jobx.ge'] }),
   ];
   const result = buildCallEmailSegments(fixtures);
   assert.deepEqual(result.counts, {
-    all_eligible: 5, presentation: 1, interested: 1, no_answer: 1, new_with_email: 1,
+    all_eligible: 5, hot_email: 1, warm_cv_email: 1, email_only: 1, presentation: 1, interested: 1, no_answer: 1, new_with_email: 1,
   });
   assert.deepEqual(result.bySegment.all_eligible.map((row) => row.employerKey).sort(),
     ['interested', 'new', 'no-answer', 'pending', 'presentation']);
   for (const [segment, key] of [
+    ['hot_email', 'pending'], ['warm_cv_email', 'pending'], ['email_only', 'pending'],
     ['presentation', 'presentation'], ['interested', 'interested'],
     ['no_answer', 'no-answer'], ['new_with_email', 'new'],
   ] as const) {
@@ -338,7 +366,7 @@ void test('email exports exclude DNC, rejected outcomes and all suppression iden
   });
   assert.deepEqual(result.bySegment.all_eligible.map((row) => row.employerKey), ['eligible']);
   assert.deepEqual(result.counts, {
-    all_eligible: 1, presentation: 0, interested: 0, no_answer: 0, new_with_email: 1,
+    all_eligible: 1, hot_email: 0, warm_cv_email: 0, email_only: 0, presentation: 0, interested: 0, no_answer: 0, new_with_email: 1,
   });
   assert.equal(result.excludedDncOrRejected, 3);
   assert.equal(result.excludedSuppressed, 3);
@@ -366,7 +394,7 @@ void test('contact email takes precedence and shared addresses deduplicate acros
 
 void test('email CSV has UTF-8 BOM, CRLF, source header and formula-safe cells', () => {
   const { bySegment } = buildCallEmailSegments([lead({
-    company: '=CMD', emails: ['hr@examplecorp.ge'], sources: ['jobs.ge', 'hr.ge'],
+    company: '=CMD', emails: ['hr@examplecorp.ge'], sources: ['jobs', 'hr'], sourceLabels: ['jobs.ge', 'hr.ge'],
     work: work({ contactName: '+1', contactRole: '-2', nextStep: '@SUM', note: 'ტექსტი, "ციტატა"' }),
   })]);
   const csv = callEmailLeadsToCsv(bySegment.all_eligible);
@@ -375,7 +403,7 @@ void test('email CSV has UTF-8 BOM, CRLF, source header and formula-safe cells',
   assert.ok(csv.endsWith('\r\n'));
   assert.equal(csv.replaceAll('\r\n', '').includes('\n'), false);
   const [header, row, trailing] = csv.slice(1).split('\r\n');
-  assert.ok(header.split(',').includes('წყაროები'));
+  assert.deepEqual(header.split(','), ['ელფოსტა', 'განმთავსებელი', 'ტიპი', 'პრიორიტეტი', 'სეგმენტი', 'წყაროები', 'გამოქვეყნების თარიღი', 'აქტიური ვაკანსია', 'ნახვა (30დ)', 'გაგზავნილი CV', 'ტელეფონი', 'საკონტაქტო პირი', 'პოზიცია', 'ზარის შედეგი', 'შეთავაზება გაგზავნილია', 'შემდეგი ნაბიჯი', 'შენიშვნა']);
   assert.ok(!header.includes('იხდის'));
   for (const value of ['=CMD', '+1', '-2', '@SUM']) {
     assert.ok(row.split(',').includes(`'${value}`), value);
@@ -384,4 +412,160 @@ void test('email CSV has UTF-8 BOM, CRLF, source header and formula-safe cells',
   assert.ok(row.includes('"jobs.ge, hr.ge"'));
   assert.ok(row.includes('"ტექსტი, ""ციტატა"""'));
   assert.equal(trailing, '');
+});
+
+void test('phone-less leads stay in the full database but never enter the new call queue', () => {
+  for (const contactChannel of ['email_only', 'none'] as const) {
+    const item = lead({ phones: [], contactChannel, emails: contactChannel === 'email_only' ? ['hr@examplecorp.ge'] : [] });
+    assert.equal(isLeadNewCallable(item), false);
+    assert.equal(leadMatchesTab(item, 'new'), false);
+    assert.equal(leadMatchesTab(item, 'all'), true);
+  }
+});
+
+void test('email outreach alone does not count as call activity or pending work', () => {
+  const emailWork = work({ emailOutreachSentAt: '2026-12-08T08:00:00Z', emailOutreachSentBy: 'ნინო', emailOutreachCount: 1 });
+  assert.equal(hasCallActivity(emailWork), false);
+  assert.equal(isLeadWorkPending(emailWork), false);
+  assert.equal(leadMatchesTab(lead({ work: emailWork }), 'working'), false);
+  assert.equal(isLeadNewCallable(lead({ work: emailWork })), true);
+  assert.equal(leadMatchesTab(lead({ work: emailWork }), 'new'), true);
+  for (const patch of [{ outcome: 'არ უპასუხა' as const }, { assignedOperatorId: 'op' }, { lastCallAt: '2026-12-08T08:00:00Z' }]) {
+    assert.equal(hasCallActivity(work({ ...emailWork, ...patch })), true);
+  }
+});
+
+void test('publication filters use Tbilisi midnight and inclusive seven calendar days', () => {
+  const now = new Date('2026-12-08T20:30:00Z'); // December 9 in Tbilisi
+  for (const [published, today, yesterday, last7d] of [
+    ['2026-12-08T20:00:00Z', true, false, true],
+    ['2026-12-08T19:59:59Z', false, true, true],
+    ['2026-12-02T20:00:00Z', false, false, true],
+    ['2026-12-02T19:59:59Z', false, false, false],
+    ['2026-12-09T20:00:00Z', false, false, false],
+  ] as const) {
+    const item = lead({ latestPublishedAt: published });
+    assert.equal(leadMatchesDateFilter(item, 'today', now), today);
+    assert.equal(leadMatchesDateFilter(item, 'yesterday', now), yesterday);
+    assert.equal(leadMatchesDateFilter(item, 'last7d', now), last7d);
+    assert.equal(leadMatchesDateFilter(item, 'all', now), true);
+  }
+  assert.equal(leadMatchesDateFilter(lead(), 'today', now), false);
+  assert.equal(leadMatchesDateFilter(lead(), 'all', now), true);
+  assert.equal(leadMatchesDateFilter(lead({ latestDatePosted: '2026-12-09', latestPublishedAt: '2026-12-01T00:00:00Z' }), 'today', now), true);
+});
+
+void test('followup filters distinguish overdue, today and tomorrow in Tbilisi', () => {
+  const now = new Date('2026-12-08T20:30:00Z');
+  for (const [followupAt, overdue, today, tomorrow] of [
+    ['2026-12-08T19:59:59Z', true, false, false],
+    ['2026-12-08T20:29:59Z', true, true, false],
+    ['2026-12-08T20:30:00Z', false, true, false],
+    ['2026-12-09T20:00:00Z', false, false, true],
+    ['2026-12-10T20:00:00Z', false, false, false],
+  ] as const) {
+    const item = work({ followupAt });
+    assert.equal(leadMatchesFollowupFilter(item, 'overdue', now), overdue);
+    assert.equal(leadMatchesFollowupFilter(item, 'today', now), today);
+    assert.equal(leadMatchesFollowupFilter(item, 'tomorrow', now), tomorrow);
+    assert.equal(isFollowupDueTomorrow(item, now), tomorrow);
+    assert.equal(leadMatchesFollowupFilter(item, 'all', now), true);
+  }
+  for (const item of [null, work(), work({ status: 'closed', followupAt: '2026-12-09T20:00:00Z' })]) {
+    for (const filter of ['all', 'overdue', 'today', 'tomorrow'] as const)
+      assert.equal(leadMatchesFollowupFilter(item, filter, now), false);
+    assert.equal(isFollowupDueTomorrow(item, now), false);
+  }
+});
+
+void test('sales presets and tiers do not depend on call outcomes', () => {
+  const sme = lead({ activeJobsCount: 2, score: 55 });
+  assert.equal(leadMatchesPreset(sme, 'quick_sme'), true);
+  for (const patch of [{ activeJobsCount: 1 }, { activeJobsCount: 16 }, { score: 54 }, { entityType: 'individual' as const }, { phones: ['0322123456'] }])
+    assert.equal(leadMatchesPreset({ ...sme, ...patch }, 'quick_sme'), false);
+  assert.equal(leadMatchesPreset({ ...sme, activeJobsCount: 15 }, 'quick_sme'), true);
+  for (const segment of ['არსებული კლიენტი', 'თბილი ლიდი (JOBX)', 'CV გაგზავნილი (JOBX)'] as const)
+    assert.equal(leadMatchesPreset(lead({ segment }), 'warm_cv'), true);
+  assert.equal(leadMatchesPreset(sme, 'warm_cv'), false);
+  assert.equal(leadMatchesPreset(lead({ score: 69 }), 'hot'), false);
+  assert.equal(leadMatchesPreset(lead({ score: 70 }), 'hot'), true);
+  assert.equal(leadMatchesPreset(lead(), 'all'), true);
+  for (const tier of ['A — ცხელი', 'B — მაღალი', 'C — საშუალო', 'D — დაბალი'] as const) {
+    assert.equal(leadMatchesTier(lead({ tier }), tier), true);
+    assert.equal(leadMatchesTier(lead({ tier }), tier[0]), true);
+    assert.equal(leadMatchesTier(lead({ tier }), 'all'), true);
+    assert.equal(leadMatchesTier(lead({ tier }), tier[0] === 'A' ? 'B' : 'A'), false);
+  }
+});
+
+void test('duplicate phone warnings carry the other company call history and DNC', () => {
+  const lastCallAt = '2026-12-08T08:00:00Z';
+  const result = computePhoneDuplicates([
+    lead(), lead({ employerKey: 'other', company: 'სხვა', work: work({ outcome: 'აღარ დავუკავშირდეთ', assignedActorLabel: 'ნინო', lastCallAt, doNotContact: true }) }),
+  ]);
+  assert.deepEqual(result.get('test-company'), [{ employerKey: 'other', company: 'სხვა', phone: '555112233', outcome: 'აღარ დავუკავშირდეთ', assignedActorLabel: 'ნინო', lastCallAt, doNotContact: true }]);
+  assert.equal(result.get('other')?.[0].outcome, null);
+  assert.equal(result.get('other')?.[0].doNotContact, false);
+});
+
+void test('email source, date, entity, tier and sent-status filters compose', () => {
+  const fixtures = [
+    lead({ employerKey: 'sent', emails: ['sent@examplecorp.ge'], sources: ['jobs'], sourceLabels: ['jobs.ge'], latestDatePosted: '2026-12-09', tier: 'A — ცხელი', work: work({ emailOutreachSentAt: '2026-12-08T21:00:00Z' }) }),
+    lead({ employerKey: 'unsent', emails: ['unsent@examplecorp.ge'], sources: ['joob'], latestDatePosted: '2026-12-08', entityType: 'unknown' }),
+  ];
+  const options = { now: new Date('2026-12-08T22:00:00Z') };
+  for (const filter of [{ source: 'jobs' }, { source: 'jobs.ge' }, { dateFilter: 'today' as const }, { entityType: 'company' as const }, { tier: 'A' as const }, { emailStatus: 'sent' as const }])
+    assert.deepEqual(buildCallEmailSegments(fixtures, { ...options, ...filter }).bySegment.all_eligible.map((r) => r.employerKey), ['sent']);
+  for (const filter of [{ source: 'joob' }, { dateFilter: 'yesterday' as const }, { entityType: 'unknown' as const }, { emailStatus: 'unsent' as const }])
+    assert.deepEqual(buildCallEmailSegments(fixtures, { ...options, ...filter }).bySegment.all_eligible.map((r) => r.employerKey), ['unsent']);
+  assert.equal(buildCallEmailSegments(fixtures, { ...options, emailStatus: 'all' }).counts.all_eligible, 2);
+  assert.equal(buildCallEmailSegments(fixtures, { ...options, source: 'jobs', emailStatus: 'unsent' }).counts.all_eligible, 0);
+});
+
+void test('email query schema defaults, trims and limits query length', () => {
+  assert.equal(callEmailFiltersSchema.parse({}).q, '');
+  assert.equal(callEmailFiltersSchema.parse({ q: '  კომპანია  ' }).q, 'კომპანია');
+  assert.equal(callEmailFiltersSchema.parse({ q: ' '.repeat(5) }).q, '');
+  assert.equal(callEmailFiltersSchema.parse({ q: 'x'.repeat(200) }).q.length, 200);
+  for (const q of ['x'.repeat(201), null, 123]) {
+    assert.equal(callEmailFiltersSchema.safeParse({ q }).success, false);
+  }
+});
+
+void test('email query matches company, email, contact name, role and phone', () => {
+  const row = { company: 'ქართული კომპანია', email: 'HR@ExampleCorp.ge', contactName: 'ნინო ბერიძე', contactRole: 'მენეჯერი', phone: '+995 555 123456' };
+  for (const query of ['', '   ', ' ქართული ', 'hr@examplecorp.GE', 'ნინო', 'მენეჯერი', '555 123456']) {
+    assert.equal(emailRowMatchesQuery(row, query), true, query);
+  }
+  assert.equal(emailRowMatchesQuery(row, 'არარსებული'), false);
+});
+
+void test('email query filters each deduplicated segment exactly like client rows and CSV', () => {
+  const fixtures = [
+    lead({ employerKey: 'winner', company: 'ქართული კომპანია', score: 55, segment: 'CV გაგზავნილი (JOBX)', phones: [], work: work({ contactEmail: 'shared@examplecorp.ge', contactName: 'ნინო', contactRole: 'მენეჯერი', extraPhone: '555123456', outcome: 'პრეზენტაცია უნდა' }) }),
+    lead({ employerKey: 'duplicate', company: 'დუბლიკატისსახელი', emails: ['shared@examplecorp.ge'], score: 55, segment: 'CV გაგზავნილი (JOBX)', phones: [], work: work({ contactName: 'დუბლიკატისკონტაქტი', outcome: 'პრეზენტაცია უნდა' }) }),
+    lead({ employerKey: 'other', company: 'სხვა კომპანია', emails: ['other@examplecorp.ge'] }),
+    lead({ employerKey: 'interested', emails: ['interested@examplecorp.ge'], work: work({ outcome: 'დაინტერესდა' }) }),
+    lead({ employerKey: 'no-answer', emails: ['no-answer@examplecorp.ge'], work: work({ outcome: 'არ უპასუხა' }) }),
+  ];
+  for (const leads of [fixtures, [...fixtures].reverse()]) {
+    const original = buildCallEmailSegments(leads);
+    for (const q of ['', '   ', 'ქართული', ' SHARED@ExampleCorp.ge ', 'ნინო', 'მენეჯერი', '555123456', 'დუბლიკატისსახელი', 'დუბლიკატისკონტაქტი', 'არარსებული']) {
+      const filtered = buildCallEmailSegments(leads, { q });
+      for (const segment of CALL_EMAIL_SEGMENTS) {
+        const expected = original.bySegment[segment].filter(row => emailRowMatchesQuery(row, q));
+        assert.deepEqual(filtered.bySegment[segment], expected, `${segment}: ${q}`);
+        assert.equal(filtered.counts[segment], expected.length);
+      }
+    }
+    assert.equal(buildCallEmailSegments(leads, { q: 'დუბლიკატისსახელი' }).counts.all_eligible, 0);
+    const csv = callEmailLeadsToCsv(buildCallEmailSegments(leads, { q: 'ქართული' }).bySegment.all_eligible);
+    assert.equal(csv[0], '\uFEFF');
+    assert.equal(csv.split('\r\n').length, 3);
+    assert.ok(csv.includes('shared@examplecorp.ge'));
+    assert.ok(csv.includes('ქართული კომპანია'));
+    assert.ok(!csv.includes('other@examplecorp.ge'));
+    assert.ok(!csv.includes('დუბლიკატისსახელი'));
+    assert.equal(callEmailLeadsToCsv(buildCallEmailSegments(leads, { q: 'არარსებული' }).bySegment.all_eligible).split('\r\n').length, 2);
+  }
 });

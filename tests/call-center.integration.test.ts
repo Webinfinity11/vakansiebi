@@ -4,6 +4,7 @@ import { randomUUID, randomInt, createHmac } from 'node:crypto';
 import { employerIdentity } from '../lib/employer-identity';
 import {
   leadMatchesTab,
+  isLeadNewCallable,
   normalizePhoneKey,
   offsetTbilisiDate,
   tbilisiDateString,
@@ -14,7 +15,7 @@ void test(
   { skip: process.env.RUN_CALL_CENTER_DB_TESTS !== '1' },
   async (t) => {
     const url = new URL(process.env.DATABASE_URL!);
-    assert.ok(['localhost', '127.0.0.1'].includes(url.hostname));
+    assert.equal(url.href, 'postgresql://localhost:5432/jobx_calls_local');
     assert.equal(url.pathname, '/jobx_calls_local');
     assert.ok(
       process.env.SESSION_SECRET && process.env.SESSION_SECRET.length >= 32,
@@ -25,6 +26,7 @@ void test(
     const { verifySession } = await import('../lib/server/auth');
     const suffix = randomUUID().slice(0, 8),
       prefix = `test-${suffix}`;
+    const fixtureSource = `test-calls-${suffix}`;
     const phoneDigits = String(randomInt(100000, 1000000));
     const phone = `+995 599 ${phoneDigits.slice(0, 2)} ${phoneDigits.slice(2, 4)} ${phoneDigits.slice(4, 6)}`;
     const operatorIds: string[] = [],
@@ -56,12 +58,20 @@ void test(
       'ფოსტა აკრძალული',
       'ფოსტა უარი',
       'ფოსტა ამოღებული',
+      'უკონტაქტო',
+      'უცნობი ერთი',
+      'უცნობი ორი',
+      'ინდივიდუალური',
+      'დუბლიკატი ერთი',
+      'დუბლიკატი ორი',
+      'ფოსტის აღრიცხვა',
+      'სტატისტიკა',
     ].map((x) => `${prefix} ${x}`);
     const identities = names.map((n) => employerIdentity(n, ['jobs'])!);
     const merge = [identities[0], identities[1]].sort();
     const seed = async (
       index: number,
-      opts: { status?: string; deadline?: string; missing?: boolean; phone?: string } = {},
+      opts: { status?: string; deadline?: string; missing?: boolean; phone?: string; company?: string; source?: string; email?: string; datePosted?: string } = {},
     ) => {
       const id = randomUUID();
       jobIds.push(id);
@@ -69,17 +79,21 @@ void test(
       const data = {
         id,
         title: `${prefix} მენეჯერი`,
-        company: names[index],
-        source: 'jobs.ge',
+        company: opts.company ?? names[index],
+        source: opts.source ?? 'jobs.ge',
         city: 'თბილისი',
-        description: `ლოკალური შემოწმება. ტელეფონი: ${opts.phone ?? phone}`,
-        datePosted: tbilisiDateString(),
+        description: `ლოკალური შემოწმება. ტელეფონი: ${opts.phone ?? phone}. ${opts.email ?? ''}`,
+        datePosted: opts.datePosted ?? tbilisiDateString(),
         deadline: opts.deadline ?? offsetTbilisiDate(30),
         url: `https://example.invalid/${prefix}/${id}`,
       };
       await db().query(
         'INSERT INTO jobs(id,fingerprint,status,draft,published,published_at) VALUES($1,$2,$3,$4,$4,now())',
         [id, `${prefix}-${id}`, opts.status ?? 'published', data],
+      );
+      await db().query(
+        'INSERT INTO source_items(id,source_id,external_id,url,job_id,missing_since) VALUES($1,$2,$3,$4,$5,$6)',
+        [randomUUID(), fixtureSource, `${prefix}-${id}`, data.url, id, opts.missing ? new Date() : null],
       );
       if (opts.missing)
         await db().query(
@@ -88,6 +102,7 @@ void test(
         );
     };
     try {
+      await db().query('INSERT INTO sources(id,name,enabled,auto_enabled) VALUES($1,$2,false,false)', [fixtureSource, prefix]);
       await t.test(
         'temporary password gate, rotation, rate limit accounting and admin isolation',
         async () => {
@@ -241,11 +256,12 @@ void test(
           const key = keys[0];
           assert.ok(key);
           for (const deleted of [false, true]) {
-            if (deleted)
+            if (deleted) {
+              await db().query('DELETE FROM source_items WHERE job_id=ANY($1::uuid[])', [jobIds.slice(0, 3)]);
               await db().query('DELETE FROM jobs WHERE id=ANY($1::uuid[])', [
                 jobIds.slice(0, 3),
               ]);
-            else
+            } else
               await db().query(
                 "UPDATE jobs SET status='archived' WHERE id=ANY($1::uuid[])",
                 [jobIds.slice(0, 3)],
@@ -403,7 +419,7 @@ void test(
       await t.test(
         'concurrent claim-next assigns distinct leads, excludes closed/DNC/owned work and returns null when exhausted',
         async () => {
-          await seed(9);
+          await seed(9, { phone: `+995 568 ${phoneDigits}` });
           await seed(10);
           const foreign = await service.claimCallLead(actors[1].actor, identities[10], { expectedVersion: 0 });
           // Unassign closed and DNC fixtures so ownership cannot mask exclusion bugs.
@@ -418,18 +434,8 @@ void test(
           });
           await service.releaseCallLead(actors[0].actor, identities[11], dnc.work!.version);
           await db().query("UPDATE call_leads SET status='in_progress' WHERE employer_key=$1", [identities[11]]);
-          const queue = await service.loadCallQueue(actors[0].actor);
-          // Never claim unrelated local demo data: this scenario needs a dedicated fixture-only queue.
-          const available = queue.leads.filter((l) => l.activeJobsCount > 0 &&
-            (!l.work || (!l.work.assignedOperatorId && !l.work.assignedIsAdmin &&
-              l.work.status !== 'closed' && !l.work.doNotContact)));
-          assert.deepEqual(
-            available.map((l) => l.employerKey).sort(),
-            [identities[8], identities[9]].sort(),
-            'Use an isolated jobx_calls_local queue without unrelated unassigned leads',
-          );
           const claimed = await Promise.all(actors.map(({ actor }) =>
-            service.claimNextCallLead(actor, { recentOnly: true, phoneOnly: true }),
+            service.claimNextCallLead(actor, { recentOnly: true, phoneOnly: true, source: fixtureSource }),
           ));
           assert.ok(claimed[0]);
           assert.ok(claimed[1]);
@@ -441,7 +447,7 @@ void test(
             assert.equal(persisted.work!.assignedOperatorId, actors[index].actor.id);
           }
           for (const { actor } of actors) {
-            assert.equal(await service.claimNextCallLead(actor), null);
+            assert.equal(await service.claimNextCallLead(actor, { source: fixtureSource }), null);
           }
           const untouched = await service.getCallLeadDetail(actors[1].actor, identities[10]);
           assert.equal(untouched.work!.assignedOperatorId, actors[1].actor.id);
@@ -499,18 +505,19 @@ void test(
               ...(index === 14 ? { doNotContact: true } : { outcome: 'უარი', rejectionReason: 'ძვირია' }),
             });
           }
-          // Suppress only after work exists: the queue retains that history, but exports must not.
+          // Suppress after work exists: durable history stays in DB; queues and exports exclude it.
           await db().query(
             'INSERT INTO employer_suppressions(id,company_keys,reason,actor,active) VALUES($1,$2,$3,$4,true)',
             [emailSuppressionId, [identities[16]], prefix, prefix],
           );
           const queue = await service.loadCallQueue(actor);
-          assert.ok(queue.leads.some((item) => item.employerKey === identities[16] && item.work));
+          assert.ok(!queue.leads.some((item) => item.employerKey === identities[16]));
+          assert.equal((await db().query('SELECT count(*)::int n FROM call_leads WHERE employer_key=$1', [identities[16]])).rows[0].n, 1);
           for (const segment of ['presentation', 'all_eligible'] as const) {
             const result = await service.loadAdminCallEmails(segment);
             assert.equal(result.segment, segment);
             assert.equal(result.counts[segment], result.rows.length);
-            const own = result.rows.filter((row) => row.company.startsWith(prefix));
+            const own = result.rows.filter((row) => identities.slice(12, 17).includes(row.employerKey));
             assert.equal(own.length, 1);
             assert.equal(own[0].email, 'hr.offer@examplecorp.ge');
             assert.ok([identities[12], identities[13]].includes(own[0].employerKey));
@@ -521,9 +528,130 @@ void test(
               assert.ok(!result.rows.some((row) => row.email === `${prefix}-${index}@examplecorp.ge`));
             }
           }
-          await assert.rejects(service.loadAdminCallEmails('invalid-segment'), status(400));
+          await assert.rejects(service.loadAdminCallEmails('invalid-segment'), { name: 'ZodError' });
         },
       );
+      await t.test('contactless companies remain visible but cannot be claimed', async () => {
+        const actor = actors[0].actor;
+        const before = await service.loadCallQueue(actor);
+        await seed(17, { phone: '' });
+        const queue = await service.loadCallQueue(actor);
+        const item = queue.leads.find((l) => l.employerKey === identities[17]);
+        assert.ok(item);
+        assert.equal(item.contactChannel, 'none');
+        assert.equal(item.entityType, 'company');
+        assert.equal(isLeadNewCallable(item), false);
+        assert.equal(queue.counts.new, before.counts.new);
+        assert.equal(queue.counts.all, before.counts.all + 1);
+        assert.equal(await service.claimNextCallLead(actor, { source: fixtureSource }), null);
+      });
+      await t.test('unnamed joob and gancxadebebi jobs merge by phone; sole proprietors are individuals', async () => {
+        const actor = actors[0].actor;
+        const unknownPhone = `+995 571 ${phoneDigits}`;
+        const unknownKey = 'indiv:phone:' + normalizePhoneKey(unknownPhone);
+        keys.push(unknownKey);
+        const resumesBefore = (await db().query('SELECT count(*)::int n FROM resumes')).rows[0].n;
+        await seed(18, { company: '', source: 'joob.ge', phone: unknownPhone });
+        await seed(19, { company: '', source: 'gancxadebebi.ge', phone: unknownPhone });
+        const individualName = `ი/მ ${prefix} ნინო`;
+        const individualKey = employerIdentity(individualName, ['jobs'])!;
+        keys.push(individualKey);
+        await seed(20, { company: individualName, phone: `+995 574 ${phoneDigits}` });
+        const queue = await service.loadCallQueue(actor);
+        const unknown = queue.leads.filter((l) => l.employerKey === unknownKey);
+        assert.equal(unknown.length, 1);
+        assert.equal(unknown[0].entityType, 'unknown');
+        assert.equal(unknown[0].totalJobsCount, 2);
+        assert.ok(unknown[0].sources.includes('joob'));
+        assert.ok(unknown[0].sources.includes('gancxadebebi'));
+        assert.ok(unknown[0].vacancies.every((v) => jobIds.includes(v.id)));
+        assert.equal(queue.leads.find((l) => l.employerKey === individualKey)?.entityType, 'individual');
+        assert.equal((await db().query('SELECT count(*)::int n FROM resumes')).rows[0].n, resumesBefore);
+        // Claim these fixtures now so subsequent fixture-only exhaustion checks remain meaningful.
+        await service.claimCallLead(actor, unknownKey, { expectedVersion: 0 });
+        await service.claimCallLead(actor, individualKey, { expectedVersion: 0 });
+      });
+      await t.test('shared phone exposes call history and prevents another DNC claim', async () => {
+        const actor = actors[0].actor;
+        const shared = `+995 579 ${phoneDigits}`;
+        await seed(21, { phone: shared });
+        await seed(22, { phone: shared });
+        let first = await service.claimCallLead(actor, identities[21], { expectedVersion: 0 });
+        first = await service.saveCallLeadWork(actor, identities[21], {
+          expectedVersion: first.work!.version, outcome: 'აღარ დავუკავშირდეთ',
+        });
+        const other = await service.getCallLeadDetail(actor, identities[22]);
+        assert.equal(other.duplicatePhoneContacted, true);
+        const duplicate = other.duplicatePhoneCompanies.find((d) => d.employerKey === identities[21]);
+        assert.ok(duplicate);
+        assert.equal(duplicate.outcome, 'აღარ დავუკავშირდეთ');
+        assert.equal(duplicate.doNotContact, true);
+        assert.equal(duplicate.assignedActorLabel, actor.displayName);
+        assert.equal(duplicate.lastCallAt, first.work!.lastCallAt);
+        assert.equal(await service.claimNextCallLead(actor, { source: fixtureSource }), null);
+        assert.equal((await service.getCallLeadDetail(actor, identities[22])).work, null);
+      });
+      await t.test('email outreach writes history without removing callable leads and supports filtered exports', async () => {
+        const actor = actors[0].actor;
+        const key = identities[23];
+        await seed(23, { phone: `+995 595 ${phoneDigits}`, email: `${prefix}-outreach@examplecorp.ge` });
+        const rows = async (options: Parameters<typeof service.loadCallEmails>[1]) =>
+          (await service.loadCallEmails(actor, { source: fixtureSource, ...options })).rows.filter((r) => r.employerKey === key);
+        assert.equal(isLeadNewCallable(await service.getCallLeadDetail(actor, key)), true);
+        assert.equal((await rows({ emailStatus: 'unsent', dateFilter: 'today', entityType: 'company' })).length, 1);
+        assert.equal((await rows({ emailStatus: 'sent' })).length, 0);
+        const queryResult = await service.loadCallEmails(actor, { source: fixtureSource, q: `  ${prefix.toUpperCase()}-OUTREACH@EXAMPLECORP.GE  ` });
+        assert.deepEqual(queryResult.rows.map(row => row.employerKey), [key]);
+        assert.equal(queryResult.counts.all_eligible, 1);
+        const noMatch = await service.loadCallEmails(actor, { source: fixtureSource, q: `${prefix}-არარსებულისიტყვა` });
+        assert.deepEqual(noMatch.rows, []);
+        assert.ok(Object.values(noMatch.counts).every(count => count === 0));
+
+        assert.equal((await rows({ source: `${fixtureSource}-missing` })).length, 0);
+        assert.equal((await rows({ dateFilter: 'yesterday' })).length, 0);
+        assert.equal((await rows({ entityType: 'unknown' })).length, 0);
+        for (const [sent, count] of [[true, 1], [false, 1], [true, 2]] as const) {
+          await service.markCallEmailOutreach(actor, { employerKeys: [key], sent });
+          const item = await service.getCallLeadDetail(actor, key);
+          assert.equal(isLeadNewCallable(item), true);
+          assert.equal(leadMatchesTab(item, 'working'), false);
+          assert.equal(!!item.work!.emailOutreachSentAt, sent);
+          assert.equal(item.work!.emailOutreachSentBy, sent ? actor.displayName : '');
+          assert.equal(item.work!.emailOutreachCount, count);
+          const persisted = (await db().query('SELECT email_outreach_sent_at,email_outreach_sent_by,email_outreach_count FROM call_leads WHERE employer_key=$1', [key])).rows[0];
+          assert.equal(!!persisted.email_outreach_sent_at, sent);
+          assert.equal(persisted.email_outreach_sent_by, sent ? actor.displayName : '');
+          assert.equal(persisted.email_outreach_count, count);
+          assert.equal((await rows({ emailStatus: 'sent' })).length, sent ? 1 : 0);
+          assert.equal((await rows({ emailStatus: 'unsent' })).length, sent ? 0 : 1);
+          assert.equal((await rows({ emailStatus: 'all' })).length, 1);
+        }
+        const events = (await service.getCallLeadDetail(actor, key)).events.filter((e) => e.eventType === 'email_outreach_marked');
+        assert.equal(events.length, 3);
+        assert.equal(events.filter((e) => e.meta.sent === true).length, 2);
+        assert.equal(events.filter((e) => e.meta.sent === false).length, 1);
+        const claimed = await service.claimNextCallLead(actor, { source: fixtureSource });
+        assert.equal(claimed?.employerKey, key);
+      });
+      await t.test('operator daily statistics count calls, answers, interest, wins and due callbacks', async () => {
+        const actor = actors[0].actor;
+        const stats = async () => (await service.loadAdminCallsOverview()).operatorStats.find((r) => r.id === actor.id)!;
+        const before = await stats();
+        await seed(24, { phone: `+995 597 ${phoneDigits}` });
+        let item = await service.claimCallLead(actor, identities[24], { expectedVersion: 0 });
+        for (const outcome of ['არ უპასუხა', 'დაინტერესდა', 'შეკვეთა / დათანხმდა', 'გადასარეკია'] as const) {
+          item = await service.saveCallLeadWork(actor, identities[24], {
+            expectedVersion: item.work!.version, outcome,
+            ...(outcome === 'გადასარეკია' ? { followupAt: new Date(Date.now() - 60000).toISOString() } : {}),
+          });
+        }
+        const after = await stats();
+        assert.equal(after.callsToday, before.callsToday + 4);
+        assert.equal(after.answeredToday, before.answeredToday + 3);
+        assert.equal(after.interestedToday, before.interestedToday + 1);
+        assert.equal(after.wonToday, before.wonToday + 1);
+        assert.equal(after.callbacksDue, before.callbacksDue + 1);
+      });
       await t.test(
         'disabling operator immediately revokes existing session',
         async () => {
@@ -553,6 +681,7 @@ void test(
         [jobIds],
       );
       await db().query('DELETE FROM jobs WHERE id=ANY($1::uuid[])', [jobIds]);
+      await db().query('DELETE FROM sources WHERE id=$1', [fixtureSource]);
       await db().query(
         'DELETE FROM employer_decisions WHERE a=$1 AND b=$2',
         merge,

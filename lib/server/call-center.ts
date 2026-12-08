@@ -9,10 +9,12 @@ import {
 import { companyKey } from '../company-key';
 import {
   employerIdentity,
+  personalName,
   employerKey,
   mergedIdentities,
 } from '../employer-identity';
 import {
+  scoreSalesLead,
   extractContactsFromJob,
   isUsableLeadEmail,
   normalizeGeorgianPhone,
@@ -28,7 +30,17 @@ import {
 import { vacancyUrl } from '../seo';
 import {
   CLOSED_OUTCOMES,
-  CALL_EMAIL_SEGMENTS,
+  callEmailFiltersSchema,
+  markEmailOutreachSchema,
+  hasCallActivity,
+  isLeadNewCallable,
+  isFollowupDueTomorrow,
+  leadMatchesDateFilter,
+  leadMatchesPreset,
+  leadMatchesTier,
+  normalizePhoneKey,
+  type CallLeadEntityType,
+  type CallEmailFilters,
   buildCallEmailSegments,
   type CallEmailSegment,
   type AdminCallEmailsResponse,
@@ -62,7 +74,7 @@ import {
 const operatorColumns =
   'id,username,display_name,role,enabled,must_change_password,last_login_at,version,created_at';
 const workColumns =
-  'employer_key,assigned_operator_id,assigned_actor_label,assigned_is_admin,claimed_at,status,outcome,rejection_reason,attempt_count,no_answer_count,contact_name,contact_role,contact_email,extra_phone,next_step,followup_at,note,is_urgent,do_not_contact,last_call_at,version,updated_by,created_at,updated_at';
+  'employer_key,assigned_operator_id,assigned_actor_label,assigned_is_admin,claimed_at,status,outcome,rejection_reason,attempt_count,no_answer_count,contact_name,contact_role,contact_email,extra_phone,next_step,followup_at,note,is_urgent,do_not_contact,last_call_at,email_outreach_sent_at,email_outreach_sent_by,email_outreach_count,version,updated_by,created_at,updated_at';
 function camel<T>(row: Record<string, unknown>): T {
   return Object.fromEntries(
     Object.entries(row).map(([key, value]) => [
@@ -113,6 +125,8 @@ type JobRow = {
   published_at: Date | null;
   source_ids: string[] | null;
   has_live_source: boolean | null;
+  category: string;
+  created_at: Date;
 };
 type StoredLead = CallLeadWork & {
   companyNameSnapshot: string;
@@ -139,9 +153,11 @@ export async function loadCallQueue(
     events,
     operators,
     settingsRows,
+    analytics,
+    invoices,
   ] = await Promise.all([
     db().query<JobRow>(
-      `SELECT j.id,j.status,j.published,j.draft,COALESCE(j.published_at,j.created_at) AS published_at,s.source_ids,s.has_live_source FROM jobs j LEFT JOIN (SELECT job_id,array_agg(DISTINCT source_id) source_ids,bool_or(missing_since IS NULL) has_live_source FROM source_items WHERE job_id IS NOT NULL GROUP BY job_id) s ON s.job_id=j.id WHERE j.status IN ('published','archived') AND btrim(COALESCE(j.published->>'company',j.draft->>'company',''))<>''`,
+      `SELECT j.id,j.status,j.published,j.draft,COALESCE(j.published->>'category',j.draft->>'category','') AS category,j.created_at,COALESCE(j.published_at,j.created_at) AS published_at,s.source_ids,s.has_live_source FROM jobs j LEFT JOIN (SELECT job_id,array_agg(DISTINCT source_id) source_ids,bool_or(missing_since IS NULL) has_live_source FROM source_items WHERE job_id IS NOT NULL GROUP BY job_id) s ON s.job_id=j.id WHERE j.status IN ('published','archived')`,
     ),
     db().query<{ a: string; b: string }>(
       "SELECT a,b FROM employer_decisions WHERE decision='merge'",
@@ -183,6 +199,60 @@ export async function loadCallQueue(
       `SELECT ${operatorColumns} FROM call_operators ORDER BY display_name`,
     ),
     db().query('SELECT * FROM call_queue_settings WHERE id=1'),
+    db()
+      .query<{
+        job_id: string;
+        views_30d: number;
+        actions_30d: number;
+        views_total: number;
+        actions_total: number;
+      }>(`
+      WITH cutoff AS (
+        SELECT COALESCE(min(created_at)::date, current_date) AS first_event_day
+        FROM analytics_events
+      ),
+      recent AS (
+        SELECT
+          value AS job_id,
+          count(*) FILTER (WHERE kind = 'view')::int AS views_30d,
+          count(*) FILTER (WHERE kind IN ('apply', 'call', 'email', 'outbound'))::int AS actions_30d
+        FROM analytics_events
+        WHERE kind IN ('view', 'apply', 'call', 'email', 'outbound')
+          AND value ~ '^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$'
+        GROUP BY value
+      ),
+      older AS (
+        SELECT
+          d.value AS job_id,
+          COALESCE(sum(d.count) FILTER (WHERE d.kind = 'view'), 0)::int AS views_old,
+          COALESCE(sum(d.count) FILTER (WHERE d.kind IN ('apply', 'call', 'email', 'outbound')), 0)::int AS actions_old
+        FROM analytics_daily d, cutoff c
+        WHERE d.day < c.first_event_day
+          AND d.kind IN ('view', 'apply', 'call', 'email', 'outbound')
+          AND d.value ~ '^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$'
+        GROUP BY d.value
+      )
+      SELECT
+        COALESCE(r.job_id, o.job_id) AS job_id,
+        COALESCE(r.views_30d, 0)::int AS views_30d,
+        COALESCE(r.actions_30d, 0)::int AS actions_30d,
+        (COALESCE(r.views_30d, 0) + COALESCE(o.views_old, 0))::int AS views_total,
+        (COALESCE(r.actions_30d, 0) + COALESCE(o.actions_old, 0))::int AS actions_total
+      FROM recent r
+      FULL OUTER JOIN older o ON o.job_id = r.job_id
+    `)
+      .catch((error: { code?: string }) => {
+        if (error.code === '42P01') return { rows: [] };
+        throw error;
+      }),
+    db()
+      .query<{ job_id: string; paid_count: number }>(
+        "SELECT job_id::text, count(*)::int AS paid_count FROM job_invoices WHERE status='paid' GROUP BY job_id",
+      )
+      .catch((error: { code?: string }) => {
+        if (error.code === '42P01') return { rows: [] };
+        throw error;
+      }),
   ]);
   const settings = camel<CallQueueSettings>(settingsRows.rows[0]);
   const root = mergedIdentities(decisions.rows.map((d) => [d.a, d.b] as const));
@@ -228,7 +298,19 @@ export async function loadCallQueue(
   }
   const swipeByJob = new Map(swipes.rows.map((r) => [r.job_id, r])),
     subByJob = new Map(submissions.rows.map((r) => [r.job_id, r]));
+  const analyticsByJob = new Map(analytics.rows.map((r) => [r.job_id, r]));
+  const invoicesByJob = new Map(
+    invoices.rows.map((r) => [r.job_id, r.paid_count]),
+  );
   type Group = {
+    entityType: CallLeadEntityType;
+    categories: Set<string>;
+    views30d: number;
+    viewsTotal: number;
+    actions30d: number;
+    actionsTotal: number;
+    paidInvoices: number;
+    jobsLast30d: number;
     company: string;
     names: Set<string>;
     phones: Set<string>;
@@ -254,21 +336,88 @@ export async function loadCallQueue(
       'awork.ge': 'awork',
       'myjobs.ge': 'myjobs',
       'joob.ge': 'joob',
+      gancxadebebi: 'gancxadebebi',
+      'dk.ge': 'dk',
+      infobatumi: 'infobatumi',
+      libertybank: 'liberty',
+      mushebi: 'mushebi',
       worknet: 'worknet',
       jobx: 'jobx',
     };
-    const mapped = Object.entries(known).find(([name]) =>
-      source.includes(name),
-    )?.[1];
+    const mapped = Object.entries(known)
+      .sort(([a], [b]) => b.length - a.length)
+      .find(([name]) => source.includes(name))?.[1];
     if (mapped) sources.push(mapped);
+    else if (
+      [
+        'jobs',
+        'hrgov',
+        'hr',
+        'ss',
+        'awork',
+        'myjobs',
+        'joob',
+        'gancxadebebi',
+        'dk',
+        'infobatumi',
+        'worknet',
+        'liberty',
+        'mushebi',
+        'jobx',
+      ].includes(source)
+    )
+      sources.push(source);
     if (subByJob.has(job.id)) sources.push('jobx');
-    const identity = employerIdentity(company, sources, !!data.logoUrl?.trim());
-    if (!identity) continue;
-    const key = root(identity);
+    const swipe = swipeByJob.get(job.id),
+      sub = subByJob.get(job.id);
+    const contacts = extractContactsFromJob({
+      description: data.description,
+      facts: data.facts,
+      applicationLinks: data.applicationLinks,
+      extraEmails: [...(swipe?.recipients ?? []), sub?.notification_email],
+    });
+    const hasLogo = !!data.logoUrl?.trim();
+    const soleProprietor =
+      /(?:^|[^\p{L}\p{N}])ი\s?[/.]\s?მ\.?(?=[^\p{L}\p{N}]|$)/iu.test(company);
+    const explicitIndividual =
+      soleProprietor ||
+      personalName(company, sources, hasLogo) ||
+      /^(კერძო პირი|ფიზიკური პირი|კერძო დამსაქმებელი|private person)$/iu.test(
+        company,
+      );
+    const identity = company
+      ? employerIdentity(company, sources, hasLogo)
+      : null;
+    if (!identity && !contacts.phones.length && !contacts.emails.length)
+      continue;
+    const key = identity
+      ? root(identity)
+      : contacts.phones.length
+        ? 'indiv:phone:' + normalizePhoneKey(contacts.phones[0])
+        : 'indiv:email:' + contacts.emails[0].toLowerCase();
+    const entityType: CallLeadEntityType = identity
+      ? soleProprietor
+        ? 'individual'
+        : 'company'
+      : explicitIndividual
+        ? 'individual'
+        : 'unknown';
     let group = groups.get(key);
     if (!group) {
       group = {
-        company,
+        company:
+          company ||
+          (data.title
+            ? 'დაუზუსტებელი — ' + data.title.slice(0, 60)
+            : 'დაუზუსტებელი განმთავსებელი'),
+        entityType,
+        categories: new Set(),
+        views30d: 0,
+        viewsTotal: 0,
+        actions30d: 0,
+        actionsTotal: 0,
+        paidInvoices: 0,
+        jobsLast30d: 0,
         names: new Set(),
         phones: new Set(),
         emails: new Set(),
@@ -285,14 +434,19 @@ export async function loadCallQueue(
     if (data.city?.trim()) group.cities.add(data.city.trim());
     if (subByJob.has(job.id)) group.directSubmissionsCount += 1;
     for (const s of sources) group.sources.add(s);
-    const swipe = swipeByJob.get(job.id),
-      sub = subByJob.get(job.id);
-    const contacts = extractContactsFromJob({
-      description: data.description,
-      facts: data.facts,
-      applicationLinks: data.applicationLinks,
-      extraEmails: [...(swipe?.recipients ?? []), sub?.notification_email],
-    });
+    if (entityType === 'individual') group.entityType = 'individual';
+    if (job.category) group.categories.add(job.category);
+    const metrics = analyticsByJob.get(job.id);
+    group.views30d += metrics?.views_30d ?? 0;
+    group.viewsTotal += metrics?.views_total ?? 0;
+    group.actions30d += metrics?.actions_30d ?? 0;
+    group.actionsTotal += metrics?.actions_total ?? 0;
+    group.paidInvoices += invoicesByJob.get(job.id) ?? 0;
+    if (
+      new Date(job.published_at ?? job.created_at).getTime() >=
+      now.getTime() - 30 * 86400000
+    )
+      group.jobsLast30d++;
     for (const p of contacts.phones) group.phones.add(p);
     for (const e of contacts.emails) group.emails.add(e);
     group.sentCvs += swipe?.sent_cvs ?? 0;
@@ -321,6 +475,14 @@ export async function loadCallQueue(
     if (!groups.has(key))
       groups.set(key, {
         company: w.companyNameSnapshot,
+        entityType: key.startsWith('indiv:') ? 'unknown' : 'company',
+        categories: new Set(),
+        views30d: 0,
+        viewsTotal: 0,
+        actions30d: 0,
+        actionsTotal: 0,
+        paidInvoices: 0,
+        jobsLast30d: 0,
         names: new Set([w.companyNameSnapshot]),
         phones: new Set(w.phoneSnapshot ? [w.phoneSnapshot] : []),
         emails: new Set(w.emailSnapshot ? [w.emailSnapshot] : []),
@@ -340,9 +502,12 @@ export async function loadCallQueue(
       if (
         [...g.names].some(
           (name) =>
-            [companyKey(name), employerKey(name)].includes(
+            !!name &&
+            ([companyKey(name), employerKey(name)].includes(
               account.company_key,
-            ) || employerKey(account.name) === employerKey(name),
+            ) ||
+              (!!account.name &&
+                employerKey(account.name) === employerKey(name))),
         )
       ) {
         g.hasCompanyAccount = true;
@@ -360,28 +525,41 @@ export async function loadCallQueue(
       extraPhones: [...g.phones],
     });
     if (work?.contactEmail?.trim()) {
-      const email = isUsableLeadEmail(work.contactEmail) ?? work.contactEmail.trim().toLowerCase();
-      contacts.emails = [email, ...contacts.emails.filter((existing) => existing.toLowerCase() !== email)];
+      const email =
+        isUsableLeadEmail(work.contactEmail) ??
+        work.contactEmail.trim().toLowerCase();
+      contacts.emails = [
+        email,
+        ...contacts.emails.filter(
+          (existing) => existing.toLowerCase() !== email,
+        ),
+      ];
     }
     if (work?.extraPhone.trim()) {
-      const extraPhone = normalizeGeorgianPhone(work.extraPhone) ?? work.extraPhone.trim();
+      const extraPhone =
+        normalizeGeorgianPhone(work.extraPhone) ?? work.extraPhone.trim();
       g.phones.add(extraPhone);
-      if (!contacts.phones.includes(extraPhone)) contacts.phones.push(extraPhone);
+      if (!contacts.phones.includes(extraPhone))
+        contacts.phones.push(extraPhone);
     }
     if (
-      !work &&
-      (!activeJobsCount ||
-        (settings.requirePhoneForNew && !contacts.phones.length) ||
-        suppressedKeys.has(key) ||
-        isSuppressedEmployer(
-          [...g.names],
-          contacts.emails,
-          suppressedKeys,
-          suppressedEmails,
-        ) ||
-        [...g.names].some(
-          (n) => isTestEmployer(n) || isPublicSectorEmployer(n, [...g.sources]),
-        ))
+      (!work && !activeJobsCount) ||
+      suppressedKeys.has(key) ||
+      isSuppressedEmployer(
+        [...g.names],
+        contacts.emails,
+        suppressedKeys,
+        suppressedEmails,
+      ) ||
+      [...g.names].some(
+        // Generic/empty classified poster names are allowed; actual test names are not.
+        (n) =>
+          (g.entityType === 'company'
+            ? isTestEmployer(n)
+            : /(^|\s)(jobx(\s|$)|სატესტო|ტესტი|test(\s|$)|testing|dummy|sample company|demo company)/iu.test(
+                n,
+              )) || isPublicSectorEmployer(n, [...g.sources]),
+      )
     )
       continue;
     const latestDatePosted =
@@ -430,15 +608,72 @@ export async function loadCallQueue(
           }),
         ) as CallLeadWork)
       : null;
+    const scored = scoreSalesLead(
+      {
+        key,
+        company: g.company,
+        aliases: [...g.names],
+        activeJobs: activeJobsCount,
+        totalJobs: g.vacancies.length,
+        jobsLast30d: g.jobsLast30d,
+        latestJobAt: latestPublishedAt ? new Date(latestPublishedAt) : null,
+        sources: [...g.sources],
+        emails: contacts.emails,
+        phones: contacts.phones,
+        categories: [...g.categories],
+        cities: [...g.cities],
+        views30d: g.views30d,
+        viewsTotal: g.viewsTotal,
+        actions30d: g.actions30d,
+        actionsTotal: g.actionsTotal,
+        sentCvs: g.sentCvs,
+        directSubmissions: g.directSubmissionsCount,
+        paidInvoices: g.paidInvoices,
+        hasCompanyAccount: g.hasCompanyAccount,
+        sampleJobUrls: [],
+        sampleSourceUrls: [],
+        employerPageUrl: '',
+      },
+      now,
+    );
     leads.push({
+      entityType: g.entityType,
+      contactChannel: contacts.phones.length
+        ? contacts.emails.length
+          ? 'phone_and_email'
+          : 'phone_only'
+        : contacts.emails.length
+          ? 'email_only'
+          : 'none',
+      score: scored.score,
+      tier: scored.tier,
+      segment: scored.segment,
+      views30d: g.views30d,
+      actions30d: g.actions30d,
+      paidInvoices: g.paidInvoices,
+      categories: [...g.categories],
+      sourceLabels: [
+        ...new Set(
+          [...g.sources].map((source) => SOURCE_LABELS[source] ?? source),
+        ),
+      ],
+      duplicatePhoneContacted: false,
       employerKey: key,
       company: g.company,
       phones: contacts.phones,
       emails: contacts.emails,
       sources: [...g.sources],
-      paidBoardNames: [...new Set([...g.sources]
-        .filter((source) => TIER1_PAID_SOURCES.has(source) || TIER2_PAID_SOURCES.has(source))
-        .map((source) => SOURCE_LABELS[source] ?? source))],
+      paidBoardNames: [
+        ...new Set(
+          [...g.sources]
+            .filter(
+              (source) =>
+                TIER1_PAID_SOURCES.has(source) ||
+                TIER2_PAID_SOURCES.has(source),
+            )
+            .map((source) => SOURCE_LABELS[source] ?? source),
+        ),
+      ],
       cities: [...g.cities],
       hasCompanyAccount: g.hasCompanyAccount,
       directSubmissionsCount: g.directSubmissionsCount,
@@ -463,8 +698,12 @@ export async function loadCallQueue(
     });
   }
   const duplicates = computePhoneDuplicates(leads);
-  for (const lead of leads)
+  for (const lead of leads) {
     lead.duplicatePhoneCompanies = duplicates.get(lead.employerKey) ?? [];
+    lead.duplicatePhoneContacted = lead.duplicatePhoneCompanies.some(
+      (d) => !!d.outcome || !!d.lastCallAt || d.doNotContact,
+    );
+  }
   const order = [
     'overdue',
     'due_today',
@@ -486,7 +725,20 @@ export async function loadCallQueue(
     actor,
     leads,
     counts: {
-      new: leads.filter((l) => !l.work && l.activeJobsCount > 0).length,
+      new: leads.filter(isLeadNewCallable).length,
+      tomorrow: leads.filter((l) => isFollowupDueTomorrow(l.work, now)).length,
+      callbacks: leads.filter(
+        (l) => isLeadWorkPending(l.work) && !!l.work?.followupAt,
+      ).length,
+      withPhone: leads.filter((l) => l.phones.length > 0).length,
+      emailOnly: leads.filter((l) => l.contactChannel === 'email_only').length,
+      noContact: leads.filter((l) => l.contactChannel === 'none').length,
+      emailsEligible: buildCallEmailSegments(leads).counts.all_eligible,
+      emailsUnsent: buildCallEmailSegments(leads, { emailStatus: 'unsent' })
+        .counts.all_eligible,
+      companies: leads.filter((l) => l.entityType === 'company').length,
+      individuals: leads.filter((l) => l.entityType === 'individual').length,
+      unknownEntity: leads.filter((l) => l.entityType === 'unknown').length,
       working: leads.filter((l) => isLeadWorkPending(l.work)).length,
       today: leads.filter((l) => isFollowupDueToday(l.work, now)).length,
       all: leads.length,
@@ -637,33 +889,60 @@ export async function claimNextCallLead(
   const queue = await loadCallQueue(actor);
   const claimedKey = await transaction(async (c) => {
     await c.query('SELECT pg_advisory_xact_lock(917489)');
-    const liveRows = await c.query(
-      'SELECT employer_key,assigned_operator_id,assigned_is_admin,status,do_not_contact FROM call_leads',
+    const liveRows = await c.query(`SELECT ${workColumns} FROM call_leads`);
+    const live = new Map(
+      liveRows.rows.map((row) => [
+        row.employer_key as string,
+        camel<CallLeadWork>(row),
+      ]),
     );
-    const live = new Map(liveRows.rows.map((row) => [
-      row.employer_key as string, camel<CallLeadWork>(row),
-    ]));
     const available = (work: CallLeadWork | null | undefined) =>
-      !work || (!assigned(work) && work.status !== 'closed' && !work.doNotContact);
+      !work ||
+      (!hasCallActivity(work) &&
+        !assigned(work) &&
+        work.status !== 'closed' &&
+        !work.doNotContact);
     for (const candidate of queue.leads) {
-      if (candidate.activeJobsCount <= 0 ||
-          (opts.recentOnly && !candidate.isRecent) ||
-          (opts.phoneOnly && !candidate.phones.length) ||
-          !available(live.get(candidate.employerKey))) continue;
+      if (
+        !isLeadNewCallable(candidate) ||
+        !candidate.phones.length ||
+        !leadMatchesDateFilter(candidate, opts.dateFilter) ||
+        !leadMatchesPreset(candidate, opts.preset) ||
+        !leadMatchesTier(candidate, opts.tier) ||
+        (opts.source !== 'all' &&
+          !candidate.sources.includes(opts.source) &&
+          !candidate.sourceLabels.includes(opts.source)) ||
+        (opts.entityType !== 'all' &&
+          candidate.entityType !== opts.entityType) ||
+        candidate.phones.every((phone) =>
+          candidate.duplicatePhoneCompanies.some(
+            (d) =>
+              d.phone === normalizePhoneKey(phone) &&
+              (live.get(d.employerKey)?.doNotContact ?? d.doNotContact),
+          ),
+        ) ||
+        (opts.recentOnly && !candidate.isRecent) ||
+        (opts.phoneOnly && !candidate.phones.length) ||
+        !available(live.get(candidate.employerKey))
+      )
+        continue;
       const key = candidate.employerKey;
       const work = await locked(c, key);
       if (!available(work)) continue;
       if (!work) await insertLead(c, candidate, actor);
-      else await c.query(
-        'UPDATE call_leads SET assigned_operator_id=$2,assigned_actor_label=$3,assigned_is_admin=$4,claimed_at=now(),version=version+1,updated_by=$3,updated_at=now() WHERE employer_key=$1',
-        [key, actor.id, actor.displayName, actor.role === 'admin'],
-      );
+      else
+        await c.query(
+          'UPDATE call_leads SET assigned_operator_id=$2,assigned_actor_label=$3,assigned_is_admin=$4,claimed_at=now(),version=version+1,updated_by=$3,updated_at=now() WHERE employer_key=$1',
+          [key, actor.id, actor.displayName, actor.role === 'admin'],
+        );
       await event(c, key, actor, 'claimed');
       return key;
     }
     return null;
   });
-  return claimedKey === null ? null : await getCallLeadDetail(actor, claimedKey);
+  return claimedKey === null
+    ? null
+    : await getCallLeadDetail(actor, claimedKey);
 }
 export async function releaseCallLead(
   actor: CallActor,
@@ -732,8 +1011,8 @@ export async function saveCallLeadWork(
     const nextStep = data.nextStep ?? work!.nextStep,
       note = data.note ?? work!.note,
       isUrgent = data.isUrgent ?? work!.isUrgent;
-    const rejectionReason = outcome === 'უარი'
-      ? data.rejectionReason ?? work!.rejectionReason : '';
+    const rejectionReason =
+      outcome === 'უარი' ? (data.rejectionReason ?? work!.rejectionReason) : '';
     const contactName = data.contactName ?? work!.contactName;
     const contactRole = data.contactRole ?? work!.contactRole;
     let contactEmail = work!.contactEmail;
@@ -742,17 +1021,26 @@ export async function saveCallLeadWork(
       if (trimmed === '') contactEmail = '';
       else {
         const usable = isUsableLeadEmail(trimmed);
-        if (!usable) throw new ApiError('მიუთითეთ ვალიდური საკონტაქტო ელფოსტა.', 400);
+        if (!usable)
+          throw new ApiError('მიუთითეთ ვალიდური საკონტაქტო ელფოსტა.', 400);
         contactEmail = usable;
       }
     }
     const trimmedPhone = data.extraPhone?.trim();
-    const extraPhone = trimmedPhone === undefined ? work!.extraPhone
-      : trimmedPhone === '' ? '' : normalizeGeorgianPhone(trimmedPhone) ?? trimmedPhone;
+    const extraPhone =
+      trimmedPhone === undefined
+        ? work!.extraPhone
+        : trimmedPhone === ''
+          ? ''
+          : (normalizeGeorgianPhone(trimmedPhone) ?? trimmedPhone);
     const hasOutcome = data.outcome !== undefined && data.outcome !== null;
     const attemptCount = work!.attemptCount + (hasOutcome ? 1 : 0);
-    const noAnswerCount = data.outcome === 'არ უპასუხა'
-      ? work!.noAnswerCount + 1 : hasOutcome ? 0 : work!.noAnswerCount;
+    const noAnswerCount =
+      data.outcome === 'არ უპასუხა'
+        ? work!.noAnswerCount + 1
+        : hasOutcome
+          ? 0
+          : work!.noAnswerCount;
     await c.query(
       `UPDATE call_leads SET outcome=$2,status=$3,followup_at=$4,next_step=$5,note=$6,is_urgent=$7,do_not_contact=$8,last_call_at=CASE WHEN $9 THEN now() ELSE last_call_at END,version=version+1,updated_by=$10,updated_at=now(),last_vacancies_snapshot=CASE WHEN $11::jsonb<>'[]'::jsonb AND EXISTS (SELECT 1 FROM jobs WHERE id=ANY($12::uuid[]) AND status IN ('published','archived')) THEN $11::jsonb ELSE last_vacancies_snapshot END,rejection_reason=$13,contact_name=$14,contact_role=$15,extra_phone=$16,attempt_count=$17,no_answer_count=$18,contact_email=$19 WHERE employer_key=$1`,
       [
@@ -768,7 +1056,13 @@ export async function saveCallLeadWork(
         actor.displayName,
         JSON.stringify(lead.vacancies),
         lead.vacancies.map((v) => v.id),
-        rejectionReason, contactName, contactRole, extraPhone, attemptCount, noAnswerCount, contactEmail,
+        rejectionReason,
+        contactName,
+        contactRole,
+        extraPhone,
+        attemptCount,
+        noAnswerCount,
+        contactEmail,
       ],
     );
     await event(
@@ -801,9 +1095,12 @@ export async function loadAdminCallsOverview(options?: {
     db().query<{
       actor_operator_id: string | null;
       calls_today: number;
+      answered_today: number;
+      interested_today: number;
+      won_today: number;
       last_activity_at: Date | null;
     }>(
-      "SELECT actor_operator_id,count(*) FILTER (WHERE event_type='outcome_saved' AND (created_at AT TIME ZONE 'Asia/Tbilisi')::date=$1::date)::int calls_today,max(created_at) last_activity_at FROM call_lead_events GROUP BY actor_operator_id",
+      "SELECT actor_operator_id,count(*) FILTER (WHERE event_type='outcome_saved' AND (created_at AT TIME ZONE 'Asia/Tbilisi')::date=$1::date)::int calls_today,count(*) FILTER (WHERE event_type='outcome_saved' AND (created_at AT TIME ZONE 'Asia/Tbilisi')::date=$1::date AND outcome NOT IN ('არ უპასუხა','არასწორი ნომერი'))::int answered_today,count(*) FILTER (WHERE event_type='outcome_saved' AND (created_at AT TIME ZONE 'Asia/Tbilisi')::date=$1::date AND outcome IN ('დაინტერესდა','პრეზენტაცია უნდა'))::int interested_today,count(*) FILTER (WHERE event_type='outcome_saved' AND (created_at AT TIME ZONE 'Asia/Tbilisi')::date=$1::date AND outcome='შეკვეთა / დათანხმდა')::int won_today,max(created_at) last_activity_at FROM call_lead_events GROUP BY actor_operator_id",
       [tbilisiDateString(now)],
     ),
   ]);
@@ -812,7 +1109,13 @@ export async function loadAdminCallsOverview(options?: {
     stats: {
       ...queue.counts,
       callsToday: activity.rows.reduce((n, r) => n + r.calls_today, 0),
-      won: queue.leads.filter((l) => l.work?.outcome === 'შეკვეთა / დათანხმდა').length,
+      answeredToday: activity.rows.reduce((n, r) => n + r.answered_today, 0),
+      interestedToday: activity.rows.reduce(
+        (n, r) => n + r.interested_today,
+        0,
+      ),
+      won: queue.leads.filter((l) => l.work?.outcome === 'შეკვეთა / დათანხმდა')
+        .length,
       closed: queue.leads.filter((l) => l.work?.status === 'closed').length,
       operators: operators.filter((o) => o.enabled).length,
     },
@@ -826,6 +1129,14 @@ export async function loadAdminCallsOverview(options?: {
         assigned: queue.leads.filter((l) => l.work?.assignedOperatorId === o.id)
           .length,
         callsToday: a?.calls_today ?? 0,
+        answeredToday: a?.answered_today ?? 0,
+        interestedToday: a?.interested_today ?? 0,
+        wonToday: a?.won_today ?? 0,
+        callbacksDue: queue.leads.filter(
+          (l) =>
+            l.work?.assignedOperatorId === o.id &&
+            isFollowupDueToday(l.work, now),
+        ).length,
         lastActivityAt: iso(a?.last_activity_at ?? null),
       };
     }),
@@ -982,16 +1293,18 @@ export async function updateCallQueueSettings(
   });
 }
 
-export async function loadAdminCallEmails(
-  segmentInput?: string | null,
-  options?: { now?: Date },
+export async function loadCallEmails(
+  actor: CallActor,
+  options?: Partial<CallEmailFilters> & { now?: Date },
 ): Promise<AdminCallEmailsResponse> {
-  const segment = segmentInput || 'all_eligible';
-  if (!CALL_EMAIL_SEGMENTS.includes(segment as CallEmailSegment))
-    throw new ApiError('არასწორი სეგმენტი.', 400);
+  const { segment, ...filters } = callEmailFiltersSchema.parse(options ?? {});
   const [queue, suppressions, removals] = await Promise.all([
-    loadCallQueue(adminCallActor, options),
-    db().query<{ email: string | null; company_names: string[] | null; company_keys: string[] | null }>(
+    loadCallQueue(actor, options),
+    db().query<{
+      email: string | null;
+      company_names: string[] | null;
+      company_keys: string[] | null;
+    }>(
       'SELECT email,company_names,company_keys FROM employer_suppressions WHERE active',
     ),
     db().query<{ sender: string | null; company_names: string[] | null }>(
@@ -1009,22 +1322,107 @@ export async function loadAdminCallEmails(
     }
   };
   for (const suppression of suppressions.rows) {
-    if (suppression.email) suppressedEmails.add(suppression.email.trim().toLowerCase());
-    for (const key of suppression.company_keys ?? []) suppressedKeys.add(key.trim().toLowerCase());
+    if (suppression.email)
+      suppressedEmails.add(suppression.email.trim().toLowerCase());
+    for (const key of suppression.company_keys ?? [])
+      suppressedKeys.add(key.trim().toLowerCase());
     addNames(suppression.company_names);
   }
   for (const removal of removals.rows) {
-    for (const match of (removal.sender ?? '').matchAll(/[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}/gi))
+    for (const match of (removal.sender ?? '').matchAll(
+      /[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}/gi,
+    ))
       suppressedEmails.add(match[0].toLowerCase());
     addNames(removal.company_names);
   }
-  const result = buildCallEmailSegments(queue.leads, { suppressedKeys, suppressedEmails, suppressedNames });
+  const result = buildCallEmailSegments(queue.leads, {
+    ...filters,
+    now: options?.now,
+    suppressedKeys,
+    suppressedEmails,
+    suppressedNames,
+  });
   return {
     segment: segment as CallEmailSegment,
+    filters,
     counts: result.counts,
     excludedDncOrRejected: result.excludedDncOrRejected,
     excludedSuppressed: result.excludedSuppressed,
     rows: result.bySegment[segment as CallEmailSegment],
     generatedAt: queue.generatedAt,
   };
+}
+
+export async function loadAdminCallEmails(
+  segmentInput?: string | null,
+  options?: Partial<CallEmailFilters> & { now?: Date },
+): Promise<AdminCallEmailsResponse> {
+  return loadCallEmails(adminCallActor, {
+    ...options,
+    segment: (segmentInput ||
+      options?.segment ||
+      'all_eligible') as CallEmailSegment,
+  });
+}
+
+export async function markCallEmailOutreach(actor: CallActor, input: unknown) {
+  checkActor(actor);
+  const data = markEmailOutreachSchema.parse(input);
+  const queue = await loadCallQueue(actor);
+  const leads = new Map(queue.leads.map((lead) => [lead.employerKey, lead]));
+  const keys = [...new Set(data.employerKeys)].sort();
+  for (const key of keys) {
+    const lead = leads.get(key);
+    if (!lead) throw new ApiError('განმთავსებელი ვერ მოიძებნა.', 404);
+    if (data.sent && !buildCallEmailSegments([lead]).counts.all_eligible)
+      throw new ApiError(
+        'განმთავსებლის ელფოსტა გაგზავნისთვის დაშვებული არ არის.',
+        400,
+      );
+  }
+  await transaction(async (c) => {
+    for (const key of keys) {
+      const lead = leads.get(key)!;
+      const work = await locked(c, key);
+      if (!work) {
+        if (!data.sent) continue;
+        await c.query(
+          `INSERT INTO call_leads(employer_key,company_name_snapshot,phone_snapshot,email_snapshot,last_vacancies_snapshot,assigned_operator_id,assigned_is_admin,status,email_outreach_sent_at,email_outreach_sent_by,email_outreach_count,updated_by)
+          VALUES($1,$2,$3,$4,$5,NULL,false,'in_progress',now(),$6,1,$6)`,
+          [
+            key,
+            lead.company,
+            lead.phones[0] ?? '',
+            lead.emails[0] ?? '',
+            JSON.stringify(lead.vacancies),
+            actor.displayName,
+          ],
+        );
+      } else {
+        if (
+          data.sent &&
+          (work.doNotContact ||
+            work.outcome === 'უარი' ||
+            work.outcome === 'აღარ დავუკავშირდეთ')
+        )
+          throw new ApiError('განმთავსებელთან დაკავშირება შეზღუდულია.', 409);
+        await c.query(
+          `UPDATE call_leads SET email_outreach_sent_at=CASE WHEN $2 THEN now() ELSE NULL END,
+          email_outreach_sent_by=CASE WHEN $2 THEN $3 ELSE '' END,
+          email_outreach_count=email_outreach_count+CASE WHEN $2 THEN 1 ELSE 0 END,
+          version=version+1,updated_at=now(),updated_by=$3 WHERE employer_key=$1`,
+          [key, data.sent, actor.displayName],
+        );
+      }
+      await event(
+        c,
+        key,
+        actor,
+        'email_outreach_marked',
+        { note: data.note ?? '' },
+        { sent: data.sent },
+      );
+    }
+  });
+  return { employerKeys: keys, sent: data.sent };
 }
