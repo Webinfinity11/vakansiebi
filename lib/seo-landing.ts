@@ -1,6 +1,6 @@
 import { cities, cityStem } from './cities';
 import { searchUrlValue, searchValueFromUrl } from './search-url';
-import { roleVocabulary } from './search-language';
+import { landingVocabulary } from './search-language';
 import { subcategoryFor } from './subcategories';
 import { categories } from './types';
 import type { SearchFilters } from './personal-space';
@@ -146,7 +146,7 @@ export function landingIndexable(
   );
 }
 const roleFor = (value: string) =>
-  roleVocabulary.find(
+  landingVocabulary.find(
     (role) =>
       role.label ===
       searchValueFromUrl('q', value.normalize('NFKC').trim().toLowerCase()),
@@ -638,7 +638,7 @@ export const linkedRoles = [
    appears in a field's listings is not what that field is about. */
 const fieldRoles: Record<string, readonly string[]> = {
   ტექნოლოგიები: ['დეველოპერი', 'დიზაინერი', 'ანალიტიკოსი', 'ტექნიკოსი'],
-  გაყიდვები: ['გამყიდველი', 'კონსულტანტი', 'მოლარე', 'მენეჯერი'],
+  გაყიდვები: ['გამყიდველი', 'კონსულტანტი', 'მოლარე', 'მენეჯერი', 'მაღაზია'],
   მარკეტინგი: ['მარკეტინგი', 'კოპირაიტერი', 'დიზაინერი', 'ჟურნალისტი'],
   ადმინისტრაცია: ['ადმინისტრატორი', 'ასისტენტი', 'ოპერატორი', 'რეკრუტერი'],
   ფინანსები: ['ბუღალტერი', 'ანალიტიკოსი', 'კონსულტანტი', 'მენეჯერი'],
@@ -650,14 +650,23 @@ const fieldRoles: Record<string, readonly string[]> = {
     'ჭურჭლის მრეცხავი',
     'ბარმენი',
     'დამლაგებელი',
+    'რესტორანი',
+    'სასტუმრო',
   ],
-  სამედიცინო: ['ექიმი', 'ექთანი', 'ფარმაცევტი', 'მასაჟისტი'],
+  სამედიცინო: ['ექიმი', 'ექთანი', 'ფარმაცევტი', 'მასაჟისტი', 'კლინიკა'],
   განათლება: ['მასწავლებელი', 'მთარგმნელი'],
   მშენებლობა: ['ელექტრიკოსი', 'შემდუღებელი', 'ინჟინერი', 'ტექნიკოსი'],
   დაცვა: ['მცველი'],
-  წარმოება: ['მკერავი', 'კონდიტერი', 'შემდუღებელი', 'მტვირთავი'],
+  წარმოება: [
+    'მკერავი',
+    'კონდიტერი',
+    'შემდუღებელი',
+    'მტვირთავი',
+    'საწარმო',
+    'საცხობი',
+  ],
   იურიდიული: ['იურისტი'],
-  სილამაზე: ['დალაქი', 'მასაჟისტი'],
+  სილამაზე: ['დალაქი', 'მასაჟისტი', 'სილამაზის სალონი'],
 };
 type DirectoryLink = { path: string; label: string; count: number };
 const directoryIndexes = new WeakMap<

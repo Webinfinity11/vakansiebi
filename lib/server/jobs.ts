@@ -38,8 +38,8 @@ import {
   type SearchMeta,
 } from "./search-plan";
 import {
+  landingVocabulary,
   latinGeorgianSearch,
-  roleVocabulary,
   suggestSearch,
 } from "../search-language";
 import { titleLexicon } from "./title-lexicon";
@@ -105,7 +105,7 @@ export async function publicJobs(
   // only in their descriptions. Explicit deep searches are still available.
   if (
     answer.total > 0 ||
-    roleVocabulary.some(
+    landingVocabulary.some(
       ({ label }) => label === readSearch(params).query.trim(),
     )
   )

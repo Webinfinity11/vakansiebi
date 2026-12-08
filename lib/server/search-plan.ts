@@ -2,7 +2,11 @@ import { subcategories, subcategoryFor } from '../subcategories';
 import { z } from 'zod';
 import { genericCompanyKeys } from '../company-logo-identity';
 import { readSearch } from '../search-state';
-import { roleFor, searchMatchGroups } from '../search-language';
+import {
+  isWorkplaceTerm,
+  roleFor,
+  searchMatchGroups,
+} from '../search-language';
 import {
   escapeRegex,
   searchTerms,
@@ -206,7 +210,10 @@ const roleAbbreviations = new Set([
   'cfo',
 ]);
 function headScope(group: { own: string[] }): MatchGroup['s'] {
-  return group.own.some((term) => roleFor(term) || roleAbbreviations.has(term))
+  return group.own.some(
+    (term) =>
+      (roleFor(term) && !isWorkplaceTerm(term)) || roleAbbreviations.has(term),
+  )
     ? 'title'
     : 'head';
 }

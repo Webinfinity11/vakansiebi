@@ -1,12 +1,12 @@
 import { categories } from './types';
 import { cities } from './cities';
-import { roleVocabulary } from './search-language';
+import { landingVocabulary } from './search-language';
 import { latinUrl, legacyLatinUrl } from './latin-url';
 
 const values: Record<string, readonly string[]> = {
   category: categories,
   city: cities,
-  q: roleVocabulary.map((role) => role.label),
+  q: landingVocabulary.map((role) => role.label),
 };
 
 // Reviewed Latin city spellings share the existing Georgian landing page.

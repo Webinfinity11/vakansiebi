@@ -8,7 +8,7 @@ import {
   type LandingCount,
 } from '../lib/seo-landing';
 import { categories } from '../lib/types';
-import { roleVocabulary } from '../lib/search-language';
+import { landingVocabulary } from '../lib/search-language';
 import { subcategories, subcategoryForTitle } from '../lib/subcategories';
 
 // Background work gets a bounded ten minutes, independent of crawler requests.
@@ -133,7 +133,7 @@ export async function refreshLandingCounts({
           trait,
         );
     }
-    for (const { label } of roleVocabulary) {
+    for (const { label } of landingVocabulary) {
       const jobs = await matching(
         new URLSearchParams({ q: label }),
         canonicalIds,

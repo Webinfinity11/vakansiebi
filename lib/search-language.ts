@@ -115,19 +115,83 @@ const roles = [
   ['აუდიტორ', 'აუდიტორი', 'auditor', 'аудитор'],
   ['პრომოუტერ', 'პრომოუტერი', 'promoter', 'промоутер'],
 ];
+/* Workplaces, not occupations: people search "ვაკანსია რესტორანში", "საწარმოში",
+   "ტანსაცმლის მაღაზიაში" (Search Console, 2026-12). They find vacancies by title
+   and employer like a role does and get the same landing pages, but are kept
+   out of the role lists that describe what a person does — salary pages, a
+   vacancy's own profession, an employer's pay by role. The genitive is written
+   out: Georgian syncopates რესტორანი → რესტორნის and -ია/-ა nouns take -ის. */
+const workplaces = [
+  [
+    'რესტორან',
+    'რესტორანი',
+    'რესტორნ',
+    // Never the bare "კაფე": it begins "კაფელი" (tiles, a builder's word).
+    'კაფე ',
+    'კაფეში',
+    'კაფეს',
+    'კაფე-',
+    'კაფეებ',
+    'კაფის',
+    'კაფეტერი',
+    'restaurant',
+    'cafe',
+    'ресторан',
+    'кафе',
+  ],
+  ['სასტუმრო', 'hotel', 'отель', 'гостиница'],
+  ['მაღაზი', 'მაღაზია', 'სუპერმარკეტ', 'ჰიპერმარკეტ', 'store', 'магазин'],
+  // The typed stem also reaches "კლინიკური მენეჯერი": a clinical role, kept.
+  ['კლინიკ', 'კლინიკა', 'clinic', 'клиника'],
+  ['საწარმო', 'ქარხან', 'ქარხანა', 'ფაბრიკ', 'factory', 'завод', 'фабрика'],
+  ['საცხობ', 'საცხობი', 'თონე', 'თონის', 'bakery', 'пекарня'],
+  [
+    'სილამაზის სალონ',
+    'სილამაზის სალონი',
+    'სალონ',
+    'beauty salon',
+    'салон красоты',
+  ],
+];
+const workplaceGenitive: Record<string, string> = {
+  რესტორანი: 'რესტორნის',
+  სასტუმრო: 'სასტუმროს',
+  მაღაზია: 'მაღაზიის',
+  კლინიკა: 'კლინიკის',
+  საწარმო: 'საწარმოს',
+  საცხობი: 'საცხობის',
+  'სილამაზის სალონი': 'სილამაზის სალონის',
+};
+/** Occupations and workplaces together: what a search or landing page can name. */
+const reviewedGroups = [...roles, ...workplaces];
+/** A workplace is named by the employer as often as by the title
+ * ("სასტუმრო Ibis", "რესტორანი ბანგკოკი"), so it is looked for in both. */
+export function isWorkplaceTerm(term: string) {
+  const group = roleFor(term);
+  return !!group && workplaces.includes(group);
+}
+
 /* The reviewed roles, each as the word a reader would tap and the stem that
    finds it in a title. They are the vocabulary behind "popular searches": every
    one of them is a phrase this catalogue answers, unlike a raw search log,
    which is mostly typos and one-off phrasings. */
-export const roleVocabulary = roles.map((group) => {
+const vocabularyEntry = (group: string[]) => {
   const stem = group[0];
   const written = group[1];
   const label =
     written && written.startsWith(stem) && /^[ა-ჰ]/.test(written)
       ? written
       : stem;
-  return { stem, label, genitive: genitiveOf(label) };
-});
+  return {
+    stem,
+    label,
+    genitive: workplaceGenitive[label] ?? genitiveOf(label),
+  };
+};
+export const roleVocabulary = roles.map(vocabularyEntry);
+export const workplaceVocabulary = workplaces.map(vocabularyEntry);
+/** Every word with a landing page of its own: occupations, then workplaces. */
+export const landingVocabulary = [...roleVocabulary, ...workplaceVocabulary];
 /* "მოლარის ვაკანსიები" — the form a heading needs. Georgian is regular here for
    occupation names: the nominative -ი or -e gives way to -ის and -ა takes -ს.
    The -ებელი suffix is the one that also drops its own vowel: მასწავლებელი →
@@ -221,7 +285,7 @@ const writtenForms = (term: string) => {
 /** The reviewed group a word belongs to, if the vocabulary knows the role. */
 export function roleFor(term: string): string[] | undefined {
   const words = [term, ...writtenForms(term)];
-  return roles.find((group) =>
+  return reviewedGroups.find((group) =>
     words.some(
       (word) =>
         group.includes(word) ||
@@ -347,7 +411,7 @@ export function suggestionPrefixes(query: string): string[] {
     const reading = latinGeorgianSearch(prefix);
     if (reading) prefixes.add(reading);
     if (prefix.length >= 3)
-      for (const group of roles)
+      for (const group of reviewedGroups)
         if (
           group.some((word) => /^[a-z]+$/.test(word) && word.startsWith(prefix))
         )
@@ -437,7 +501,7 @@ export function suggestSearch(
     /* Every reviewed word is a candidate, the Georgian one above all: it is the
        word people mistype. Only the bare stems are held back, so the offer reads
        as a word — "ბუღალტერი", not "ბუღალტერ" — whenever the group has one. */
-    const reviewed = roles
+    const reviewed = reviewedGroups
       .flatMap((group) =>
         group.filter(
           (word, index) =>
@@ -568,7 +632,7 @@ const folded = (word: string) =>
   );
 function looselyRead(reading: string): string | null {
   const loose = folded(reading);
-  const [best] = roles
+  const [best] = reviewedGroups
     .flat()
     .filter(
       (word) =>
@@ -583,7 +647,7 @@ function looselyRead(reading: string): string | null {
   /* A slip on top of the reading ("asisenti", "bughateri"): the nearest reviewed
      word, folded the same way, within the distance a typo is allowed — and only
      when no word of another occupation is as near. */
-  const near = roles
+  const near = reviewedGroups
     .flatMap((group) =>
       group
         .filter((word) => isGeorgianWord(word) && /[აეიოუ]$/.test(word))

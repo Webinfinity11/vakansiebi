@@ -178,7 +178,12 @@ void test('title words correct typos the reviewed roles do not cover', () => {
   assert.equal(suggestSearch('მორიტორინგის', lexicon), 'მონიტორინგის');
   assert.equal(
     suggestSearch('საატუმრო ღამის ადმინისტრარორი', lexicon),
-    'სასტუმროს ღამის ადმინისტრატორი',
+    'სასტუმრო ღამის ადმინისტრატორი',
+    'a reviewed workplace word is offered in its own form',
+  );
+  assert.equal(
+    suggestSearch('მონიტორინგის ადმინისტრარორი', lexicon),
+    'მონიტორინგის ადმინისტრატორი',
     'a declined title word is still the same word',
   );
   assert.equal(
