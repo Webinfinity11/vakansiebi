@@ -6,6 +6,8 @@ import {
   languageAlternates,
 } from '@/lib/locale-seo';
 import {
+  englishCountedTitle,
+  englishFrontPageDescription,
   englishLandingTitle,
   englishLandingDescription,
 } from '@/lib/ui-landings';
@@ -195,37 +197,44 @@ export async function homeMetadata({
               result.total,
               readSearchPage(params),
             );
-      if (result.total > 0)
+      if (result.total > 0) {
+        // Held for half an hour and shared with the page body.
+        const facts = await landingFacts(landing).catch(() => null);
         description = pagedDescription(
           locale === 'en'
-            ? englishLandingDescription(landing, result.total)
-            : landingDescription(
-                landing,
-                result.total,
-                // Held for half an hour and shared with the page body.
-                await landingFacts(landing).catch(() => null),
-              ),
+            ? englishLandingDescription(landing, result.total, facts)
+            : landingDescription(landing, result.total, facts),
           readSearchPage(params),
           locale,
         );
+      }
     } catch {
       // A temporary database failure must not remove existing pages from search.
     }
   }
   // The front page is the answer to "ვაკანსიები"; its title says how many.
-  if (locale === 'ka' && !base.size) {
+  if (!base.size) {
     try {
       const total = (await boardJobs(params)).total;
-      title = countedTitle(
-        'ვაკანსიები საქართველოში',
-        total,
-        readSearchPage(params),
-      );
+      title =
+        locale === 'en'
+          ? englishCountedTitle(
+              'Jobs in Georgia',
+              total,
+              readSearchPage(params),
+            )
+          : countedTitle(
+              'ვაკანსიები საქართველოში',
+              total,
+              readSearchPage(params),
+            );
       // The whole board's figures, held and refreshed like any landing's.
       const facts = await landingFacts(wholeBoard).catch(() => null);
       if (total > 0)
         description = pagedDescription(
-          frontPageDescription(total, facts),
+          locale === 'en'
+            ? englishFrontPageDescription(total, facts)
+            : frontPageDescription(total, facts),
           readSearchPage(params),
           locale,
         );

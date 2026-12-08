@@ -22,6 +22,8 @@ import {
   englishLandingTitle,
   roundedEnglishVacancyCount,
   englishLandingDescription,
+  englishCountedTitle,
+  englishFrontPageDescription,
 } from '../lib/ui-landings';
 import { bilingualEntries, combinedSitemapResponse } from '../lib/sitemap';
 import { pagesEntries } from '../lib/server/sitemap-entries';
@@ -173,13 +175,33 @@ void test('English eligibility and rounded counts have a separate strict 50-job 
   assert.equal(roundedEnglishVacancyCount(7846), '7,800+');
   const landing = landingFor(new URLSearchParams('city=tbilisi'))!;
   assert.equal(
-    englishLandingTitle(landing, 7846),
-    'Jobs in Tbilisi, Georgia: 7,800+ Vacancies – JOBX',
+    englishLandingTitle(landing, 7846, 1, '2026'),
+    'Jobs in Tbilisi, Georgia 2026: 7,800+ Vacancies – JOBX',
   );
   assert.equal(
-    englishLandingTitle(landing, 49),
-    'Jobs in Tbilisi, Georgia – JOBX',
+    englishLandingTitle(landing, 49, 1, '2026'),
+    'Jobs in Tbilisi, Georgia 2026 – JOBX',
   );
+  assert.equal(
+    englishLandingTitle(landing, 7846, 3, '2026'),
+    'Jobs in Tbilisi, Georgia 2026: 7,800+ Vacancies — Page 3 – JOBX',
+  );
+  assert.equal(
+    englishCountedTitle('Jobs in Georgia', 9408, 1, '2026'),
+    'Jobs in Georgia 2026: 9,400+ Vacancies – JOBX',
+  );
+  assert.equal(
+    englishLandingTitle(
+      { ...landing, city: null, category: 'განათლება' },
+      158,
+      1,
+      '2026',
+    ),
+    'Teaching and Education Jobs in Georgia 2026: 150+ Vacancies – JOBX',
+  );
+  for (const count of [undefined, 49, 7846])
+    for (const page of [1, 12])
+      assert.ok(englishLandingTitle(landing, count, page).length <= 70);
   assert.equal(
     eligibleLandings([{ ...landing, count: 10 }]).length,
     1,
@@ -214,4 +236,49 @@ void test('English structured data uses clean breadcrumbs and original vacancy U
   assert.match(serialized, /\/en\/jobs\/tbilisi\/finance/);
   assert.match(serialized, /https:\/\/jobx.ge\/vacancies\/accountant-/);
   assert.doesNotMatch(serialized, /\/en\/vacancies/);
+});
+
+void test('English snippets name the count, what is new and the usual pay', () => {
+  const landing = landingFor(new URLSearchParams('city=tbilisi'))!;
+  const salary = {
+    period: 'month' as const,
+    count: 40,
+    low: 1012,
+    median: 1500,
+    high: 2480,
+  };
+  const today = englishLandingDescription(landing, 5123, {
+    fresh: 700,
+    today: 120,
+    salary,
+  });
+  assert.match(
+    today,
+    /^Jobs in Tbilisi, Georgia: 5,123 active vacancies, 120 added today\./,
+  );
+  assert.match(today, /Pay is usually ₾1,000–2,500 a month\./);
+  assert.ok(today.length <= 160);
+  assert.match(
+    englishLandingDescription(landing, 80, {
+      fresh: 30,
+      today: 1,
+      salary: null,
+    }),
+    /80 active vacancies, 30 added this week\./,
+  );
+  const daily = englishLandingDescription(landing, 60, {
+    fresh: 0,
+    salary: { period: 'day', count: 9, low: 98, median: 110, high: 151 },
+  });
+  assert.match(daily, /₾100–150 a day/);
+  assert.equal(
+    englishLandingDescription(landing),
+    'Jobs in Tbilisi, Georgia on JOBX. Compare salaries, schedules, responsibilities and requirements.',
+  );
+  const front = englishFrontPageDescription(9408, { fresh: 1500, today: 180 });
+  assert.match(
+    front,
+    /^Jobs in Georgia: 9,408 active vacancies, 180 added today\./,
+  );
+  assert.ok(front.length <= 160);
 });
