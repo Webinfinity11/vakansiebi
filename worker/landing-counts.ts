@@ -4,7 +4,7 @@ import { cities } from '../lib/cities';
 import {
   roleTraits,
   traitKeys,
-  traits,
+  traitParams,
   type LandingCount,
 } from '../lib/seo-landing';
 import { categories } from '../lib/types';
@@ -116,7 +116,7 @@ export async function refreshLandingCounts({
     for (const trait of [null, ...traitKeys]) {
       const jobs = trait
         ? await matching(
-            new URLSearchParams([[...traits[trait].param]]),
+            new URLSearchParams(traitParams(trait).map((pair) => [...pair])),
             canonicalIds,
           )
         : base;

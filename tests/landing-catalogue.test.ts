@@ -208,7 +208,10 @@ void test('every landing has a distinct heading and description, including condi
   const rows = completeCatalogue();
   assert.equal(new Set(rows.map(landingHeading)).size, rows.length);
   assert.equal(new Set(rows.map(landingCopy)).size, rows.length);
-  assert.equal(new Set(rows.map(landingDescription)).size, rows.length);
+  assert.equal(
+    new Set(rows.map((row) => landingDescription(row))).size,
+    rows.length,
+  );
   for (const row of rows) assert.ok(!landingCopy(row).includes('undefined'));
 });
 

@@ -197,7 +197,12 @@ export async function homeMetadata({
         description = pagedDescription(
           locale === 'en'
             ? englishLandingDescription(landing, result.total)
-            : landingDescription(landing, result.total),
+            : landingDescription(
+                landing,
+                result.total,
+                // Held for half an hour and shared with the page body.
+                await landingFacts(landing).catch(() => null),
+              ),
           readSearchPage(params),
           locale,
         );

@@ -5,6 +5,7 @@ import { subcategoryFor } from './subcategories';
 import { categories } from './types';
 import type { SearchFilters } from './personal-space';
 import { fieldGuidance, professionGuidance } from './landing-guidance';
+import { groupDigits, type LandingFacts } from './landing-facts';
 
 /* A search this site is willing to be found by. Readers do not look for "a job
    board"; they look for "გაყიდვების ვაკანსიები თბილისში" or "ვაკანსიები დღიური
@@ -27,6 +28,15 @@ export const traits = {
     param: ['salaryPeriod', 'day'],
     after: 'დღიური ანაზღაურებით',
     copy: 'შეადარე დღიურად ან ცვლის მიხედვით მითითებული თანხა, სამუშაო საათები და მდებარეობა. თანხის გამოთვლის პერიოდი ყოველთვის არ ნიშნავს ყოველდღიურ ჩარიცხვას, ამიტომ გადახდის გრაფიკი განცხადებაში გადაამოწმე.',
+  },
+  /* GSC: "დღიური 100 ლარიანი სამუშაო" was answered by the whole daily list,
+     where most pay is lower. A threshold is a page of its own; both parameters
+     together name it, so the daily list keeps its own address. */
+  'daily-100': {
+    param: ['salaryPeriod', 'day'],
+    extra: [['salaryFrom', '100']],
+    after: 'დღიური ანაზღაურებით 100 ლარიდან',
+    copy: 'სიაშია მხოლოდ ის განცხადებები, რომლებშიც დღიური ანაზღაურება 100 ლარი ან მეტია. გადაამოწმე, რამდენსაათიან ცვლაზეა მითითებული თანხა და როდის ხდება გადახდა.',
   },
   entry: {
     param: ['entryLevel', 'true'],
@@ -52,6 +62,8 @@ export const traits = {
   string,
   {
     param: readonly [string, string];
+    /** Further parameters that, with `param`, name the condition. */
+    extra?: readonly (readonly [string, string])[];
     before?: string;
     after?: string;
     copy: string;
@@ -59,6 +71,12 @@ export const traits = {
 >;
 export type TraitKey = keyof typeof traits;
 export const traitKeys = Object.keys(traits) as TraitKey[];
+/** Every parameter that names a condition, in its canonical order. */
+export function traitParams(key: TraitKey): (readonly [string, string])[] {
+  const trait: { param: readonly [string, string]; extra?: readonly (readonly [string, string])[] } =
+    traits[key];
+  return [trait.param, ...(trait.extra ?? [])];
+}
 
 // Reviewed intersections only; the same ten-result floor still controls
 // indexing, the sitemap and links. The worker intersects existing result sets.
@@ -254,10 +272,9 @@ export function landingPath(landing: Choice) {
   if (landing.subcategory) params.set('subcategory', landing.subcategory);
   if (landing.city) params.set('city', searchUrlValue('city', landing.city));
   if (landing.role) params.set('q', searchUrlValue('q', landing.role));
-  if (landing.trait) {
-    const [key, value] = traits[landing.trait].param;
-    params.set(key, value);
-  }
+  if (landing.trait)
+    for (const [key, value] of traitParams(landing.trait))
+      params.set(key, value);
   return '/' + (params.size ? '?' + params : '');
 }
 
@@ -267,7 +284,7 @@ export function landingFor(params: URLSearchParams): Landing | null {
   // Two conditions share the `employment` key, so a parameter is recognised by
   // its name and its value together, never by the name alone.
   const traitNames = new Set<string>(
-    traitKeys.map((key) => traits[key].param[0]),
+    traitKeys.flatMap((key) => traitParams(key).map(([name]) => name)),
   );
   const allowed = new Set([
     'category',
@@ -276,7 +293,7 @@ export function landingFor(params: URLSearchParams): Landing | null {
     'q',
     ...traitNames,
   ]);
-  let trait: TraitKey | null = null;
+  const conditions: [string, string][] = [];
   for (const [key, value] of params) {
     const ignorable =
       (key === 'page' && value === '1') ||
@@ -284,16 +301,21 @@ export function landingFor(params: URLSearchParams): Landing | null {
       ['gclid', 'fbclid'].includes(key);
     if (ignorable) continue;
     if (!allowed.has(key)) return null;
-    if (!traitNames.has(key)) continue;
-    const named = traitKeys.find(
-      (candidate) =>
-        traits[candidate].param[0] === key &&
-        traits[candidate].param[1] === value,
-    );
-    // One condition per page, and only the value that names it.
-    if (!named || trait) return null;
-    trait = named;
+    if (traitNames.has(key)) conditions.push([key, value]);
   }
+  // One condition per page: exactly the parameters, and values, that name it.
+  const trait = conditions.length
+    ? (traitKeys.find((candidate) => {
+        const wanted = traitParams(candidate);
+        return (
+          wanted.length === conditions.length &&
+          wanted.every(([key, value]) =>
+            conditions.some(([k, v]) => k === key && v === value),
+          )
+        );
+      }) ?? null)
+    : null;
+  if (conditions.length && !trait) return null;
   const category = params.has('category')
     ? searchValueFromUrl('category', params.get('category')!)
     : null;
@@ -482,13 +504,31 @@ export function landingCopy(landing: Choice) {
    heading ("ბუღალტერის ვაკანსიები საქართველოში. ბუღალტერის აქტიური ვაკანსიები…"),
    so the cut fell mid-sentence and the count — the reason to click — was absent. */
 export const descriptionLimit = 160;
-export function landingDescription(landing: Choice, count?: number) {
+export function landingDescription(
+  landing: Choice,
+  count?: number,
+  /* The page's own figures, when they are at hand: what was added this week
+     answers "ახალი/დღევანდელი ვაკანსიები", and the pay range answers searches
+     that name a sum ("დღიური 100 ლარიანი სამუშაო"). */
+  facts?: Pick<LandingFacts, 'fresh' | 'salary'> | null,
+) {
   const heading = landingHeading(landing);
+  const fresh = count && facts ? Math.min(facts.fresh, count) : 0;
   const lead = count
-    ? `${heading}: ${new Intl.NumberFormat('ka-GE').format(count)} აქტიური განცხადება.`
+    ? `${heading}: ${groupDigits(count)} აქტიური განცხადება${fresh ? `, ბოლო კვირაში დაემატა ${groupDigits(fresh)}` : ''}.`
     : `${heading}.`;
+  const salary = count && facts?.salary ? facts.salary : null;
+  const step = salary?.period === 'day' ? 5 : 50;
+  const round = (value: number) => Math.round(value / step) * step || value;
+  const pay = salary
+    ? ` ხელფასი ძირითადად ${
+        round(salary.low) === round(salary.high)
+          ? groupDigits(round(salary.low))
+          : `${groupDigits(round(salary.low))}–${groupDigits(round(salary.high))}`
+      } ₾ ${salary.period === 'day' ? 'დღეში' : 'თვეში'}.`
+    : '';
   const focused = !landing.subcategory
-    ? landing.trait === 'daily'
+    ? landing.trait === 'daily' || landing.trait === 'daily-100'
       ? 'შეადარე დღიური თანხა და ცვლის საათები; გადახდის გრაფიკი გადაამოწმე.'
       : landing.trait === 'part-time'
         ? 'შეადარე სამუშაო საათები, დღეები და ანაზღაურება.'
@@ -499,6 +539,8 @@ export function landingDescription(landing: Choice, count?: number) {
             : null
     : null;
   for (const tail of [
+    ...(pay && focused ? [`${pay} ${focused}`] : []),
+    ...(pay ? [pay] : []),
     ...(focused ? [` ${focused}`] : []),
     ' სია ყოველდღიურად ახლდება. შეადარე ანაზღაურება, გრაფიკი და პირობები.',
     ' სია ყოველდღიურად ახლდება.',
@@ -525,9 +567,15 @@ export function landingOf(filters: SearchFilters): Landing | null {
   if (filters.employment !== 'all')
     params.set('employment', filters.employment);
   if (filters.salaryPeriod === 'day') params.set('salaryPeriod', 'day');
+  // The one pay threshold with a page of its own.
+  const dailyFrom100 =
+    filters.salaryPeriod === 'day' &&
+    filters.salaryFrom === 100 &&
+    filters.salaryTo === null;
+  if (dailyFrom100) params.set('salaryFrom', '100');
   if (
     filters.source !== 'ყველა' ||
-    filters.salaryFrom !== null ||
+    (filters.salaryFrom !== null && !dailyFrom100) ||
     filters.salaryTo !== null ||
     filters.deep ||
     filters.postedWithin ||
@@ -862,7 +910,7 @@ export function landingLinks(rows?: readonly LandingCount[] | null) {
 export function roundedVacancyCount(count: number) {
   if (!Number.isFinite(count) || count < 50) return null;
   const step = count >= 1000 ? 100 : 10;
-  return (Math.floor(count / step) * step).toLocaleString('ka-GE') + '+';
+  return groupDigits(Math.floor(count / step) * step) + '+';
 }
 export function currentYear(now = new Date()) {
   return now

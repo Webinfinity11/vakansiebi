@@ -19,6 +19,7 @@ const categoryName = (value: string) =>
 const conditions: Record<string, string> = {
   remote: 'Remote',
   daily: 'Daily pay',
+  'daily-100': 'Daily pay from ₾100',
   entry: 'Entry-level',
   paid: 'Salary-listed',
   'part-time': 'Part-time',
@@ -128,7 +129,7 @@ export function englishPageLabel(page: number) {
 export function englishLandingSummary(
   landing: Parameters<typeof englishLandingHeading>[0],
 ) {
-  return `${englishLandingHeading(landing)}. Compare pay, schedules and requirements in the original listings.${landing.trait === 'daily' ? ' A daily pay rate does not necessarily mean daily payment; check the payment schedule with the employer.' : ''}`;
+  return `${englishLandingHeading(landing)}. Compare pay, schedules and requirements in the original listings.${landing.trait === 'daily' || landing.trait === 'daily-100' ? ' A daily pay rate does not necessarily mean daily payment; check the payment schedule with the employer.' : ''}`;
 }
 
 /** Round down, never imply more vacancies than the live count supports. */
