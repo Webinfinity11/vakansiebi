@@ -25,28 +25,58 @@ import { createHash } from 'node:crypto';
 // Bound server work without changing pooled sessions used by the importer/admin.
 // SET LOCAL is restored on both success and cancellation; a broken connection
 // is discarded if rollback cannot restore it.
+/* A pooled connection can die while the function sleeps between requests: the
+   pooler reports "server conn crashed?", the socket ends, or connecting times
+   out. A read-only statement is safe to send again once on a fresh connection;
+   a statement timeout (57014) is not retried, since the database is busy. */
+export function brokenConnection(error: unknown) {
+  if (!error || typeof error !== 'object') return false;
+  const code = 'code' in error ? String(error.code) : '';
+  if (/^08/.test(code) || /^57P0[123]$/.test(code) || code === '25P03')
+    return true;
+  const message = error instanceof Error ? error.message : '';
+  return /Connection terminated|server conn crashed|ECONNRESET|EPIPE|timeout exceeded when trying to connect|terminating connection|Client has encountered a connection error/i.test(
+    message,
+  );
+}
+
 export async function publicRead(statement: string, args: unknown[] = []) {
+  try {
+    return await publicReadOnce(statement, args);
+  } catch (error) {
+    if (!brokenConnection(error)) throw error;
+    console.warn('Public read retried after a broken connection');
+    return publicReadOnce(statement, args);
+  }
+}
+
+async function publicReadOnce(statement: string, args: unknown[]) {
   const started = performance.now();
   const client = await db().connect();
   let discard: Error | undefined;
   try {
     // The searchable CTE sorted on disk at the default 4MB (≈250MB of temp files per
     // call on 2026-09-21); 32MB keeps that sort in memory on the few pooled sessions.
+    // A function frozen after its response can leave this transaction open; the
+    // database then held it for its default five minutes. Fifteen seconds ends it.
     await client.query(
-      "BEGIN READ ONLY; SET LOCAL statement_timeout='12s'; SET LOCAL work_mem='32MB'",
+      "BEGIN READ ONLY; SET LOCAL statement_timeout='12s'; SET LOCAL work_mem='32MB'; SET LOCAL idle_in_transaction_session_timeout='15s'",
     );
     const result = await client.query(statement, args);
     await client.query('COMMIT');
     return result;
   } catch (error) {
-    try {
-      await client.query('ROLLBACK');
-    } catch (rollbackError) {
-      discard =
-        rollbackError instanceof Error
-          ? rollbackError
-          : new Error('Public read rollback failed');
-    }
+    if (brokenConnection(error))
+      discard = error instanceof Error ? error : new Error('Broken connection');
+    else
+      try {
+        await client.query('ROLLBACK');
+      } catch (rollbackError) {
+        discard =
+          rollbackError instanceof Error
+            ? rollbackError
+            : new Error('Public read rollback failed');
+      }
     if (
       error &&
       typeof error === 'object' &&

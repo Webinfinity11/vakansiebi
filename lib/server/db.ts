@@ -10,6 +10,8 @@ export function db() {
       max: 5,
       connectionTimeoutMillis: 10000,
       idleTimeoutMillis: 30000,
+      // TCP keep-alive notices a connection the pooler dropped while the function slept.
+      keepAlive: true,
     });
     // An idle client can be closed by the server (Neon suspends, a restart, an admin terminate).
     // pg emits that on the pool; without a listener Node treats it as an uncaught exception.
