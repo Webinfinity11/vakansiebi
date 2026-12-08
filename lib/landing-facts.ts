@@ -3,6 +3,8 @@ export type LandingFacts = {
   total: number;
   /** Posted in the last seven days, today included. */
   fresh: number;
+  /** Posted today, Tbilisi time. */
+  today?: number;
   /** Quartiles of the stated pay in GEL, or null below eight figures. */
   salary: {
     period: 'month' | 'day';

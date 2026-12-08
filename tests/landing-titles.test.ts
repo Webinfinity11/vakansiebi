@@ -51,7 +51,7 @@ void test('landing descriptions add the week\'s new postings and the usual pay, 
     fresh: 40,
     salary: { period: 'day', count: 60, low: 61, median: 80, high: 102 },
   });
-  assert.match(text, /109 აქტიური განცხადება, ბოლო კვირაში დაემატა 40\./);
+  assert.match(text, /109 აქტიური განცხადება, ბოლო კვირაში დაემატა 40 ახალი\./);
   assert.match(text, /ხელფასი ძირითადად 60–100 ₾ დღეში\./);
   assert.ok(text.length <= 160);
   // No figures: the plain description is unchanged.
@@ -59,7 +59,7 @@ void test('landing descriptions add the week\'s new postings and the usual pay, 
   // More new postings than the live count never reads as more than all of them.
   assert.match(
     landingDescription(daily, 5, { fresh: 9, salary: null }),
-    /დაემატა 5\./,
+    /დაემატა 5 ახალი\./,
   );
 });
 
@@ -85,5 +85,17 @@ void test('daily pay from 100 GEL is its own page, and the daily list keeps its 
   assert.equal(
     landingFor(new URLSearchParams('city=tbilisi&salaryPeriod=day&salaryFrom=100'))!.path,
     '/?city=tbilisi&salaryPeriod=day&salaryFrom=100',
+  );
+});
+
+void test('a busy day speaks of today; a quiet one falls back to the week', () => {
+  const city = landingFor(new URLSearchParams('city=tbilisi'))!;
+  assert.match(
+    landingDescription(city, 5339, { fresh: 1298, today: 180, salary: null }),
+    new RegExp(`${groupDigits(5339)} აქტიური განცხადება, დღეს დაემატა 180 ახალი\\.`),
+  );
+  assert.match(
+    landingDescription(city, 5339, { fresh: 1298, today: 2, salary: null }),
+    new RegExp(`ბოლო კვირაში დაემატა ${groupDigits(1298)} ახალი\\.`),
   );
 });

@@ -14,8 +14,8 @@ async function loadLandingFacts(landing: Landing): Promise<LandingFacts> {
   const daily = params.get("salaryPeriod") === "day";
   const salary = daily ? "j.salary_day" : "j.salary_month";
   const [{ rows }, employers] = await Promise.all([
-    db().query<{ id: string; fresh: boolean; pay: string | null }>(
-      `${plan.cte} SELECT j.id,j.posted_on>=to_char((now() AT TIME ZONE 'Asia/Tbilisi')::date-6,'YYYY-MM-DD') AS fresh,CASE WHEN ${salary}>0 THEN ${salary} END AS pay FROM searchable j WHERE ${plan.where}`,
+    db().query<{ id: string; fresh: boolean; today: boolean; pay: string | null }>(
+      `${plan.cte} SELECT j.id,j.posted_on>=to_char((now() AT TIME ZONE 'Asia/Tbilisi')::date-6,'YYYY-MM-DD') AS fresh,j.posted_on>=to_char((now() AT TIME ZONE 'Asia/Tbilisi')::date,'YYYY-MM-DD') AS today,CASE WHEN ${salary}>0 THEN ${salary} END AS pay FROM searchable j WHERE ${plan.where}`,
       plan.args,
     ),
     // Held for half an hour and shared with every company and vacancy page.
@@ -41,6 +41,7 @@ async function loadLandingFacts(landing: Landing): Promise<LandingFacts> {
   return {
     total: rows.length,
     fresh: rows.filter((row) => row.fresh).length,
+    today: rows.filter((row) => row.today).length,
     // Fewer than eight stated figures is an anecdote, not a range.
     salary:
       pays.length >= 8
@@ -71,7 +72,7 @@ async function loadLandingFacts(landing: Landing): Promise<LandingFacts> {
    Vercel's Data Cache keeps one shared copy and refreshes it behind a stale read. */
 const sharedFacts = unstable_cache(
   async (path: string, landing: Landing) => loadLandingFacts(landing),
-  ["landing-facts-v1"],
+  ["landing-facts-v2"],
   { revalidate: 30 * 60 },
 );
 

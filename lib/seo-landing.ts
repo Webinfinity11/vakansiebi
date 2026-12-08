@@ -94,6 +94,8 @@ export const roleTraits: Readonly<Record<string, readonly TraitKey[]>> = {
   მასწავლებელი: ['part-time'],
   ასისტენტი: ['entry'],
   შემდუღებელი: ['daily'],
+  // GSC: "ონლაინ ოპერატორი ვაკანსია"; the ten-result floor still decides.
+  ოპერატორი: ['remote'],
 };
 
 export type Landing = {
@@ -504,18 +506,31 @@ export function landingCopy(landing: Choice) {
    heading ("ბუღალტერის ვაკანსიები საქართველოში. ბუღალტერის აქტიური ვაკანსიები…"),
    so the cut fell mid-sentence and the count — the reason to click — was absent. */
 export const descriptionLimit = 160;
+/* ", დღეს დაემატა 180 ახალი" answers "დღევანდელი/ახალი ვაკანსიები"; a few
+   postings today say less than the week, which then speaks instead. */
+export function freshnessText(
+  count: number,
+  facts?: Pick<LandingFacts, 'fresh' | 'today'> | null,
+) {
+  if (!facts) return '';
+  const today = Math.min(facts.today ?? 0, count);
+  // At least half a usual day, or "today" undersells a busy list.
+  if (today >= Math.max(3, facts.fresh / 14)) return `, დღეს დაემატა ${groupDigits(today)} ახალი`;
+  const fresh = Math.min(facts.fresh, count);
+  return fresh ? `, ბოლო კვირაში დაემატა ${groupDigits(fresh)} ახალი` : '';
+}
+
 export function landingDescription(
   landing: Choice,
   count?: number,
   /* The page's own figures, when they are at hand: what was added this week
      answers "ახალი/დღევანდელი ვაკანსიები", and the pay range answers searches
      that name a sum ("დღიური 100 ლარიანი სამუშაო"). */
-  facts?: Pick<LandingFacts, 'fresh' | 'salary'> | null,
+  facts?: Pick<LandingFacts, 'fresh' | 'today' | 'salary'> | null,
 ) {
   const heading = landingHeading(landing);
-  const fresh = count && facts ? Math.min(facts.fresh, count) : 0;
   const lead = count
-    ? `${heading}: ${groupDigits(count)} აქტიური განცხადება${fresh ? `, ბოლო კვირაში დაემატა ${groupDigits(fresh)}` : ''}.`
+    ? `${heading}: ${groupDigits(count)} აქტიური განცხადება${freshnessText(count, facts)}.`
     : `${heading}.`;
   const salary = count && facts?.salary ? facts.salary : null;
   const step = salary?.period === 'day' ? 5 : 50;
@@ -532,7 +547,7 @@ export function landingDescription(
       ? 'შეადარე დღიური თანხა და ცვლის საათები; გადახდის გრაფიკი გადაამოწმე.'
       : landing.trait === 'part-time'
         ? 'შეადარე სამუშაო საათები, დღეები და ანაზღაურება.'
-        : landing.role
+        : landing.role && !landing.trait
           ? roleGuidance[roleFor(landing.role)?.label ?? landing.role]?.snippet
           : landing.category
             ? fieldGuidance[landing.category]?.snippet
@@ -933,4 +948,29 @@ export function countedTitle(
   ])
     if (title.length <= 70) return title;
   return `${heading}${pageLabel}`;
+}
+
+/** The front page as a list of its own, for its figures. */
+export const wholeBoard: Landing = {
+  category: null,
+  city: null,
+  trait: null,
+  role: null,
+  subcategory: null,
+  path: '/',
+};
+
+/** The answer to "ვაკანსიები": how many, how fresh, and what can be searched. */
+export function frontPageDescription(
+  count: number,
+  facts?: Pick<LandingFacts, 'fresh' | 'today'> | null,
+) {
+  const lead = `ვაკანსიები საქართველოში: ${groupDigits(count)} აქტიური განცხადება${freshnessText(count, facts)}.`;
+  for (const tail of [
+    ' მოძებნე სამსახური თბილისში, ბათუმში, ქუთაისსა და სხვა ქალაქებში, დისტანციურადაც.',
+    ' მოძებნე სამსახური თბილისში, ბათუმში და სხვა ქალაქებში.',
+    '',
+  ])
+    if ((lead + tail).length <= descriptionLimit) return lead + tail;
+  return lead;
 }

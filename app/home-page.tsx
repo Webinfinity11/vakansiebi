@@ -23,11 +23,13 @@ import { SearchDirectoryProvider } from './search-directory-context';
 import { landingCounts } from '@/lib/server/sitemap-data';
 import {
   countedTitle,
+  frontPageDescription,
   landingDescription,
   landingFor,
   landingHeading,
   landingIndexable,
   landingOf,
+  wholeBoard,
 } from '@/lib/seo-landing';
 import { landingFacts } from '@/lib/server/landing-facts';
 import { LandingFactsProvider } from './landing-summary';
@@ -213,11 +215,20 @@ export async function homeMetadata({
   // The front page is the answer to "ვაკანსიები"; its title says how many.
   if (locale === 'ka' && !base.size) {
     try {
+      const total = (await boardJobs(params)).total;
       title = countedTitle(
         'ვაკანსიები საქართველოში',
-        (await boardJobs(params)).total,
+        total,
         readSearchPage(params),
       );
+      // The whole board's figures, held and refreshed like any landing's.
+      const facts = await landingFacts(wholeBoard).catch(() => null);
+      if (total > 0)
+        description = pagedDescription(
+          frontPageDescription(total, facts),
+          readSearchPage(params),
+          locale,
+        );
     } catch {
       // Keep the plain title during a transient database hiccup.
     }
