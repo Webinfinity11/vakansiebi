@@ -22,7 +22,7 @@ import { notFound, redirect, permanentRedirect } from 'next/navigation';
 import { canonicalSearchParams } from '@/lib/search-url';
 import JobBoard from './job-board';
 import { SearchDirectoryProvider } from './search-directory-context';
-import { landingCounts } from '@/lib/server/sitemap-data';
+import { allLandingCounts, landingCounts } from '@/lib/server/sitemap-data';
 import {
   countedTitle,
   frontPageDescription,
@@ -31,6 +31,7 @@ import {
   landingHeading,
   landingIndexable,
   landingOf,
+  landingPath,
   wholeBoard,
 } from '@/lib/seo-landing';
 import { landingFacts } from '@/lib/server/landing-facts';
@@ -184,11 +185,20 @@ export async function homeMetadata({
       // Reuse this page's result count rather than wait for the entire directory.
       // The same eligibility function is used by the sitemap and footer.
       const result = await boardJobs(params);
-      englishEligible = englishLandingIndexable(result.total);
+      /* A town page also lists the postings open in every city; whether it is
+         worth indexing depends on the town's own, as counted by the census. */
+      let ownCount = result.total;
+      if (landing.city) {
+        const rows = await allLandingCounts().catch(() => null);
+        if (rows)
+          ownCount =
+            rows.find((row) => landingPath(row) === landing.path)?.count ?? 0;
+      }
+      englishEligible = englishLandingIndexable(ownCount);
       index =
         locale === 'en'
           ? englishEligible
-          : landingIndexable(landing, [{ ...landing, count: result.total }]);
+          : landingIndexable(landing, [{ ...landing, count: ownCount }]);
       title =
         locale === 'en'
           ? englishLandingTitle(landing, result.total, readSearchPage(params))

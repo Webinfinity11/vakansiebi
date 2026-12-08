@@ -45,6 +45,7 @@ export async function refreshLandingCounts({
     const matching = async (
       params: URLSearchParams,
       canonicalIds?: string[],
+      localCity = false,
     ) => {
       const remaining = deadline - Date.now();
       if (remaining <= 0) throw new Error('Landing census deadline exceeded');
@@ -52,6 +53,7 @@ export async function refreshLandingCounts({
       const plan = searchPlan(params, false, {
         grouped: canonicalIds === undefined,
         jobIds: canonicalIds,
+        localCity,
       });
       /* Only the base pass reads titles; the other passes reuse its ids. The
          subcategory is matched here, in the worker, with the same patterns the
@@ -75,14 +77,16 @@ export async function refreshLandingCounts({
         subcategoryForTitle(job.category ?? '', job.title ?? '')?.id ?? null,
     }));
     const canonicalIds = base.map((row) => row.id);
+    /* A town's count is its own postings: the nationwide ones still show on its
+       page, but do not make an otherwise empty town page worth indexing. */
     const byCity = new Map<string, Set<string>>();
     for (const city of cities)
       byCity.set(
         city,
         new Set(
-          (await matching(new URLSearchParams({ city }), canonicalIds)).map(
-            (r) => r.id,
-          ),
+          (
+            await matching(new URLSearchParams({ city }), canonicalIds, true)
+          ).map((r) => r.id),
         ),
       );
     const rows: LandingCount[] = [];

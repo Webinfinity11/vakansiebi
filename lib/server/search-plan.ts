@@ -135,6 +135,12 @@ export type SearchMeta = {
   corrected?: { from: string; to: string };
 };
 export type SearchPlanOptions = {
+  /**
+   * Count only postings placed in the chosen city, leaving out those open in
+   * every city ("საქართველოს მასშტაბით", "რეგიონები"). The landing census uses it:
+   * about forty nationwide postings made every small town's page look full.
+   */
+  localCity?: boolean;
   /** Mix employers within a posting day on the public newest list only. */
   interleaveEmployers?: boolean;
   /**
@@ -571,7 +577,10 @@ export function searchPlan(
       filters.city === 'თბილისი'
         ? ` WHEN j.city_norm ~ ${bind(districtPattern)} AND NOT EXISTS(SELECT 1 FROM unnest(${bind(cities.filter((c) => c !== 'თბილისი').map(cityPattern))}::text[]) other WHERE j.city_norm ~ other) THEN true`
         : '';
-    return `CASE WHEN j.city_norm ~ ${cityStemPattern} THEN true${tbilisi} WHEN j.city_norm ~ ${bind(nationwidePattern)} THEN true WHEN j.city_norm IN ('','საქართველო','საქართველო.') THEN j.city_text ELSE false END`;
+    const nationwide = options.localCity
+      ? ''
+      : ` WHEN j.city_norm ~ ${bind(nationwidePattern)} THEN true`;
+    return `CASE WHEN j.city_norm ~ ${cityStemPattern} THEN true${tbilisi}${nationwide} WHEN j.city_norm IN ('','საქართველო','საქართველო.') THEN j.city_text ELSE false END`;
   };
   const conditions: Record<FilterKey, string> = {
     query: searching ? 'j.q_match' : 'true',
