@@ -1,0 +1,6 @@
+/* Keep payer details readable when invoice actions wrap onto multiple lines. */
+@media (min-width: 761px) {
+  .records-rows--invoices {
+    grid-template-columns: auto minmax(0, 1fr) auto auto minmax(0, 22rem);
+  }
+}

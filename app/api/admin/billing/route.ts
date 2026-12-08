@@ -21,7 +21,7 @@ export async function GET(req: Request) {
     );
     const invoices = (
       await db().query(
-        'SELECT id,job_id,number,token,payer_name,payer_tax_id,vacancy_title,service_description,amount_gel,placement_tier,service_days,status,created_at,activated_at FROM job_invoices ORDER BY created_at DESC LIMIT 30 OFFSET $1',
+        'SELECT id,job_id,number,token,payer_name,payer_tax_id,vacancy_title,service_description,amount_gel,placement_tier,service_days,status,created_at,activated_at,xmin::text AS revision FROM job_invoices ORDER BY created_at DESC LIMIT 30 OFFSET $1',
         [(page - 1) * 30],
       )
     ).rows;

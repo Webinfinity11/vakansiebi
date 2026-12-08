@@ -12,7 +12,12 @@ import {
 import { SkeletonRows } from '../skeleton';
 import { InvoiceEmailTest } from './invoice-email-test';
 import { ManualInvoiceForm } from './manual-invoice-form';
+import {
+  InvoicePayerEditor,
+  type EditableInvoice,
+} from './invoice-payer-editor';
 import './admin-records.css';
+import './invoice-payer.css';
 import {
   billingSettingsSchema,
   invoiceNumber,
@@ -21,7 +26,6 @@ import {
   premiumDays,
   premiumPriceGEL,
   vipPriceGEL,
-  type JobInvoice,
 } from '@/lib/billing';
 import { placementLabels, type PlacementTier } from '@/lib/placement';
 type Placement = {
@@ -58,7 +62,10 @@ export function BillingSettings({
 }: {
   onReview: (id: string) => void;
 }) {
-  const [invoices, setInvoices] = useState<JobInvoice[]>([]);
+  const [invoices, setInvoices] = useState<EditableInvoice[]>([]);
+  const [editingInvoice, setEditingInvoice] = useState<EditableInvoice | null>(
+    null,
+  );
   const [page, setPage] = useState(1);
   const [total, setTotal] = useState(0);
   const [placements, setPlacements] = useState<Placement[]>([]);
@@ -312,6 +319,21 @@ export function BillingSettings({
               onClose={() => setCreating(false)}
             />
           )}
+          {editingInvoice && (
+            <InvoicePayerEditor
+              key={editingInvoice.id}
+              invoice={editingInvoice}
+              onSaved={() => {
+                setEditingInvoice(null);
+                setInvoiceMessage('გადამხდელის რეკვიზიტები შენახულია.');
+                setVersion((n) => n + 1);
+              }}
+              onClose={() => {
+                setEditingInvoice(null);
+                setVersion((n) => n + 1);
+              }}
+            />
+          )}
           <section className="records-card ds-card" aria-labelledby="bl-inv">
             <header>
               <h2 id="bl-inv">
@@ -370,6 +392,18 @@ export function BillingSettings({
                         </span>
                       </span>
                       <span className="records-actions">
+                        <button
+                          type="button"
+                          className="ds-btn ds-btn--secondary ds-btn--sm"
+                          disabled={rowBusy || !!editingInvoice}
+                          onClick={() => {
+                            setInvoiceMessage('');
+                            setEditingInvoice(inv);
+                          }}
+                        >
+                          <Pencil size={15} aria-hidden="true" />
+                          გადამხდელის რედაქტირება
+                        </button>
                         {inv.status === 'pending' && inv.id && !isConfirming && (
                           <>
                             <button
