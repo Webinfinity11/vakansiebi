@@ -21,7 +21,7 @@ export const dynamic = 'force-dynamic';
 export async function GET() {
   try {
     await requireAdmin();
-    return Response.json(await loadAdminCallsOverview(), {
+    return Response.json(await loadAdminCallsOverview({ summaryOnly: true }), {
       headers: { 'Cache-Control': 'private, no-store' },
     });
   } catch (e) {

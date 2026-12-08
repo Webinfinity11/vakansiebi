@@ -1,5 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { Client } from 'pg';
+import { gunzipSync } from 'node:zlib';
 import { randomUUID, randomInt, createHmac } from 'node:crypto';
 import { extractContactsFromJob } from '../lib/sales-leads';
 import { employerIdentity } from '../lib/employer-identity';
@@ -1013,6 +1015,209 @@ void test(
         },
       );
       await t.test(
+        'inactive catalog entries preserve live work, history and job IDs across instances',
+        async () => {
+          const actor = actors[0].actor;
+          await seed(27);
+          const id = jobIds.at(-1)!,
+            key = identities[27];
+          await service.claimCallLead(actor, key, { expectedVersion: 0 });
+          await db().query("UPDATE jobs SET status='archived' WHERE id=$1", [
+            id,
+          ]);
+          await service.clearCallCenterDbSnapshotCache();
+          const before = await service.getCallLeadDetail(actor, key);
+          assert.equal(before.activeJobsCount, 0);
+          assert.equal(before.totalJobsCount, 1);
+          assert.equal(before.vacancies[0].id, id);
+          assert.ok(before.work);
+          assert.ok(before.events.length > 0);
+          const payload = JSON.parse(
+            gunzipSync(
+              (
+                await db().query(
+                  "SELECT payload FROM call_center_catalog_cache WHERE cache_key='base_v1'",
+                )
+              ).rows[0].payload,
+            ).toString(),
+          );
+          assert.deepEqual(payload.inactiveByKey[key].jobIds, [id]);
+          service.resetCallCenterCatalogCache();
+          assert.deepEqual(await service.getCallLeadDetail(actor, key), before);
+          await db().query('DELETE FROM call_leads WHERE employer_key=$1', [
+            key,
+          ]);
+          await db().query('DELETE FROM source_items WHERE job_id=$1', [id]);
+          await db().query('DELETE FROM jobs WHERE id=$1', [id]);
+        },
+      );
+      await t.test(
+        'DB snapshot survives memory reset without a heavy jobs scan; summary hydrates one employer',
+        async (t) => {
+          const actor = actors[0].actor,
+            now = new Date();
+          await service.clearCallCenterDbSnapshotCache();
+          const full = await service.loadCallQueue(actor, { now });
+          const snapshot = (
+            await db().query(
+              "SELECT * FROM call_center_catalog_cache WHERE cache_key='base_v1'",
+            )
+          ).rows[0];
+          assert.ok(snapshot);
+          assert.equal(snapshot.tbilisi_day, tbilisiDateString(now));
+          const payload = JSON.parse(gunzipSync(snapshot.payload).toString());
+          assert.ok(payload.activeEmployers.length > 0);
+          assert.ok(payload.inactiveByKey);
+          const order = [
+            'overdue',
+            'due_today',
+            'urgent_marked',
+            'deadline_soon',
+            'cv_traction',
+            'recent',
+            'active',
+            'closed_vacancies',
+          ];
+          assert.deepEqual(
+            full.leads.map((l) => l.employerKey),
+            [...full.leads]
+              .sort(
+                (a, b) =>
+                  order.indexOf(a.priorityKind) -
+                    order.indexOf(b.priorityKind) ||
+                  (a.work?.followupAt ?? 'z').localeCompare(
+                    b.work?.followupAt ?? 'z',
+                  ) ||
+                  (b.latestDatePosted ?? '').localeCompare(
+                    a.latestDatePosted ?? '',
+                  ) ||
+                  a.company.localeCompare(b.company, 'ka'),
+              )
+              .map((l) => l.employerKey),
+          );
+          const queries: { sql: string; values: unknown[] }[] = [];
+          // Reflect.apply below deliberately preserves the pg client receiver.
+          // oxlint-disable-next-line typescript/unbound-method
+          const original = Client.prototype.query;
+          const spy = t.mock.method(
+            Client.prototype,
+            'query',
+            function (this: Client, ...args: unknown[]) {
+              queries.push({
+                sql: String(args[0]),
+                values: Array.isArray(args[1]) ? args[1] : [],
+              });
+              return Reflect.apply(original, this, args);
+            },
+          );
+          try {
+            service.resetCallCenterCatalogCache();
+            assert.deepEqual(await service.loadCallQueue(actor, { now }), full);
+            assert.ok(
+              queries.some((q) =>
+                q.sql.startsWith(
+                  'SELECT payload FROM call_center_catalog_cache',
+                ),
+              ),
+            );
+            assert.ok(
+              !queries.some(
+                (q) =>
+                  q.sql.includes('regexp_matches') ||
+                  q.sql.includes('WITH target_jobs'),
+              ),
+            );
+            queries.length = 0;
+            const summary = await service.loadCallQueue(actor, {
+              now,
+              summaryOnly: true,
+            });
+            assert.deepEqual(
+              summary.leads,
+              full.leads.map((lead) => ({
+                ...lead,
+                vacancies: [],
+                vacanciesLoaded: false,
+              })),
+            );
+            assert.ok(!queries.some((q) => q.sql.includes('jsonb_to_record')));
+            const target = summary.leads.find(
+              (l) => l.company.includes(prefix) && l.activeJobsCount > 0,
+            )!;
+            assert.ok(target.vacancySearchText?.includes('მენეჯერი'));
+            queries.length = 0;
+            const detail = await service.getCallLeadDetail(
+              actor,
+              target.employerKey,
+            );
+            assert.equal(detail.vacanciesLoaded, true);
+            assert.deepEqual(
+              detail.vacancies,
+              full.leads.find((l) => l.employerKey === target.employerKey)!
+                .vacancies,
+            );
+            const hydration = queries.filter((q) =>
+              q.sql.includes('WHERE j.id = ANY'),
+            );
+            assert.equal(hydration.length, 1);
+            assert.deepEqual(
+              new Set(hydration[0].values[0] as string[]),
+              new Set(detail.vacancies.map((v) => v.id)),
+            );
+            // Broken gzip falls back to rebuilding and repairs the snapshot.
+            await db().query(
+              "UPDATE call_center_catalog_cache SET payload=$1 WHERE cache_key='base_v1'",
+              [Buffer.from('broken')],
+            );
+            service.resetCallCenterCatalogCache();
+            assert.deepEqual(await service.loadCallQueue(actor, { now }), full);
+          } finally {
+            spy.mock.restore();
+          }
+        },
+      );
+      await t.test(
+        'missing snapshot table and transient cache writes do not fail the queue',
+        async (t) => {
+          const actor = actors[0].actor,
+            now = new Date();
+          const expected = await service.loadCallQueue(actor, {
+            now,
+            summaryOnly: true,
+          });
+          // Reflect.apply below deliberately preserves the pg client receiver.
+          // oxlint-disable-next-line typescript/unbound-method
+          const original = Client.prototype.query;
+          const spy = t.mock.method(
+            Client.prototype,
+            'query',
+            function (this: Client, ...args: unknown[]) {
+              const sql = String(args[0]);
+              if (
+                sql.startsWith('SELECT payload FROM call_center_catalog_cache')
+              )
+                throw Object.assign(new Error('missing table'), {
+                  code: '42P01',
+                });
+              if (sql.startsWith('INSERT INTO call_center_catalog_cache'))
+                throw Object.assign(new Error('transient write'), {
+                  code: '08006',
+                });
+              return Reflect.apply(original, this, args);
+            },
+          );
+          try {
+            service.resetCallCenterCatalogCache();
+            assert.deepEqual(
+              await service.loadCallQueue(actor, { now, summaryOnly: true }),
+              expected,
+            );
+          } finally {
+            spy.mock.restore();
+          }
+        },
+      );
+      await t.test(
         'catalog watermark immediately detects status changes, deletion and suppression',
         async () => {
           const actor = actors[0].actor;
@@ -1023,13 +1228,27 @@ void test(
               (l) => l.employerKey === identities[27],
             );
           assert.equal((await find())?.activeJobsCount, 1);
+          const oldWatermark = (
+            await db().query(
+              "SELECT watermark FROM call_center_catalog_cache WHERE cache_key='base_v1'",
+            )
+          ).rows[0].watermark;
           const before = (
             await db().query('SELECT updated_at FROM jobs WHERE id=$1', [id])
           ).rows[0].updated_at;
           await db().query("UPDATE jobs SET status='archived' WHERE id=$1", [
             id,
           ]);
+          service.resetCallCenterCatalogCache();
           assert.equal(await find(), undefined);
+          assert.notEqual(
+            (
+              await db().query(
+                "SELECT watermark FROM call_center_catalog_cache WHERE cache_key='base_v1'",
+              )
+            ).rows[0].watermark,
+            oldWatermark,
+          );
           assert.deepEqual(
             (await db().query('SELECT updated_at FROM jobs WHERE id=$1', [id]))
               .rows[0].updated_at,
@@ -1141,7 +1360,7 @@ void test(
               .digest('hex'),
           ],
         );
-      service.resetCallCenterCatalogCache();
+      await service.clearCallCenterDbSnapshotCache();
       await db().end();
     }
   },

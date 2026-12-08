@@ -190,6 +190,8 @@ export type CallLeadItem = {
   emails: string[];
   sources: string[];
   vacancies: CallLeadVacancy[];
+  vacanciesLoaded?: boolean;
+  vacancySearchText?: string;
   activeJobsCount: number;
   totalJobsCount: number;
   sentCvs: number;

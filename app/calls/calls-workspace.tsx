@@ -100,7 +100,7 @@ export function CallsWorkspace({ initialActor }: { initialActor: CallActor }) {
     const query = search.trim().toLocaleLowerCase();
     const inTab = tab === 'new' ? isLeadNewCallable(item) : tab === 'working' ? isLeadWorkPending(item.work) : leadMatchesFollowupFilter(item.work, followupFilter);
     const inChannel = channel === 'all' || (channel === 'withPhone' ? item.phones.length > 0 : item.contactChannel === channel);
-    return (mode === 'all' ? inChannel : inTab) && leadMatchesDateFilter(item, dateFilter) && (source === 'all' || item.sourceLabels.includes(source)) && (entityType === 'all' || item.entityType === entityType) && leadMatchesPreset(item, preset) && leadMatchesTier(item, tier) && (mode === 'all' || ((!mine || owned(item, actor)) && (owner === 'all' || (owner === 'free' ? !assigned(item) : item.work?.assignedOperatorId === owner)))) && (!query || [item.company, item.work?.contactName ?? '', item.work?.extraPhone ?? '', item.work?.contactEmail ?? '', ...item.phones, ...item.emails, ...item.vacancies.map(job => job.title)].join(' ').toLocaleLowerCase().includes(query));
+    return (mode === 'all' ? inChannel : inTab) && leadMatchesDateFilter(item, dateFilter) && (source === 'all' || item.sourceLabels.includes(source)) && (entityType === 'all' || item.entityType === entityType) && leadMatchesPreset(item, preset) && leadMatchesTier(item, tier) && (mode === 'all' || ((!mine || owned(item, actor)) && (owner === 'all' || (owner === 'free' ? !assigned(item) : item.work?.assignedOperatorId === owner)))) && (!query || [item.company, item.work?.contactName ?? '', item.work?.extraPhone ?? '', item.work?.contactEmail ?? '', ...item.phones, ...item.emails, item.vacancySearchText ?? item.vacancies.map(job => job.title).join(" ")].join(' ').toLocaleLowerCase().includes(query));
   });
   const filterKey = JSON.stringify([mode, tab, search, owner, mine, dateFilter, followupFilter, source, entityType, heat, channel, emailSegment, emailStatus]);
   const [previousFilterKey, setPreviousFilterKey] = useState(filterKey);
@@ -136,7 +136,17 @@ export function CallsWorkspace({ initialActor }: { initialActor: CallActor }) {
     setLoading(true);
     try {
       const data = await callRequest<CallQueueResponse>('/api/calls/leads', undefined, 'GET');
-      if (generation.current === revision) { setQueue(data); setError(''); }
+      if (generation.current === revision) {
+        setQueue(old => {
+          const previous = new Map(old?.leads.map(item => [item.employerKey, item]));
+          return { ...data, leads: data.leads.map(item => {
+            const cached = previous.get(item.employerKey);
+            return cached?.vacanciesLoaded === true && cached.totalJobsCount === item.totalJobsCount && cached.activeJobsCount === item.activeJobsCount && cached.latestPublishedAt === item.latestPublishedAt
+              ? { ...item, vacancies: cached.vacancies, vacanciesLoaded: true } : item;
+          }) };
+        });
+        setError('');
+      }
     } catch (error) {
       if ((error as { status?: number }).status === 401) { window.location.reload(); return; }
       setError((error as Error).message);
@@ -209,12 +219,23 @@ export function CallsWorkspace({ initialActor }: { initialActor: CallActor }) {
   function replaceLead(next: CallLeadItem) {
     setQueue(old => old ? { ...old, leads: old.leads.some(item => item.employerKey === next.employerKey) ? old.leads.map(item => item.employerKey === next.employerKey ? next : item) : [...old.leads, next] } : old);
   }
-  async function openLead(key: string) {
+  function openLead(key: string) {
     setSelectionRevision(value => value + 1); setSelected(key); setNotice('');
-    if (queue?.leads.some(item => item.employerKey === key)) return;
-    try { const data = await callRequest<{ lead: CallLeadItem }>(`/api/calls/leads?key=${encodeURIComponent(key)}`, undefined, 'GET'); replaceLead(data.lead); }
-    catch (error) { setError((error as Error).message); }
   }
+  const needsDetail = !!selected && (!lead || lead.vacanciesLoaded === false);
+  useEffect(() => {
+    if (!selected || !needsDetail || busy) return;
+    const controller = new AbortController();
+    const revision = generation.current;
+    fetch(`/api/calls/leads?key=${encodeURIComponent(selected)}`, { signal: controller.signal, cache: 'no-store' })
+      .then(async response => {
+        if (response.status === 401) { window.location.reload(); throw new Error('სესია დასრულდა.'); }
+        const data = await response.json();
+        if (!response.ok) throw new Error(data.error || 'ვაკანსიები ვერ ჩაიტვირთა.');
+        if (!controller.signal.aborted && generation.current === revision) replaceLead(data.lead);
+      }).catch(error => { if (!controller.signal.aborted) setError((error as Error).message); });
+    return () => controller.abort();
+  }, [selected, needsDetail, selectionRevision, busy, lead?.totalJobsCount, lead?.activeJobsCount, lead?.latestPublishedAt, lead?.work?.version]);
   async function claimNext() {
     if (mutationLock.current) return;
     mutationLock.current = true; generation.current++; setBusy(true); setError(''); setNotice('');
@@ -345,7 +366,7 @@ export function CallsWorkspace({ initialActor }: { initialActor: CallActor }) {
       <section className="calls-list" aria-label="კომპანიები" aria-busy={loading}><div className="calls-list-heading"><strong>{filtered.length} კომპანია</strong><small>{queue ? `განახლდა: ${adminTime(queue.generatedAt)}` : 'იტვირთება…'}</small></div>
         <div className="calls-list-body" ref={listBodyRef}>
         {!filtered.length && <div className="calls-empty">{loading ? 'რიგი იტვირთება…' : error && !queue ? 'რიგი ვერ ჩაიტვირთა. დააჭირეთ განახლებას.' : 'ამ ფილტრებით კომპანია ვერ მოიძებნა.'}</div>}
-        {filtered.slice(safePage * PAGE_SIZE, (safePage + 1) * PAGE_SIZE).map(item => <button className={`calls-lead-row calls-tone-${leadTone(item)}`} key={item.employerKey} aria-pressed={selected === item.employerKey} onClick={() => void openLead(item.employerKey)}>
+        {filtered.slice(safePage * PAGE_SIZE, (safePage + 1) * PAGE_SIZE).map(item => <button className={`calls-lead-row calls-tone-${leadTone(item)}`} key={item.employerKey} aria-pressed={selected === item.employerKey} onClick={() => openLead(item.employerKey)}>
           <span className="calls-row-heading"><strong className="calls-row-title">{item.company}</strong><span className={`calls-badge calls-badge--${leadTone(item)}`}>{leadStatus(item)}</span></span>
           <span className="calls-row-meta"><strong>{item.phones[0] || (item.contactChannel === 'none' ? 'კონტაქტი არ არის მითითებული' : 'ტელეფონის გარეშე')}</strong> · {item.sourceLabels.join(', ')} · {item.latestDatePosted ? adminDate(item.latestDatePosted) : '—'} · {item.activeJobsCount} აქტიური</span>
           <span className="calls-row-tags"><span className={`calls-badge calls-badge--${tierTone(item.tier)}`}>{item.tier}</span>{item.entityType !== 'company' && <span className="calls-badge calls-badge--violet">{entityNames[item.entityType]}</span>}{assigned(item) && <span className="calls-badge">{item.work?.assignedActorLabel}</span>}{item.duplicatePhoneCompanies.length > 0 && <span className={`calls-badge calls-badge--${item.duplicatePhoneContacted ? 'danger' : 'warning'}`}>{item.duplicatePhoneContacted ? 'საერთო ნომერი — უკვე დარეკილია!' : 'საერთო ნომერი'}</span>}{drafts.has(item.employerKey) && <span className="calls-badge calls-badge--warning">შეუნახავი</span>}</span>
@@ -366,7 +387,7 @@ export function CallsWorkspace({ initialActor }: { initialActor: CallActor }) {
           <div className="calls-contacts calls-call-strip">{lead.contactChannel === 'none' && <p className="calls-warning">კონტაქტი არ არის მითითებული. ნახეთ ვაკანსიები ან საკონტაქტო ინფორმაციაში ჩაწერეთ ნაპოვნი ნომერი/ელფოსტა.</p>}{lead.work?.emailOutreachSentAt && <span className="calls-badge calls-badge--success">შეთავაზება გაგზავნილია</span>}{!lead.phones.length && <p className="calls-muted">ტელეფონის გარეშე</p>}{[...new Set([...lead.phones, lead.work?.extraPhone || ''].filter(Boolean))].map(phone => <div className="calls-phone" key={phone}><strong>{phone}</strong><div className="calls-toolbar">{lead.work?.doNotContact ? <button className="ds-btn ds-btn--primary" disabled>დარეკვა</button> : <a className="ds-btn ds-btn--primary" href={`tel:${phone.replace(/[^+\d]/g, '')}`}><Phone size={16} aria-hidden="true" />დარეკვა</a>}<button className="ds-btn ds-btn--secondary" onClick={() => void copyPhone(phone)}><Copy size={16} aria-hidden="true" />კოპირება</button>{!lead.work?.doNotContact && /^5\d{8}$/.test(normalizePhoneKey(phone)) && <a className="ds-btn ds-btn--ghost calls-whatsapp" href={`https://wa.me/995${normalizePhoneKey(phone)}`} target="_blank" rel="noopener noreferrer">WhatsApp</a>}</div></div>)}{[...new Set([...lead.emails, lead.work?.contactEmail || ''].filter(Boolean))].map(email => <div className="calls-email" key={email}>{lead.work?.doNotContact ? <span>{email}</span> : <><a href={`mailto:${email}`}>{email}</a><button type="button" className="ds-btn ds-btn--ghost" aria-label={`ელფოსტის კოპირება: ${email}`} onClick={() => void copyEmail(email)}><Copy size={16} aria-hidden="true" />კოპირება</button></>}</div>)}</div>
           </div>
           <div className="calls-detail-scroll">
-          {!!lead.duplicatePhoneCompanies.length && <aside className="calls-warning"><strong>ეს ნომერი სხვა კომპანიასაც აქვს</strong><p>დაკავშირებამდე გადაამოწმეთ მათი ისტორია.</p><div className="calls-toolbar">{lead.duplicatePhoneCompanies.map(other => <button className="ds-btn ds-btn--secondary" key={`${other.employerKey}:${other.phone}`} onClick={() => void openLead(other.employerKey)}>{other.company} · {other.outcome || 'შედეგის გარეშე'} · {other.assignedActorLabel || 'თავისუფალი'} · {other.lastCallAt ? adminTime(other.lastCallAt) : 'ზარი არ დაფიქსირებულა'}{other.doNotContact ? ' · აღარ დავუკავშირდეთ' : ''} · ნახვა</button>)}</div></aside>}
+          {!!lead.duplicatePhoneCompanies.length && <aside className="calls-warning"><strong>ეს ნომერი სხვა კომპანიასაც აქვს</strong><p>დაკავშირებამდე გადაამოწმეთ მათი ისტორია.</p><div className="calls-toolbar">{lead.duplicatePhoneCompanies.map(other => <button className="ds-btn ds-btn--secondary" key={`${other.employerKey}:${other.phone}`} onClick={() => openLead(other.employerKey)}>{other.company} · {other.outcome || 'შედეგის გარეშე'} · {other.assignedActorLabel || 'თავისუფალი'} · {other.lastCallAt ? adminTime(other.lastCallAt) : 'ზარი არ დაფიქსირებულა'}{other.doNotContact ? ' · აღარ დავუკავშირდეთ' : ''} · ნახვა</button>)}</div></aside>}
 
           {readOnly && <p className="calls-muted">ჩანაწერი მხოლოდ სანახავადაა ხელმისაწვდომი.</p>}
           <div className="calls-detail-grid">
@@ -394,7 +415,7 @@ export function CallsWorkspace({ initialActor }: { initialActor: CallActor }) {
             </fieldset>
           </form>
           <aside className="calls-context-column">
-          <details className="calls-disclosure" key={lead.employerKey} open={!isMobile}><summary>ვაკანსიები ({lead.activeJobsCount} აქტიური / {lead.totalJobsCount} სულ)</summary>{lead.activeJobsCount === 0 && <p className="calls-warning">ყველა ვაკანსია დახურულია. სამუშაო ისტორია შენარჩუნებულია.</p>}{lead.vacancies.map(vacancy => <article className="calls-history-item" key={vacancy.id}><h3><a href={vacancy.url} target="_blank" rel="noopener noreferrer">{vacancy.title}</a></h3><span className="calls-badge">{vacancy.active ? 'აქტიური' : 'დახურული'}</span><dl><dt>გამოქვეყნდა</dt><dd>{vacancy.datePosted ? adminDate(vacancy.datePosted) : '—'}</dd><dt>JOBX-ზე დაემატა</dt><dd>{vacancy.publishedAt ? adminDate(vacancy.publishedAt) : '—'}</dd><dt>ვადა</dt><dd>{vacancy.deadline ? adminDate(vacancy.deadline) : '—'}</dd><dt>ქალაქი / წყარო</dt><dd>{vacancy.city || '—'} / {vacancy.source}</dd></dl></article>)}</details>
+          <details className="calls-disclosure" key={lead.employerKey} open={!isMobile}><summary>ვაკანსიები ({lead.activeJobsCount} აქტიური / {lead.totalJobsCount} სულ)</summary>{lead.activeJobsCount === 0 && <p className="calls-warning">ყველა ვაკანსია დახურულია. სამუშაო ისტორია შენარჩუნებულია.</p>}{lead.vacanciesLoaded === false && lead.totalJobsCount > 0 && <p className="calls-muted">ვაკანსიები იტვირთება…</p>}{lead.vacancies.map(vacancy => <article className="calls-history-item" key={vacancy.id}><h3><a href={vacancy.url} target="_blank" rel="noopener noreferrer">{vacancy.title}</a></h3><span className="calls-badge">{vacancy.active ? 'აქტიური' : 'დახურული'}</span><dl><dt>გამოქვეყნდა</dt><dd>{vacancy.datePosted ? adminDate(vacancy.datePosted) : '—'}</dd><dt>JOBX-ზე დაემატა</dt><dd>{vacancy.publishedAt ? adminDate(vacancy.publishedAt) : '—'}</dd><dt>ვადა</dt><dd>{vacancy.deadline ? adminDate(vacancy.deadline) : '—'}</dd><dt>ქალაქი / წყარო</dt><dd>{vacancy.city || '—'} / {vacancy.source}</dd></dl></article>)}</details>
           {queue?.settings.callScriptHint && <details className="calls-disclosure"><summary>ზარის მინიშნება</summary><p className="calls-preserve">{queue.settings.callScriptHint}</p></details>}
           <details className="calls-disclosure"><summary>ზარების ისტორია ({lead.events.length})</summary>{!lead.events.length && <p className="calls-muted">ისტორია ჯერ არ არის.</p>}{[...lead.events].sort((a, b) => Date.parse(b.createdAt) - Date.parse(a.createdAt)).map(event => <article className="calls-history-item" key={event.id}><small>{adminTime(event.createdAt)} · {event.actorName}</small><h3>{eventNames[event.eventType]}</h3>{event.outcome && <p>{event.outcome}{event.rejectionReason && ` · ${event.rejectionReason}`}</p>}{event.followupAt && <p>გადარეკვა: {adminTime(event.followupAt)}</p>}{event.nextStep && <p>შემდეგი ნაბიჯი: {event.nextStep}</p>}{event.note && <p className="calls-preserve">{event.note}</p>}</article>)}</details>
           </aside></div></div>

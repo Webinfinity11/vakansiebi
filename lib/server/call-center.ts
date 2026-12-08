@@ -1,3 +1,4 @@
+import { gzipSync, gunzipSync } from 'node:zlib';
 import type { PoolClient } from 'pg';
 import { db, transaction } from './db';
 import { ApiError } from './auth';
@@ -74,13 +75,25 @@ const operatorColumns =
   'id,username,display_name,role,enabled,must_change_password,last_login_at,version,created_at';
 const workColumns =
   'employer_key,assigned_operator_id,assigned_actor_label,assigned_is_admin,claimed_at,status,outcome,rejection_reason,attempt_count,no_answer_count,contact_name,contact_role,contact_email,extra_phone,next_step,followup_at,note,is_urgent,do_not_contact,last_call_at,email_outreach_sent_at,email_outreach_sent_by,email_outreach_count,version,updated_by,created_at,updated_at';
-const timestampColumns = new Set(['created_at', 'updated_at', 'claimed_at', 'followup_at', 'last_call_at', 'email_outreach_sent_at', 'last_login_at', 'last_activity_at']);
+const timestampColumns = new Set([
+  'created_at',
+  'updated_at',
+  'claimed_at',
+  'followup_at',
+  'last_call_at',
+  'email_outreach_sent_at',
+  'last_login_at',
+  'last_activity_at',
+]);
 function camel<T>(row: Record<string, unknown>): T {
   return Object.fromEntries(
     Object.entries(row).map(([key, value]) => [
       key.replace(/_([a-z])/g, (_, c: string) => c.toUpperCase()),
-      value instanceof Date ? value.toISOString()
-        : typeof value === 'string' && timestampColumns.has(key) ? new Date(value).toISOString() : value,
+      value instanceof Date
+        ? value.toISOString()
+        : typeof value === 'string' && timestampColumns.has(key)
+          ? new Date(value).toISOString()
+          : value,
     ]),
   ) as T;
 }
@@ -465,6 +478,44 @@ async function fetchBaseCatalog() {
   };
 }
 
+async function fetchVacanciesByJobIds(jobIds: string[], today: string, client?: PoolClient) {
+  const vacancies = new Map<string, CallLeadVacancy>();
+  if (!jobIds.length) return vacancies;
+  const result = await (client ?? db()).query(
+    `SELECT j.id,j.status,j.published IS NOT NULL AS has_published,
+    p.title,p.city,p.source,p.deadline,CASE WHEN j.published IS NOT NULL THEN p."datePosted" ELSE '' END AS date_posted,
+    COALESCE(j.published_at,j.created_at) AS published_at,
+    (SELECT bool_or(missing_since IS NULL) FROM source_items WHERE job_id=j.id) AS has_live_source
+    FROM jobs j CROSS JOIN LATERAL jsonb_to_record(CASE WHEN j.published IS NULL THEN j.draft
+      WHEN j.draft IS NULL OR (j.published ? 'description' AND j.published ? 'company') THEN j.published
+      ELSE j.draft || j.published END) AS p(title text,city text,source text,deadline text,"datePosted" text)
+    WHERE j.id = ANY($1::uuid[])`,
+    [[...new Set(jobIds)]],
+  );
+  for (const row of result.rows) {
+    const deadline = row.deadline ?? '',
+      title = row.title ?? '';
+    vacancies.set(row.id, {
+      id: row.id,
+      title,
+      city: row.city ?? '',
+      source: row.source ?? '',
+      deadline,
+      datePosted: /^\d{4}-\d{2}-\d{2}$/.test(row.date_posted)
+        ? row.date_posted
+        : '',
+      publishedAt: iso(row.published_at),
+      url: vacancyUrl({ id: row.id, title }),
+      active:
+        row.status === 'published' &&
+        row.has_published &&
+        (!deadline || deadline >= today) &&
+        (row.has_live_source === null || row.has_live_source),
+    });
+  }
+  return vacancies;
+}
+
 async function catalogWatermark() {
   return withCallClient(async (client) => {
     try {
@@ -507,115 +558,210 @@ async function catalogWatermark() {
     return JSON.stringify(parts);
   });
 }
-type BaseCatalog = Awaited<ReturnType<typeof fetchBaseCatalog>>;
-const catalogCache = new Map<
-  string,
-  { watermark: string; expiresAt: number; catalog: BaseCatalog }
->();
-const catalogInFlight = new Map<string, Promise<BaseCatalog>>();
-export function resetCallCenterCatalogCache() {
-  catalogCache.clear();
-  catalogInFlight.clear();
-}
-async function loadBaseCatalog(): Promise<BaseCatalog> {
-  const key = process.env.DATABASE_URL ?? '';
-  // Validate on every request, including requests arriving during a refresh.
-  const watermark = await catalogWatermark();
-  const cached = catalogCache.get(key);
-  if (cached && cached.expiresAt > Date.now() && cached.watermark === watermark)
-    return cached.catalog;
-  const pending = catalogInFlight.get(key);
-  if (pending) {
-    const catalog = await pending;
-    if (catalogCache.get(key)?.watermark === watermark) return catalog;
-    // A write may have landed while the shared refresh was running.
-    return loadBaseCatalog();
-  }
-  const promise = fetchBaseCatalog()
-    .then((catalog) => {
-      if (catalogInFlight.get(key) === promise)
-        catalogCache.set(key, {
-          watermark,
-          expiresAt: Date.now() + 60_000,
-          catalog,
-        });
-      return catalog;
-    })
-    .finally(() => {
-      if (catalogInFlight.get(key) === promise) catalogInFlight.delete(key);
-    });
-  catalogInFlight.set(key, promise);
-  return promise;
-}
-async function loadCallQueueInternal(
-  actor: CallActor,
-  options?: { now?: Date },
-) {
-  checkActor(actor);
-  const now = options?.now ?? new Date(),
-    today = tbilisiDateString(now);
+type Group = {
+  entityType: CallLeadEntityType;
+  categories: Set<string>;
+  views30d: number;
+  viewsTotal: number;
+  actions30d: number;
+  actionsTotal: number;
+  paidInvoices: number;
+  jobsLast30d: number;
+  company: string;
+  names: Set<string>;
+  phones: Set<string>;
+  emails: Set<string>;
+  sources: Set<string>;
+  vacancies: CallLeadVacancy[];
+  sentCvs: number;
+  cities: Set<string>;
+  directSubmissionsCount: number;
+  hasCompanyAccount: boolean;
+};
+
+type RawCatalog = Awaited<ReturnType<typeof fetchBaseCatalog>>;
+type PreGroupedEmployer = {
+  lead: CallLeadItem;
+  names: string[];
+  jobIds: string[];
+  scoreInput: Omit<Parameters<typeof scoreSalesLead>[0], 'latestJobAt'>;
+};
+function prepareEmployer(
+  key: string,
+  g: Group,
+  raw: RawCatalog,
+  today: string,
+  now: Date,
+): PreGroupedEmployer | null {
   const {
-    items,
-    suppressedKeys,
-    suppressedEmails,
-    suppressedNames,
     accountsByKey,
     accountsByName,
     accountOrder,
-  } = await loadBaseCatalog();
-  const { stored, events, operators, settingsRows } = await withCallClient(
-    async (client) => {
-      const result = await client.query<{
-        stored: Record<string, unknown>[]; events: Record<string, unknown>[];
-        operators: Record<string, unknown>[]; settings: Record<string, unknown>[];
-      }>(`SELECT
-        (SELECT COALESCE(jsonb_agg(to_jsonb(l)), '[]'::jsonb) FROM call_leads l) AS stored,
-        (SELECT COALESCE(jsonb_agg(to_jsonb(e) ORDER BY e.created_at DESC,e.id DESC), '[]'::jsonb)
-          FROM call_leads l CROSS JOIN LATERAL
-          (SELECT * FROM call_lead_events WHERE employer_key=l.employer_key ORDER BY created_at DESC,id DESC LIMIT 15) e) AS events,
-        (SELECT COALESCE(jsonb_agg(to_jsonb(o) ORDER BY o.display_name), '[]'::jsonb)
-          FROM (SELECT ${operatorColumns} FROM call_operators) o) AS operators,
-        (SELECT COALESCE(jsonb_agg(to_jsonb(q)), '[]'::jsonb) FROM call_queue_settings q WHERE id=1) AS settings`);
-      const row = result.rows[0];
-      const stored = { rows: row.stored }, events = { rows: row.events },
-        operators = { rows: row.operators }, settingsRows = { rows: row.settings };
-      return { stored, events, operators, settingsRows };
-    },
-  );
-  const settings = camel<CallQueueSettings>(settingsRows.rows[0]);
-  const workByKey = new Map(
-    stored.rows.map((row) => {
-      const w = camel<StoredLead>(row);
-      return [w.employerKey, w] as const;
-    }),
-  );
-  const eventByKey = new Map<string, CallLeadEvent[]>();
-  for (const row of events.rows) {
-    const event = camel<CallLeadEvent>(row);
-    const list = eventByKey.get(event.employerKey) ?? [];
-    list.push(event);
-    eventByKey.set(event.employerKey, list);
+    suppressedKeys,
+    suppressedEmails,
+  } = raw;
+  const matchingAccounts = new Set<
+    NonNullable<ReturnType<typeof accountsByKey.get>>[number]
+  >();
+  for (const name of g.names) {
+    if (!name) continue;
+    for (const account of [
+      ...(accountsByKey.get(companyKey(name)) ?? []),
+      ...(accountsByKey.get(employerKey(name)) ?? []),
+      ...(accountsByName.get(employerKey(name)) ?? []),
+    ])
+      matchingAccounts.add(account);
   }
-  type Group = {
-    entityType: CallLeadEntityType;
-    categories: Set<string>;
-    views30d: number;
-    viewsTotal: number;
-    actions30d: number;
-    actionsTotal: number;
-    paidInvoices: number;
-    jobsLast30d: number;
-    company: string;
-    names: Set<string>;
-    phones: Set<string>;
-    emails: Set<string>;
-    sources: Set<string>;
-    vacancies: CallLeadVacancy[];
-    sentCvs: number;
-    cities: Set<string>;
-    directSubmissionsCount: number;
-    hasCompanyAccount: boolean;
+  // Preserve account contact insertion order from the original query.
+  for (const account of [...matchingAccounts].sort(
+    (a, b) => accountOrder.get(a)! - accountOrder.get(b)!,
+  )) {
+    g.hasCompanyAccount = true;
+    const extra = extractContactsFromJob({
+      extraEmails: [account.email],
+      extraPhones: [account.phone],
+    });
+    extra.phones.forEach((p) => g.phones.add(p));
+    extra.emails.forEach((e) => g.emails.add(e));
+  }
+  const activeJobsCount = g.vacancies.filter((v) => v.active).length;
+  const contacts = extractContactsFromJob({
+    extraEmails: [...g.emails],
+    extraPhones: [...g.phones],
+  });
+  if (
+    suppressedKeys.has(key) ||
+    isSuppressedEmployer(
+      [...g.names],
+      contacts.emails,
+      suppressedKeys,
+      suppressedEmails,
+    ) ||
+    [...g.names].some(
+      // Generic/empty classified poster names are allowed; actual test names are not.
+      (n) =>
+        (g.entityType === 'company'
+          ? isTestEmployer(n)
+          : /(^|\s)(jobx(\s|$)|სატესტო|ტესტი|test(\s|$)|testing|dummy|sample company|demo company)/iu.test(
+              n,
+            )) || isPublicSectorEmployer(n, [...g.sources]),
+    )
+  )
+    return null;
+  const latestDatePosted =
+    g.vacancies
+      .map((v) => v.datePosted)
+      .filter(Boolean)
+      .sort()
+      .at(-1) ?? null;
+  const latestPublishedAt =
+    g.vacancies
+      .map((v) => v.publishedAt)
+      .filter((v): v is string => !!v)
+      .sort()
+      .at(-1) ?? null;
+  const nearestDeadline =
+    g.vacancies
+      .filter((v) => v.active && v.deadline >= today)
+      .map((v) => v.deadline)
+      .sort()[0] ?? null;
+  const scoreInput = {
+    key,
+    company: g.company,
+    aliases: [...g.names],
+    activeJobs: activeJobsCount,
+    totalJobs: g.vacancies.length,
+    jobsLast30d: g.jobsLast30d,
+    latestJobAt: latestPublishedAt ? new Date(latestPublishedAt) : null,
+    sources: [...g.sources],
+    emails: contacts.emails,
+    phones: contacts.phones,
+    categories: [...g.categories],
+    cities: [...g.cities],
+    views30d: g.views30d,
+    viewsTotal: g.viewsTotal,
+    actions30d: g.actions30d,
+    actionsTotal: g.actionsTotal,
+    sentCvs: g.sentCvs,
+    directSubmissions: g.directSubmissionsCount,
+    paidInvoices: g.paidInvoices,
+    hasCompanyAccount: g.hasCompanyAccount,
+    sampleJobUrls: [],
+    sampleSourceUrls: [],
+    employerPageUrl: '',
   };
+  const scored = scoreSalesLead(scoreInput, now);
+  const lead: CallLeadItem = {
+    entityType: g.entityType,
+    contactChannel: contacts.phones.length
+      ? contacts.emails.length
+        ? 'phone_and_email'
+        : 'phone_only'
+      : contacts.emails.length
+        ? 'email_only'
+        : 'none',
+    score: scored.score,
+    tier: scored.tier,
+    segment: scored.segment,
+    views30d: g.views30d,
+    actions30d: g.actions30d,
+    paidInvoices: g.paidInvoices,
+    categories: [...g.categories],
+    sourceLabels: [
+      ...new Set(
+        [...g.sources].map((source) => SOURCE_LABELS[source] ?? source),
+      ),
+    ],
+    duplicatePhoneContacted: false,
+    employerKey: key,
+    company: g.company,
+    phones: contacts.phones,
+    emails: contacts.emails,
+    sources: [...g.sources],
+    paidBoardNames: [
+      ...new Set(
+        [...g.sources]
+          .filter(
+            (source) =>
+              TIER1_PAID_SOURCES.has(source) || TIER2_PAID_SOURCES.has(source),
+          )
+          .map((source) => SOURCE_LABELS[source] ?? source),
+      ),
+    ],
+    cities: [...g.cities],
+    hasCompanyAccount: g.hasCompanyAccount,
+    directSubmissionsCount: g.directSubmissionsCount,
+    vacancies: [],
+    vacanciesLoaded: false,
+    vacancySearchText: [...new Set(g.vacancies.map((v) => v.title))].join(' '),
+    activeJobsCount,
+    totalJobsCount: g.vacancies.length,
+    sentCvs: g.sentCvs,
+    latestDatePosted,
+    latestPublishedAt,
+    nearestDeadline,
+    isRecent: false,
+    priorityKind: 'active',
+    priorityLabel: '',
+    isUrgent: false,
+    duplicatePhoneCompanies: [],
+    work: null,
+    events: [],
+  };
+  const { latestJobAt: _latestJobAt, ...serializedScoreInput } = scoreInput;
+  return {
+    lead,
+    names: [...g.names],
+    jobIds: g.vacancies.map((v) => v.id),
+    scoreInput: serializedScoreInput,
+  };
+}
+const employerOrder = (a: CallLeadItem, b: CallLeadItem) =>
+  (b.latestDatePosted ?? '').localeCompare(a.latestDatePosted ?? '') ||
+  a.company.localeCompare(b.company, 'ka');
+async function fetchAndBuildBaseCatalog(today: string, now: Date) {
+  const raw = await fetchBaseCatalog();
+  const { items } = raw;
   const groups = new Map<string, Group>();
   for (const job of items) {
     const data = job;
@@ -680,127 +826,273 @@ async function loadCallQueueInternal(
         : '',
       publishedAt: job.publishedAtIso,
       deadline,
-      url: vacancyUrl({ id: job.id, title: data.title ?? '' }),
+      url: '',
       active,
     });
   }
-  // Existing work keys are never rewritten by a merge or a refresh. History survives.
-  for (const [key, w] of workByKey)
-    if (!groups.has(key))
-      groups.set(key, {
-        company: w.companyNameSnapshot,
-        entityType: key.startsWith('indiv:') ? 'unknown' : 'company',
-        categories: new Set(),
-        views30d: 0,
-        viewsTotal: 0,
-        actions30d: 0,
-        actionsTotal: 0,
-        paidInvoices: 0,
-        jobsLast30d: 0,
-        names: new Set([w.companyNameSnapshot]),
-        phones: new Set(w.phoneSnapshot ? [w.phoneSnapshot] : []),
-        emails: new Set(w.emailSnapshot ? [w.emailSnapshot] : []),
-        sources: new Set(),
-        vacancies: (w.lastVacanciesSnapshot ?? []).map((v) => ({
-          ...v,
-          active: false,
-        })),
-        sentCvs: 0,
-        cities: new Set(),
-        directSubmissionsCount: 0,
-        hasCompanyAccount: false,
-      });
-  const leads: CallLeadItem[] = [];
-  for (const [key, g] of groups) {
-    const matchingAccounts = new Set<
-      NonNullable<ReturnType<typeof accountsByKey.get>>[number]
-    >();
-    for (const name of g.names) {
-      if (!name) continue;
-      for (const account of [
-        ...(accountsByKey.get(companyKey(name)) ?? []),
-        ...(accountsByKey.get(employerKey(name)) ?? []),
-        ...(accountsByName.get(employerKey(name)) ?? []),
-      ])
-        matchingAccounts.add(account);
+  const activeEmployers: PreGroupedEmployer[] = [];
+  const inactiveByKey: Record<string, PreGroupedEmployer> = Object.create(null);
+  for (const [key, group] of groups) {
+    const employer = prepareEmployer(key, group, raw, today, now);
+    if (!employer) {
+      raw.suppressedKeys.add(key);
+      continue;
     }
-    // Preserve account contact insertion order from the original query.
-    for (const account of [...matchingAccounts].sort(
-      (a, b) => accountOrder.get(a)! - accountOrder.get(b)!,
-    )) {
-      g.hasCompanyAccount = true;
-      const extra = extractContactsFromJob({
-        extraEmails: [account.email],
-        extraPhones: [account.phone],
-      });
-      extra.phones.forEach((p) => g.phones.add(p));
-      extra.emails.forEach((e) => g.emails.add(e));
+    if (employer.lead.activeJobsCount) activeEmployers.push(employer);
+    else inactiveByKey[key] = employer;
+  }
+  activeEmployers.sort((a, b) => employerOrder(a.lead, b.lead));
+  return {
+    activeEmployers,
+    inactiveByKey,
+    suppressedKeys: [...raw.suppressedKeys],
+    suppressedEmails: [...raw.suppressedEmails],
+    suppressedNames: [...raw.suppressedNames],
+    // Account lookups also serve durable work whose original jobs have disappeared.
+    accounts: [...raw.accountOrder.keys()],
+  };
+}
+
+type BaseCatalog = Awaited<ReturnType<typeof fetchAndBuildBaseCatalog>>;
+const catalogCache = new Map<
+  string,
+  { watermark: string; expiresAt: number; catalog: BaseCatalog }
+>();
+const catalogInFlight = new Map<string, Promise<BaseCatalog>>();
+export function resetCallCenterCatalogCache() {
+  catalogCache.clear();
+  catalogInFlight.clear();
+}
+export async function clearCallCenterDbSnapshotCache() {
+  resetCallCenterCatalogCache();
+  try {
+    await db().query(
+      "DELETE FROM call_center_catalog_cache WHERE cache_key='base_v1'",
+    );
+  } catch (error) {
+    if ((error as { code?: string }).code !== '42P01') throw error;
+  }
+}
+async function loadBaseCatalog(today: string, now: Date): Promise<BaseCatalog> {
+  const key = `${process.env.DATABASE_URL ?? ''}|${today}`;
+  const watermark = await catalogWatermark();
+  const cached = catalogCache.get(key);
+  if (cached && cached.expiresAt > Date.now() && cached.watermark === watermark)
+    return cached.catalog;
+  const pending = catalogInFlight.get(key);
+  if (pending) {
+    const catalog = await pending;
+    if (catalogCache.get(key)?.watermark === watermark) return catalog;
+    return loadBaseCatalog(today, now);
+  }
+  const promise = (async () => {
+    try {
+      const snapshot = await db().query<{ payload: Buffer }>(
+        "SELECT payload FROM call_center_catalog_cache WHERE cache_key='base_v1' AND watermark=$1 AND tbilisi_day=$2 AND built_at > now() - interval '60 seconds'",
+        [watermark, today],
+      );
+      if (snapshot.rows[0]) {
+        const catalog = JSON.parse(
+          gunzipSync(snapshot.rows[0].payload).toString(),
+        ) as BaseCatalog;
+        if (!Array.isArray(catalog.activeEmployers) || !catalog.inactiveByKey)
+          throw new Error('Invalid catalog snapshot');
+        catalogCache.set(key, {
+          watermark,
+          expiresAt: Date.now() + 60_000,
+          catalog,
+        });
+        return catalog;
+      }
+    } catch {
+      /* A missing table or damaged snapshot must not prevent live reads. */
     }
-    const work = workByKey.get(key) ?? null,
-      activeJobsCount = g.vacancies.filter((v) => v.active).length;
-    const contacts = extractContactsFromJob({
-      extraEmails: [...g.emails],
-      extraPhones: [...g.phones],
+    const catalog = await fetchAndBuildBaseCatalog(today, now);
+    try {
+      await db().query(
+        `INSERT INTO call_center_catalog_cache(cache_key,watermark,tbilisi_day,payload) VALUES('base_v1',$1,$2,$3)
+        ON CONFLICT(cache_key) DO UPDATE SET watermark=excluded.watermark,tbilisi_day=excluded.tbilisi_day,payload=excluded.payload,built_at=now()`,
+        [watermark, today, gzipSync(JSON.stringify(catalog))],
+      );
+    } catch {
+      /* Cache writes are best effort, including before migration 107. */
+    }
+    catalogCache.set(key, {
+      watermark,
+      expiresAt: Date.now() + 60_000,
+      catalog,
     });
+    return catalog;
+  })().finally(() => {
+    if (catalogInFlight.get(key) === promise) catalogInFlight.delete(key);
+  });
+  catalogInFlight.set(key, promise);
+  return promise;
+}
+async function loadCallQueueInternal(
+  actor: CallActor,
+  options?: { now?: Date; summaryOnly?: boolean },
+) {
+  checkActor(actor);
+  const now = options?.now ?? new Date(),
+    today = tbilisiDateString(now);
+  const catalog = await loadBaseCatalog(today, now);
+  const suppressedKeys = new Set(catalog.suppressedKeys),
+    suppressedEmails = new Set(catalog.suppressedEmails),
+    suppressedNames = new Set(catalog.suppressedNames);
+  const { stored, events, operators, settingsRows } = await withCallClient(
+    async (client) => {
+      const result = await client.query<{
+        stored: Record<string, unknown>[];
+        events: Record<string, unknown>[];
+        operators: Record<string, unknown>[];
+        settings: Record<string, unknown>[];
+      }>(`SELECT
+        (SELECT COALESCE(jsonb_agg(to_jsonb(l)), '[]'::jsonb) FROM call_leads l) AS stored,
+        (SELECT COALESCE(jsonb_agg(to_jsonb(e) ORDER BY e.created_at DESC,e.id DESC), '[]'::jsonb)
+          FROM call_leads l CROSS JOIN LATERAL
+          (SELECT * FROM call_lead_events WHERE employer_key=l.employer_key ORDER BY created_at DESC,id DESC LIMIT 15) e) AS events,
+        (SELECT COALESCE(jsonb_agg(to_jsonb(o) ORDER BY o.display_name), '[]'::jsonb)
+          FROM (SELECT ${operatorColumns} FROM call_operators) o) AS operators,
+        (SELECT COALESCE(jsonb_agg(to_jsonb(q)), '[]'::jsonb) FROM call_queue_settings q WHERE id=1) AS settings`);
+      const row = result.rows[0];
+      const stored = { rows: row.stored },
+        events = { rows: row.events },
+        operators = { rows: row.operators },
+        settingsRows = { rows: row.settings };
+      return { stored, events, operators, settingsRows };
+    },
+  );
+  const settings = camel<CallQueueSettings>(settingsRows.rows[0]);
+  const workByKey = new Map(
+    stored.rows.map((row) => {
+      const w = camel<StoredLead>(row);
+      return [w.employerKey, w] as const;
+    }),
+  );
+  const eventByKey = new Map<string, CallLeadEvent[]>();
+  for (const row of events.rows) {
+    const event = camel<CallLeadEvent>(row);
+    const list = eventByKey.get(event.employerKey) ?? [];
+    list.push(event);
+    eventByKey.set(event.employerKey, list);
+  }
+  const employers = [...catalog.activeEmployers];
+  const byKey = new Map(employers.map((e) => [e.lead.employerKey, e]));
+  const snapshotVacancies = new Map<string, CallLeadVacancy[]>();
+  for (const [key, w] of workByKey) {
+    if (byKey.has(key)) continue;
+    const inactive = catalog.inactiveByKey[key];
+    if (inactive) {
+      employers.push(inactive);
+      byKey.set(key, inactive);
+      continue;
+    }
+    const group: Group = {
+      company: w.companyNameSnapshot,
+      entityType: key.startsWith('indiv:') ? 'unknown' : 'company',
+      categories: new Set(),
+      views30d: 0,
+      viewsTotal: 0,
+      actions30d: 0,
+      actionsTotal: 0,
+      paidInvoices: 0,
+      jobsLast30d: 0,
+      names: new Set([w.companyNameSnapshot]),
+      phones: new Set(w.phoneSnapshot ? [w.phoneSnapshot] : []),
+      emails: new Set(w.emailSnapshot ? [w.emailSnapshot] : []),
+      sources: new Set(),
+      vacancies: (w.lastVacanciesSnapshot ?? []).map((v) => ({
+        ...v,
+        active: false,
+      })),
+      sentCvs: 0,
+      cities: new Set(),
+      directSubmissionsCount: 0,
+      hasCompanyAccount: false,
+    };
+    const accountsByKey: RawCatalog['accountsByKey'] = new Map(),
+      accountsByName: RawCatalog['accountsByName'] = new Map();
+    const accountOrder: RawCatalog['accountOrder'] = new Map();
+    catalog.accounts.forEach((a, index) => {
+      accountOrder.set(a, index);
+      accountsByKey.set(a.company_key, [
+        ...(accountsByKey.get(a.company_key) ?? []),
+        a,
+      ]);
+      if (a.name)
+        accountsByName.set(employerKey(a.name), [
+          ...(accountsByName.get(employerKey(a.name)) ?? []),
+          a,
+        ]);
+    });
+    const prepared = prepareEmployer(
+      key,
+      group,
+      {
+        items: [],
+        accountsByKey,
+        accountsByName,
+        accountOrder,
+        suppressedKeys,
+        suppressedEmails,
+        suppressedNames,
+      },
+      today,
+      now,
+    );
+    if (prepared) {
+      employers.push(prepared);
+      byKey.set(key, prepared);
+      snapshotVacancies.set(key, group.vacancies);
+    }
+  }
+  const leads: CallLeadItem[] = [];
+  for (const employer of employers) {
+    const base = employer.lead,
+      key = base.employerKey,
+      work = workByKey.get(key) ?? null;
+    let phones = base.phones,
+      emails = base.emails;
     if (work?.contactEmail?.trim()) {
       const email =
         isUsableLeadEmail(work.contactEmail) ??
         work.contactEmail.trim().toLowerCase();
-      contacts.emails = [
-        email,
-        ...contacts.emails.filter(
-          (existing) => existing.toLowerCase() !== email,
-        ),
-      ];
-    }
-    if (work?.extraPhone.trim()) {
-      const extraPhone =
-        normalizeGeorgianPhone(work.extraPhone) ?? work.extraPhone.trim();
-      g.phones.add(extraPhone);
-      if (!contacts.phones.includes(extraPhone))
-        contacts.phones.push(extraPhone);
-    }
-    if (
-      (!work && !activeJobsCount) ||
-      suppressedKeys.has(key) ||
-      isSuppressedEmployer(
-        [...g.names],
-        contacts.emails,
-        suppressedKeys,
-        suppressedEmails,
-      ) ||
-      [...g.names].some(
-        // Generic/empty classified poster names are allowed; actual test names are not.
-        (n) =>
-          (g.entityType === 'company'
-            ? isTestEmployer(n)
-            : /(^|\s)(jobx(\s|$)|სატესტო|ტესტი|test(\s|$)|testing|dummy|sample company|demo company)/iu.test(
-                n,
-              )) || isPublicSectorEmployer(n, [...g.sources]),
+      if (emails[0] !== email)
+        emails = [email, ...emails.filter((e) => e.toLowerCase() !== email)];
+      if (
+        isSuppressedEmployer(
+          employer.names,
+          emails,
+          suppressedKeys,
+          suppressedEmails,
+        )
       )
-    )
-      continue;
-    const latestDatePosted =
-      g.vacancies
-        .map((v) => v.datePosted)
-        .filter(Boolean)
-        .sort()
-        .at(-1) ?? null;
-    const latestPublishedAt =
-      g.vacancies
-        .map((v) => v.publishedAt)
-        .filter((v): v is string => !!v)
-        .sort()
-        .at(-1) ?? null;
-    const nearestDeadline =
-      g.vacancies
-        .filter((v) => v.active && v.deadline >= today)
-        .map((v) => v.deadline)
-        .sort()[0] ?? null;
+        continue;
+    }
+    if (work?.extraPhone?.trim()) {
+      const phone =
+        normalizeGeorgianPhone(work.extraPhone) ?? work.extraPhone.trim();
+      if (!phones.includes(phone)) phones = [...phones, phone];
+    }
+    const changedContacts = phones !== base.phones || emails !== base.emails;
+    const scored = changedContacts
+      ? scoreSalesLead(
+          {
+            ...employer.scoreInput,
+            latestJobAt: base.latestPublishedAt
+              ? new Date(base.latestPublishedAt)
+              : null,
+            emails,
+            phones,
+          },
+          now,
+        )
+      : base;
     const recentDate =
-      latestDatePosted ??
-      (latestPublishedAt
-        ? tbilisiDateString(new Date(latestPublishedAt))
+      base.latestDatePosted ??
+      (base.latestPublishedAt
+        ? tbilisiDateString(new Date(base.latestPublishedAt))
         : null);
     const isRecent =
       !!recentDate &&
@@ -808,14 +1100,13 @@ async function loadCallQueueInternal(
       recentDate <= today;
     const priority = computeLeadPriority({
       work,
-      activeJobsCount,
-      nearestDeadline,
-      sentCvs: g.sentCvs,
+      activeJobsCount: base.activeJobsCount,
+      nearestDeadline: base.nearestDeadline,
+      sentCvs: base.sentCvs,
       isRecent,
       recentDays: settings.defaultRecentDays,
       now,
     });
-    // Select only the public work fields, omitting stored snapshot internals.
     const publicWork = work
       ? (Object.fromEntries(
           workColumns.split(',').map((k) => {
@@ -826,95 +1117,51 @@ async function loadCallQueueInternal(
           }),
         ) as CallLeadWork)
       : null;
-    const scored = scoreSalesLead(
-      {
-        key,
-        company: g.company,
-        aliases: [...g.names],
-        activeJobs: activeJobsCount,
-        totalJobs: g.vacancies.length,
-        jobsLast30d: g.jobsLast30d,
-        latestJobAt: latestPublishedAt ? new Date(latestPublishedAt) : null,
-        sources: [...g.sources],
-        emails: contacts.emails,
-        phones: contacts.phones,
-        categories: [...g.categories],
-        cities: [...g.cities],
-        views30d: g.views30d,
-        viewsTotal: g.viewsTotal,
-        actions30d: g.actions30d,
-        actionsTotal: g.actionsTotal,
-        sentCvs: g.sentCvs,
-        directSubmissions: g.directSubmissionsCount,
-        paidInvoices: g.paidInvoices,
-        hasCompanyAccount: g.hasCompanyAccount,
-        sampleJobUrls: [],
-        sampleSourceUrls: [],
-        employerPageUrl: '',
-      },
-      now,
-    );
     leads.push({
-      entityType: g.entityType,
-      contactChannel: contacts.phones.length
-        ? contacts.emails.length
-          ? 'phone_and_email'
-          : 'phone_only'
-        : contacts.emails.length
-          ? 'email_only'
-          : 'none',
+      ...base,
+      phones,
+      emails,
       score: scored.score,
       tier: scored.tier,
       segment: scored.segment,
-      views30d: g.views30d,
-      actions30d: g.actions30d,
-      paidInvoices: g.paidInvoices,
-      categories: [...g.categories],
-      sourceLabels: [
-        ...new Set(
-          [...g.sources].map((source) => SOURCE_LABELS[source] ?? source),
-        ),
-      ],
-      duplicatePhoneContacted: false,
-      employerKey: key,
-      company: g.company,
-      phones: contacts.phones,
-      emails: contacts.emails,
-      sources: [...g.sources],
-      paidBoardNames: [
-        ...new Set(
-          [...g.sources]
-            .filter(
-              (source) =>
-                TIER1_PAID_SOURCES.has(source) ||
-                TIER2_PAID_SOURCES.has(source),
-            )
-            .map((source) => SOURCE_LABELS[source] ?? source),
-        ),
-      ],
-      cities: [...g.cities],
-      hasCompanyAccount: g.hasCompanyAccount,
-      directSubmissionsCount: g.directSubmissionsCount,
-      vacancies: g.vacancies.sort(
-        (a, b) =>
-          Number(b.active) - Number(a.active) ||
-          b.datePosted.localeCompare(a.datePosted),
-      ),
-      activeJobsCount,
-      totalJobsCount: g.vacancies.length,
-      sentCvs: g.sentCvs,
-      latestDatePosted,
-      latestPublishedAt,
-      nearestDeadline,
+      contactChannel: phones.length
+        ? emails.length
+          ? 'phone_and_email'
+          : 'phone_only'
+        : emails.length
+          ? 'email_only'
+          : 'none',
       isRecent,
       priorityKind: priority.kind,
       priorityLabel: priority.label,
       isUrgent: priority.isUrgent,
-      duplicatePhoneCompanies: [],
       work: publicWork,
       events: eventByKey.get(key) ?? [],
     });
   }
+  const hydrate = async (targets: CallLeadItem[], client?: PoolClient) => {
+    const vacancies = await fetchVacanciesByJobIds(
+      targets.flatMap((l) => byKey.get(l.employerKey)?.jobIds ?? []),
+      today,
+      client,
+    );
+    for (const lead of targets) {
+      lead.vacancies = (
+        snapshotVacancies.get(lead.employerKey) ??
+        (byKey.get(lead.employerKey)?.jobIds ?? []).flatMap(
+          (id) => vacancies.get(id) ?? [],
+        )
+      )
+        .slice()
+        .sort(
+          (a, b) =>
+            Number(b.active) - Number(a.active) ||
+            b.datePosted.localeCompare(a.datePosted),
+        );
+      lead.vacanciesLoaded = true;
+    }
+  };
+  if (!options?.summaryOnly) await hydrate(leads);
   const duplicates = computePhoneDuplicates(leads);
   for (const lead of leads) {
     lead.duplicatePhoneCompanies = duplicates.get(lead.employerKey) ?? [];
@@ -932,13 +1179,37 @@ async function loadCallQueueInternal(
     'active',
     'closed_vacancies',
   ];
-  leads.sort(
-    (a, b) =>
-      order.indexOf(a.priorityKind) - order.indexOf(b.priorityKind) ||
-      (a.work?.followupAt ?? 'z').localeCompare(b.work?.followupAt ?? 'z') ||
-      (b.latestDatePosted ?? '').localeCompare(a.latestDatePosted ?? '') ||
-      a.company.localeCompare(b.company, 'ka'),
+  const activeKeys = new Set(
+    catalog.activeEmployers.map((e) => e.lead.employerKey),
   );
+  const buckets = order.map(() => ({
+    regular: [] as CallLeadItem[],
+    special: [] as CallLeadItem[],
+  }));
+  for (const lead of leads) {
+    const bucket = buckets[order.indexOf(lead.priorityKind)];
+    (lead.work?.followupAt || !activeKeys.has(lead.employerKey)
+      ? bucket.special
+      : bucket.regular
+    ).push(lead);
+  }
+  const compare = (a: CallLeadItem, b: CallLeadItem) =>
+    (a.work?.followupAt ?? 'z').localeCompare(b.work?.followupAt ?? 'z') ||
+    employerOrder(a, b);
+  leads.length = 0;
+  for (const { regular, special } of buckets) {
+    special.sort(compare);
+    let i = 0,
+      j = 0;
+    while (i < regular.length || j < special.length) {
+      if (
+        j >= special.length ||
+        (i < regular.length && compare(regular[i], special[j]) <= 0)
+      )
+        leads.push(regular[i++]);
+      else leads.push(special[j++]);
+    }
+  }
   const queue: CallQueueResponse = {
     actor,
     leads,
@@ -977,6 +1248,7 @@ async function loadCallQueueInternal(
   };
   return {
     queue,
+    hydrate,
     fullOperators: operators.rows.map((r) => camel<CallOperatorPublic>(r)),
     suppressedKeys,
     suppressedEmails,
@@ -985,7 +1257,7 @@ async function loadCallQueueInternal(
 }
 export async function loadCallQueue(
   actor: CallActor,
-  options?: { now?: Date },
+  options?: { now?: Date; summaryOnly?: boolean },
 ): Promise<CallQueueResponse> {
   return (await loadCallQueueInternal(actor, options)).queue;
 }
@@ -993,10 +1265,12 @@ export async function getCallLeadDetail(
   actor: CallActor,
   employerKey: string,
 ): Promise<CallLeadItem> {
-  const lead = (await loadCallQueue(actor)).leads.find(
-    (l) => l.employerKey === employerKey,
-  );
+  const { queue, hydrate } = await loadCallQueueInternal(actor, {
+    summaryOnly: true,
+  });
+  const lead = queue.leads.find((l) => l.employerKey === employerKey);
   if (!lead) throw new ApiError('კომპანია ვერ მოიძებნა.', 404);
+  await hydrate([lead]);
   lead.events = (
     await db().query(
       'SELECT * FROM call_lead_events WHERE employer_key=$1 ORDER BY created_at DESC,id DESC LIMIT 50',
@@ -1117,7 +1391,9 @@ export async function claimNextCallLead(
 ): Promise<CallLeadItem | null> {
   checkActor(actor);
   const opts = claimNextLeadSchema.parse(input ?? {});
-  const queue = await loadCallQueue(actor);
+  const { queue, hydrate } = await loadCallQueueInternal(actor, {
+    summaryOnly: true,
+  });
   const claimedKey = await transaction(async (c) => {
     await c.query('SELECT pg_advisory_xact_lock(917489)');
     const liveRows = await c.query(`SELECT ${workColumns} FROM call_leads`);
@@ -1160,8 +1436,10 @@ export async function claimNextCallLead(
       const key = candidate.employerKey;
       const work = await locked(c, key);
       if (!available(work)) continue;
-      if (!work) await insertLead(c, candidate, actor);
-      else
+      if (!work) {
+        await hydrate([candidate], c);
+        await insertLead(c, candidate, actor);
+      } else
         await c.query(
           'UPDATE call_leads SET assigned_operator_id=$2,assigned_actor_label=$3,assigned_is_admin=$4,claimed_at=now(),version=version+1,updated_by=$3,updated_at=now() WHERE employer_key=$1',
           [key, actor.id, actor.displayName, actor.role === 'admin'],
@@ -1313,20 +1591,26 @@ export async function saveCallLeadWork(
 
 export async function loadAdminCallsOverview(options?: {
   now?: Date;
+  summaryOnly?: boolean;
 }): Promise<AdminCallsOverviewResponse> {
   const now = options?.now ?? new Date();
   const { queue, fullOperators: operators } = await loadCallQueueInternal(
     adminCallActor,
-    { now },
+    { now, summaryOnly: options?.summaryOnly },
   );
   const { eventRows, activity } = await withCallClient(async (client) => {
     const result = await client.query<{
       events: Record<string, unknown>[];
       activity: {
-        actor_operator_id: string | null; calls_today: number; answered_today: number;
-        interested_today: number; won_today: number; last_activity_at: string | null;
+        actor_operator_id: string | null;
+        calls_today: number;
+        answered_today: number;
+        interested_today: number;
+        won_today: number;
+        last_activity_at: string | null;
       }[];
-    }>(`SELECT
+    }>(
+      `SELECT
       (SELECT COALESCE(jsonb_agg(to_jsonb(e) ORDER BY e.created_at DESC,e.id DESC), '[]'::jsonb)
         FROM (SELECT * FROM call_lead_events ORDER BY created_at DESC,id DESC LIMIT 50) e) AS events,
       (SELECT COALESCE(jsonb_agg(to_jsonb(a)), '[]'::jsonb) FROM (SELECT actor_operator_id,count(*) FILTER (WHERE event_type='outcome_saved' AND (created_at AT TIME ZONE 'Asia/Tbilisi')::date=$1::date)::int calls_today,count(*) FILTER (WHERE event_type='outcome_saved' AND (created_at AT TIME ZONE 'Asia/Tbilisi')::date=$1::date AND outcome NOT IN ('არ უპასუხა','არასწორი ნომერი'))::int answered_today,count(*) FILTER (WHERE event_type='outcome_saved' AND (created_at AT TIME ZONE 'Asia/Tbilisi')::date=$1::date AND outcome IN ('დაინტერესდა','პრეზენტაცია უნდა'))::int interested_today,count(*) FILTER (WHERE event_type='outcome_saved' AND (created_at AT TIME ZONE 'Asia/Tbilisi')::date=$1::date AND outcome='შეკვეთა / დათანხმდა')::int won_today,max(created_at) last_activity_at FROM call_lead_events GROUP BY actor_operator_id) a) AS activity`,
@@ -1530,7 +1814,7 @@ export async function loadCallEmails(
 ): Promise<AdminCallEmailsResponse> {
   const { segment, ...filters } = callEmailFiltersSchema.parse(options ?? {});
   const { queue, suppressedKeys, suppressedEmails, suppressedNames } =
-    await loadCallQueueInternal(actor, options);
+    await loadCallQueueInternal(actor, { ...options, summaryOnly: true });
   const result = buildCallEmailSegments(queue.leads, {
     ...filters,
     now: options?.now,
@@ -1564,7 +1848,7 @@ export async function loadAdminCallEmails(
 export async function markCallEmailOutreach(actor: CallActor, input: unknown) {
   checkActor(actor);
   const data = markEmailOutreachSchema.parse(input);
-  const queue = await loadCallQueue(actor);
+  const { queue, hydrate } = await loadCallQueueInternal(actor, { summaryOnly: true });
   const leads = new Map(queue.leads.map((lead) => [lead.employerKey, lead]));
   const keys = [...new Set(data.employerKeys)].sort();
   for (const key of keys) {
@@ -1582,6 +1866,7 @@ export async function markCallEmailOutreach(actor: CallActor, input: unknown) {
       const work = await locked(c, key);
       if (!work) {
         if (!data.sent) continue;
+        await hydrate([lead], c);
         await c.query(
           `INSERT INTO call_leads(employer_key,company_name_snapshot,phone_snapshot,email_snapshot,last_vacancies_snapshot,assigned_operator_id,assigned_is_admin,status,email_outreach_sent_at,email_outreach_sent_by,email_outreach_count,updated_by)
           VALUES($1,$2,$3,$4,$5,NULL,false,'in_progress',now(),$6,1,$6)`,

@@ -18,7 +18,7 @@ export async function GET(req: Request) {
     return Response.json(
       key
         ? { lead: await getCallLeadDetail(actor, key) }
-        : await loadCallQueue(actor),
+        : await loadCallQueue(actor, { summaryOnly: true }),
       { headers: { 'Cache-Control': 'private, no-store' } },
     );
   } catch (e) {
