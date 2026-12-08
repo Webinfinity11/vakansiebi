@@ -81,6 +81,8 @@ export function combinedSitemapResponse(
       'Cache-Control': options.cache ?? sitemapCacheControl,
       'CDN-Cache-Control': options.cache ?? sitemapCacheControl,
       'Vercel-CDN-Cache-Control': options.cache ?? sitemapCacheControl,
+      // Read as a sitemap, never listed as a page in results.
+      'X-Robots-Tag': 'noindex',
     },
   });
 }
@@ -108,6 +110,7 @@ export function sitemapIndexResponse(entries: readonly SitemapEntry[]) {
     headers: {
       'Content-Type': 'text/xml; charset=utf-8',
       'Cache-Control': sitemapCacheControl,
+      'X-Robots-Tag': 'noindex',
     },
   });
 }

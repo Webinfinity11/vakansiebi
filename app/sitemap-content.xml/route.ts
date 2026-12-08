@@ -4,7 +4,8 @@ import { createSitemapHandler } from '@/lib/sitemap';
 export const dynamic = 'force-dynamic';
 export const maxDuration = 120;
 export const GET = createSitemapHandler(
-  persistentSitemap('content', contentEntries),
+  // v2: the stored v1 snapshot kept a salary path with a space (a 404).
+  persistentSitemap('content-v2', contentEntries),
   25_000,
   undefined,
   'content',
