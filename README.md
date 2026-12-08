@@ -345,7 +345,7 @@ Vacancy details extract and display email addresses from the approved descriptio
 
 All invoices use a sequential six-digit payment code (for example `000123`), consistently on the invoice page, email and admin screen. Existing invoices use this same format. The sequence does not reset each year and is never truncated or wrapped; values above 999999 are rejected to avoid duplicate payment references. The private invoice URL still uses its random 64-character token.
 
-Premium submissions require a separate, private `billingEmail`. The invoice and an immutable email payload are saved in the same database transaction (`026_invoice_email_delivery.sql`). The address is excluded from the public vacancy. Resend sends the invoice details and private invoice link to that address, with a BCC to `invoice@jobx.ge`; replies go to the same domain address. The email and invoice page include support number **579 53 53 20**. The domain inbox is intended to forward through ImprovMX to the owner's Gmail.
+Premium submissions require a separate, private `billingEmail`. The invoice and an immutable email payload are saved in the same database transaction (`026_invoice_email_delivery.sql`). The address is excluded from the public vacancy. Resend sends the invoice details and private invoice link to that address, with a BCC to `info@jobx.ge`; replies go to the same address. The email and invoice page include support number **579 53 53 20**. Domain mail (`info@`, `hr@`, `invoice@`) is hosted on the cPanel server `liberty.hosthp.net` and read in its webmail; there is no forwarding to Gmail.
 
 Configure production only after the sending domain and receiving address are verified:
 
@@ -360,7 +360,7 @@ The submission route starts delivery with Next.js `after()`. An atomic two-minut
 
 Operations: inspect `invoice_email_delivery` status, attempts, next attempt, provider ID and error code without exposing its private `payload`. Resend retains idempotency keys for 24 hours. An ambiguous send older than 23 hours stops with `idempotency_window_expired`; inspect Resend logs before manually resolving it, because clearing that protection could send a duplicate. A known rejection on the first attempt clears the ambiguity clock. Cancelled/refunded invoices are not sent. Existing invoices are not retroactively emailed because they have no verified billing recipient.
 
-References: [Resend idempotency](https://resend.com/docs/dashboard/emails/idempotency-keys), [Vercel cron limits](https://vercel.com/docs/cron-jobs/usage-and-pricing), [ImprovMX free forwarding](https://improvmx.com/pricing/).
+References: [Resend idempotency](https://resend.com/docs/dashboard/emails/idempotency-keys), [Vercel cron limits](https://vercel.com/docs/cron-jobs/usage-and-pricing).
 
 English-dominant descriptions offer an explicitly labelled external Google Translate website link. Original text remains available; this is not an in-site or human-verified Georgian translation. No private CV data is sent to translation services.
 
