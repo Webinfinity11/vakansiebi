@@ -18,7 +18,7 @@ export function englishLandingIndexable(count: number | undefined) {
 }
 
 import { breadcrumbs } from './seo';
-import type { Landing } from './seo-landing';
+import { landingFor, landingHeading, type Landing } from './seo-landing';
 import { englishSearchPath, englishCitySlugs } from './locale-path';
 import { englishCategoryNames, englishLandingHeading } from './ui-landings';
 import { translateUi } from './ui-language';
@@ -67,6 +67,45 @@ export function englishLandingStructuredData(
       '@context': 'https://schema.org',
       '@type': 'ItemList',
       url: siteUrl + englishSearchPath(params),
+      numberOfItems: jobs.length,
+      itemListElement: jobs.map((job, index) => ({
+        '@type': 'ListItem',
+        position: index + 1,
+        name: job.title,
+        url: siteUrl + vacancyPath(job),
+      })),
+    },
+  ];
+}
+
+/* The Georgian landing pages carried no structured data at all. The trail
+   starts at the front page under the name people search for, "ვაკანსიები",
+   so every list confirms which page answers that word. Uses the already-loaded
+   page of vacancies; never issues a second query. */
+export function landingStructuredData(
+  landing: Landing,
+  jobs: readonly { id: string; title: string }[],
+) {
+  const trail = [{ name: 'ვაკანსიები', path: '/' }];
+  const step = (params: Record<string, string>) => {
+    const found = landingFor(new URLSearchParams(params));
+    if (found && found.path !== trail[trail.length - 1]?.path)
+      trail.push({ name: landingHeading(found), path: found.path });
+  };
+  if (landing.city) step({ city: landing.city });
+  if (landing.category)
+    step({
+      ...(landing.city ? { city: landing.city } : {}),
+      category: landing.category,
+    });
+  if (trail[trail.length - 1]?.path !== landing.path)
+    trail.push({ name: landingHeading(landing), path: landing.path });
+  return [
+    breadcrumbs(trail),
+    {
+      '@context': 'https://schema.org',
+      '@type': 'ItemList',
+      url: siteUrl + landing.path,
       numberOfItems: jobs.length,
       itemListElement: jobs.map((job, index) => ({
         '@type': 'ListItem',

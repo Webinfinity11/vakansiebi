@@ -58,7 +58,7 @@
 .board-shell .hero .hero-title {
   font-size: var(--jobx-font-size-36px);
   line-height: 1.45;
-  letter-spacing: -1.3px;
+  letter-spacing: normal;
   font-weight: 800;
   margin-bottom: var(--jobx-space-10px);
 }
@@ -272,7 +272,7 @@
   line-height: 1.5;
   color: var(--jobx-text);
   gap: var(--jobx-space-10px);
-  letter-spacing: -0.6px;
+  letter-spacing: normal;
 }
 .board-shell .section-kicker {
   font-size: var(--jobx-font-size-10px);
@@ -474,7 +474,7 @@
 .detail-sheet .detail-title {
   font-size: var(--jobx-font-size-28px);
   line-height: 1.55;
-  letter-spacing: -0.7px;
+  letter-spacing: normal;
 }
 .detail-sheet .detail-facts {
   background: var(--jobx-color-f3f4f5-surface);
@@ -578,7 +578,7 @@
   .board-shell .hero .hero-title {
     font-size: var(--jobx-font-size-30px);
     line-height: 1.45;
-    letter-spacing: -1px;
+    letter-spacing: normal;
   }
   .board-shell .hero-copy > p {
     font-size: var(--jobx-font-size-12px);
@@ -1348,7 +1348,7 @@
 .vacancy-page .detail-title {
   font-size: var(--jobx-font-size-32px);
   line-height: 1.55;
-  letter-spacing: -0.7px;
+  letter-spacing: normal;
   color: var(--jobx-text);
   margin: var(--jobx-space-14px) 0 var(--jobx-space-20px);
 }
@@ -2141,6 +2141,9 @@
 .vacancy-page .detail-company {
   margin-bottom: var(--jobx-space-14px);
   gap: var(--jobx-space-12px);
+  /* On a phone the category and VIP tags move under the company instead of
+     squeezing its name until it breaks inside a word ("Thor / i"). */
+  flex-wrap: wrap;
 }
 .vacancy-page .detail-company > div > span {
   display: none;
@@ -2148,6 +2151,8 @@
 .vacancy-page .detail-company strong {
   font-size: var(--jobx-font-size-14px);
   font-weight: 500;
+  overflow-wrap: break-word;
+  word-break: normal;
 }
 .vacancy-page .detail-title {
   margin: var(--jobx-space-12px) 0 var(--jobx-space-16px);
@@ -2413,7 +2418,7 @@
     var(--jobx-font-size-47px)
   );
   line-height: 1.4;
-  letter-spacing: -1.2px;
+  letter-spacing: normal;
   margin: 0 0 var(--jobx-space-12px);
 }
 .board-shell .discovery-hero h1 em,
@@ -2668,7 +2673,7 @@
   .board-shell .discovery-hero .hero-title {
     font-size: var(--jobx-font-size-29px);
     line-height: 1.4;
-    letter-spacing: -0.7px;
+    letter-spacing: normal;
   }
   .board-shell .discovery-hero .hero-copy > p {
     font-size: var(--jobx-font-size-12px);
@@ -2870,7 +2875,7 @@
   font-size: clamp(var(--jobx-font-size-40px), 4.5vw, 64px);
   font-weight: 800;
   line-height: 1.16;
-  letter-spacing: -1.6px;
+  letter-spacing: normal;
 }
 .board-shell.editorial-board .discovery-hero h1 em,
 .board-shell.editorial-board .discovery-hero .hero-title em {
@@ -3235,7 +3240,7 @@
   color: var(--jobx-color-17243b-fixed);
   font-size: clamp(var(--jobx-font-size-36px), 4.3vw, 60px);
   line-height: 1.17;
-  letter-spacing: -1.4px;
+  letter-spacing: normal;
 }
 .board-shell.editorial-board.crafted-board .discovery-hero h1 em,
 .board-shell.editorial-board.crafted-board .discovery-hero .hero-title em {
@@ -3477,7 +3482,7 @@
   .board-shell.editorial-board.crafted-board .discovery-hero .hero-title {
     font-size: var(--jobx-font-size-28px);
     line-height: 1.25;
-    letter-spacing: -0.5px;
+    letter-spacing: normal;
   }
   .board-shell.editorial-board.crafted-board .discovery-hero h1 em,
   .board-shell.editorial-board.crafted-board .discovery-hero .hero-title em {

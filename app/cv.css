@@ -17,7 +17,7 @@
   margin: 0 0 var(--jobx-space-8px);
   font-size: var(--jobx-font-size-30px);
   font-weight: 750;
-  letter-spacing: -0.6px;
+  letter-spacing: normal;
 }
 .cv-note {
   color: var(--ds-ink-3);

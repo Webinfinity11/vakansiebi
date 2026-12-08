@@ -106,6 +106,11 @@ void test('structured vacancies use the real domain and only supported public fa
     'https://jobx.ge/vacancies/developeri-a',
   );
   assert.equal(data.validThrough, '2026-09-30T23:59:59+04:00');
+  assert.deepEqual(data.identifier, {
+    '@type': 'PropertyValue',
+    name: 'JOBX',
+    value: job.canonicalId || job.id,
+  });
   // This fixture publishes no pay, so none is claimed.
   assert.equal('baseSalary' in data, false);
   assert.equal(

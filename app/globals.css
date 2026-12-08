@@ -315,7 +315,7 @@ h1,
 .hero-title {
   font-size: clamp(var(--jobx-font-size-25px), 3vw, var(--jobx-font-size-38px));
   font-weight: 700;
-  letter-spacing: -1.3px;
+  letter-spacing: normal;
   line-height: 1.45;
   margin-bottom: var(--jobx-space-26px);
 }
@@ -762,7 +762,7 @@ footer > span:last-child {
   }
   h1,
   .hero-title {
-    letter-spacing: -0.6px;
+    letter-spacing: normal;
   }
   .searchbar {
     flex-wrap: wrap;
@@ -1764,7 +1764,7 @@ button:disabled {
   font-size: clamp(var(--jobx-font-size-27px), 3.1vw, 42px);
   font-weight: 800;
   line-height: 1.55;
-  letter-spacing: -1.7px;
+  letter-spacing: normal;
   color: #26292f;
   margin: 0 0 var(--jobx-space-15px);
 }
@@ -2050,7 +2050,7 @@ button:disabled {
 .board-shell .results-head h2 {
   font-size: var(--jobx-font-size-19px);
   font-weight: 800;
-  letter-spacing: -0.45px;
+  letter-spacing: normal;
   display: flex;
   align-items: center;
   gap: var(--jobx-space-10px);
@@ -2331,7 +2331,7 @@ button:disabled {
 .how-section h2 {
   font-size: var(--jobx-font-size-24px);
   font-weight: 800;
-  letter-spacing: -0.5px;
+  letter-spacing: normal;
   color: #3d4045;
   margin: var(--jobx-space-10px) 0 var(--jobx-space-30px);
 }
@@ -2843,7 +2843,7 @@ button:disabled {
   .hero h1,
   .hero .hero-title {
     font-size: var(--jobx-font-size-32px);
-    letter-spacing: -1.2px;
+    letter-spacing: normal;
     line-height: 1.55;
   }
   .hero-copy .eyebrow {

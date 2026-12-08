@@ -26,6 +26,7 @@ import {
   vacancyCardLocation,
 } from "@/lib/vacancy-card-labels";
 import Link from "next/link";
+import Image from "next/image";
 import {
   rememberBoard,
   takeBoard,
@@ -1312,7 +1313,17 @@ export default function JobBoard({
           aria-labelledby="search-heading"
         >
           <div className="hero-brand-clip" aria-hidden="true">
-            <div className="hero-brand-art" />
+            {/* The mark is the mobile LCP element: as an image it is found in the
+                HTML, preloaded and served as a sized WebP, not a late CSS PNG. */}
+            <Image
+              className="hero-brand-art"
+              src="/brand/jobx-mark.png"
+              alt=""
+              width={690}
+              height={535}
+              sizes="(max-width: 760px) 215px, (max-width: 1280px) 280px, 360px"
+              preload
+            />
           </div>
           <div className="hero-brand-trail" aria-hidden="true" />
           <div className="hero-inner">

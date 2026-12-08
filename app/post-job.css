@@ -42,7 +42,7 @@
   font-size: clamp(var(--jobx-font-size-24px), 3vw, 34px);
   line-height: 1.5;
   margin: 0 0 var(--jobx-space-12px);
-  letter-spacing: -0.5px;
+  letter-spacing: normal;
 }
 .post-intro > p:last-child {
   font-size: var(--jobx-font-size-14px);

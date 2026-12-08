@@ -881,7 +881,7 @@
       8.2vw,
       var(--jobx-font-size-44px)
     );
-    letter-spacing: -0.8px;
+    letter-spacing: normal;
     line-height: 1.18;
     max-width: 540px;
   }

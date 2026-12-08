@@ -327,6 +327,13 @@ export function jobPosting(
     ...(job.companyOwned && job.companyProfile?.benefits?.some(benefit => benefit.trim())
       ? { jobBenefits: job.companyProfile.benefits.filter(benefit => benefit.trim()).join('; ') }
       : {}),
+    // The same id the canonical vacancy URL carries, so Google can tell one
+    // posting from its copies on other boards.
+    identifier: {
+      '@type': 'PropertyValue',
+      name: siteName,
+      value: job.canonicalId || job.id,
+    },
     datePosted: job.datePosted,
     ...(job.deadline ? { validThrough: `${job.deadline}T23:59:59+04:00` } : {}),
     hiringOrganization: {

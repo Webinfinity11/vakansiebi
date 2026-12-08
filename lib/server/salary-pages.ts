@@ -14,6 +14,6 @@ export const salaryPages = unstable_cache(
     );
     return summarizeSalaries(rows);
   },
-  ['salary-pages-v4'],
+  ['salary-pages-v5'],
   { revalidate: 3600 },
 );

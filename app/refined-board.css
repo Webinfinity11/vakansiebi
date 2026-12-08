@@ -860,7 +860,8 @@
   right: -18px;
   width: 360px;
   height: 360px;
-  background: url("/brand/jobx-mark.png") center / contain no-repeat;
+  object-fit: contain;
+  max-width: none;
   transform: rotate(-12deg);
   --ribbon-opacity: 0.9;
   opacity: var(--ribbon-opacity);

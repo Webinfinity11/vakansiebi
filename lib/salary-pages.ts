@@ -18,7 +18,8 @@ type SalaryDefinition = {
 export const salaryRoles: SalaryDefinition[] = [
   ...roleVocabulary.map((role) => ({
     ...role,
-    slug: searchUrlValue('q', role.label),
+    // A path segment cannot carry the space a multi-word query value keeps.
+    slug: searchUrlValue('q', role.label).replace(/\s+/g, '-'),
     group: '',
     kind: 'legacy' as const,
     href: `/?q=${searchUrlValue('q', role.label)}`,

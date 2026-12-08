@@ -854,3 +854,35 @@ export function landingLinks(rows?: readonly LandingCount[] | null) {
     label: landingHeading(landing).replace(' საქართველოში', ''),
   }));
 }
+
+/* A result title that says how large and how current the list is. Searchers
+   add the year ("ვაკანსიები ბათუმში 2026") and look for a live list; a bare
+   "ვაკანსიები ბათუმში – JOBX" answered neither. The count is rounded down so
+   the title does not change with every posting, and is left out under 50. */
+export function roundedVacancyCount(count: number) {
+  if (!Number.isFinite(count) || count < 50) return null;
+  const step = count >= 1000 ? 100 : 10;
+  return (Math.floor(count / step) * step).toLocaleString('ka-GE') + '+';
+}
+export function currentYear(now = new Date()) {
+  return now
+    .toLocaleDateString('en-CA', { timeZone: 'Asia/Tbilisi' })
+    .slice(0, 4);
+}
+export function countedTitle(
+  heading: string,
+  count: number | undefined,
+  page = 1,
+  year = currentYear(),
+) {
+  const rounded = count === undefined ? null : roundedVacancyCount(count);
+  const pageLabel = page > 1 ? ` — გვერდი ${page}` : '';
+  // Longest first; the brand, then the count, give way to a long heading.
+  for (const title of [
+    `${heading} ${year}${rounded ? `: ${rounded} განცხადება` : ''}${pageLabel} – JOBX`,
+    `${heading} ${year}${rounded ? `: ${rounded} განცხადება` : ''}${pageLabel}`,
+    `${heading} ${year}${pageLabel}`,
+  ])
+    if (title.length <= 70) return title;
+  return `${heading}${pageLabel}`;
+}

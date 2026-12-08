@@ -2,6 +2,7 @@ import { englishSearchPath } from '@/lib/locale-path';
 import {
   englishLandingIndexable,
   englishLandingStructuredData,
+  landingStructuredData,
   languageAlternates,
 } from '@/lib/locale-seo';
 import {
@@ -21,8 +22,10 @@ import JobBoard from './job-board';
 import { SearchDirectoryProvider } from './search-directory-context';
 import { landingCounts } from '@/lib/server/sitemap-data';
 import {
+  countedTitle,
   landingDescription,
   landingFor,
+  landingHeading,
   landingIndexable,
   landingOf,
 } from '@/lib/seo-landing';
@@ -124,6 +127,14 @@ async function InitialBoard({
           }}
         />
       )}
+      {locale === 'ka' && landing && initial && page === 1 && (
+        <script
+          type="application/ld+json"
+          dangerouslySetInnerHTML={{
+            __html: jsonLd(landingStructuredData(landing, initial.jobs)),
+          }}
+        />
+      )}
       <LandingFactsProvider seed={facts}>
         <JobBoard
           key={`${boardSearchKey(filters)}:${page}`}
@@ -174,12 +185,14 @@ export async function homeMetadata({
         locale === 'en'
           ? englishEligible
           : landingIndexable(landing, [{ ...landing, count: result.total }]);
-      if (locale === 'en')
-        title = englishLandingTitle(
-          landing,
-          result.total,
-          readSearchPage(params),
-        );
+      title =
+        locale === 'en'
+          ? englishLandingTitle(landing, result.total, readSearchPage(params))
+          : countedTitle(
+              landingHeading(landing),
+              result.total,
+              readSearchPage(params),
+            );
       if (result.total > 0)
         description = pagedDescription(
           locale === 'en'
@@ -190,6 +203,18 @@ export async function homeMetadata({
         );
     } catch {
       // A temporary database failure must not remove existing pages from search.
+    }
+  }
+  // The front page is the answer to "ვაკანსიები"; its title says how many.
+  if (locale === 'ka' && !base.size) {
+    try {
+      title = countedTitle(
+        'ვაკანსიები საქართველოში',
+        (await boardJobs(params)).total,
+        readSearchPage(params),
+      );
+    } catch {
+      // Keep the plain title during a transient database hiccup.
     }
   }
   // Out-of-range lists must not become an unlimited set of indexable empty
