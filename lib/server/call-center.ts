@@ -25,7 +25,6 @@ import {
   isSuppressedEmployer,
   isTestEmployer,
   type RawJobLeadFact,
-  type RawJobLeadLink,
 } from '../sales-leads';
 import { vacancyUrl } from '../seo';
 import {
@@ -75,11 +74,13 @@ const operatorColumns =
   'id,username,display_name,role,enabled,must_change_password,last_login_at,version,created_at';
 const workColumns =
   'employer_key,assigned_operator_id,assigned_actor_label,assigned_is_admin,claimed_at,status,outcome,rejection_reason,attempt_count,no_answer_count,contact_name,contact_role,contact_email,extra_phone,next_step,followup_at,note,is_urgent,do_not_contact,last_call_at,email_outreach_sent_at,email_outreach_sent_by,email_outreach_count,version,updated_by,created_at,updated_at';
+const timestampColumns = new Set(['created_at', 'updated_at', 'claimed_at', 'followup_at', 'last_call_at', 'email_outreach_sent_at', 'last_login_at', 'last_activity_at']);
 function camel<T>(row: Record<string, unknown>): T {
   return Object.fromEntries(
     Object.entries(row).map(([key, value]) => [
       key.replace(/_([a-z])/g, (_, c: string) => c.toUpperCase()),
-      value instanceof Date ? value.toISOString() : value,
+      value instanceof Date ? value.toISOString()
+        : typeof value === 'string' && timestampColumns.has(key) ? new Date(value).toISOString() : value,
     ]),
   ) as T;
 }
@@ -105,28 +106,26 @@ function checkActor(actor: CallActor) {
     throw new ApiError('შეცვალეთ დროებითი პაროლი.', 403);
 }
 
-type JobData = {
-  company?: string;
-  title?: string;
-  city?: string;
-  source?: string;
-  logoUrl?: string;
-  deadline?: string;
-  datePosted?: string;
-  description?: string;
-  facts?: RawJobLeadFact[];
-  applicationLinks?: RawJobLeadLink[];
-};
 type JobRow = {
   id: string;
   status: string;
-  published: JobData | null;
-  draft: JobData;
-  published_at: Date | null;
+  has_published: boolean;
+  company: string;
+  title: string;
+  city: string;
+  source: string;
+  has_logo: boolean;
+  deadline: string;
+  date_posted: string;
+  desc_emails: string[] | null;
+  desc_phones: string[] | null;
+  contact_facts: RawJobLeadFact[] | null;
+  contact_links: string[] | null;
+  published_at: Date;
+  created_at: Date;
   source_ids: string[] | null;
   has_live_source: boolean | null;
   category: string;
-  created_at: Date;
 };
 type StoredLead = CallLeadWork & {
   companyNameSnapshot: string;
@@ -134,91 +133,78 @@ type StoredLead = CallLeadWork & {
   emailSnapshot: string;
   lastVacanciesSnapshot: CallLeadVacancy[];
 };
-export async function loadCallQueue(
-  actor: CallActor,
-  options?: { now?: Date },
-): Promise<CallQueueResponse> {
-  checkActor(actor);
-  const now = options?.now ?? new Date(),
-    today = tbilisiDateString(now);
-  const [
-    jobs,
-    decisions,
-    suppressions,
-    removals,
-    swipes,
-    submissions,
-    accounts,
-    stored,
-    events,
-    operators,
-    settingsRows,
-    analytics,
-    invoices,
-  ] = await Promise.all([
-    db().query<JobRow>(
-      `SELECT j.id,j.status,j.published,j.draft,COALESCE(j.published->>'category',j.draft->>'category','') AS category,j.created_at,COALESCE(j.published_at,j.created_at) AS published_at,s.source_ids,s.has_live_source FROM jobs j LEFT JOIN (SELECT job_id,array_agg(DISTINCT source_id) source_ids,bool_or(missing_since IS NULL) has_live_source FROM source_items WHERE job_id IS NOT NULL GROUP BY job_id) s ON s.job_id=j.id WHERE j.status IN ('published','archived')`,
+async function withCallClient<T>(
+  read: (client: PoolClient) => Promise<T>,
+): Promise<T> {
+  const client = await db().connect();
+  try {
+    return await read(client);
+  } finally {
+    client.release();
+  }
+}
+const EMAIL_PG_RE =
+  "[A-Za-z0-9.!#$%&'*+/=?^_`{|}~-]+@[A-Za-z0-9-]+(?:\\.[A-Za-z0-9-]+)+";
+const PHONE_PG_RE = String.raw`(?:\+?995[\s.-]?)?(?:\(?5[0-9]{2}\)?[\s.-]?[0-9]{2}[\s.-]?[0-9]{2}[\s.-]?[0-9]{2}|\(?5[0-9]{2}\)?[\s.-]?[0-9]{3}[\s.-]?[0-9]{3}|\(?0?32\)?[\s.-]?2[0-9]{2}[\s.-]?[0-9]{2}[\s.-]?[0-9]{2})`;
+async function fetchBaseCatalog() {
+  const [jobs, metadata] = await Promise.all([
+    withCallClient(async (client) =>
+      client.query<JobRow>(
+        `
+      SELECT j.id,j.status,(j.published IS NOT NULL) AS has_published,
+        COALESCE(p.company,'') AS company, COALESCE(p.title,'') AS title,
+        COALESCE(p.city,'') AS city, COALESCE(p.source,'') AS source,
+        (btrim(COALESCE(p."logoUrl",'')) <> '') AS has_logo,
+        COALESCE(p.deadline,'') AS deadline,
+        CASE WHEN j.published IS NOT NULL THEN COALESCE(p."datePosted",'') ELSE '' END AS date_posted,
+        COALESCE(p.category,'') AS category,j.created_at,
+        COALESCE(j.published_at,j.created_at) AS published_at,s.source_ids,s.has_live_source,
+        CASE WHEN p.description IS NOT NULL AND strpos(p.description,'@') > 0
+          THEN ARRAY(SELECT m[1] FROM regexp_matches(p.description,$1,'gi') m) ELSE NULL END AS desc_emails,
+        CASE WHEN p.description IS NOT NULL AND p.description ~ '[25][0-9]{2}'
+          THEN ARRAY(SELECT m[1] FROM regexp_matches(p.description,$2,'g') m) ELSE NULL END AS desc_phones,
+        CASE WHEN p.facts IS NOT NULL AND jsonb_typeof(p.facts)='array'
+          THEN (SELECT jsonb_agg(f) FROM jsonb_array_elements(p.facts) f
+            WHERE lower(COALESCE(f->>'label','')) ~ '(ელფოსტ|email|მეილ|ტელეფონ|phone|ნომერ)') ELSE NULL END AS contact_facts,
+        CASE WHEN p."applicationLinks" IS NOT NULL AND jsonb_typeof(p."applicationLinks")='array'
+          THEN (SELECT array_agg(l->>'href') FROM jsonb_array_elements(p."applicationLinks") l
+            WHERE lower(COALESCE(l->>'href','')) ~ '^(mailto:|tel:)') ELSE NULL END AS contact_links
+      FROM jobs j
+      CROSS JOIN LATERAL jsonb_to_record(CASE WHEN j.published IS NULL THEN j.draft
+        WHEN j.draft IS NULL OR (j.published ? 'description' AND j.published ? 'company') THEN j.published
+        ELSE j.draft || j.published END) AS p(company text,title text,city text,source text,"logoUrl" text,
+          deadline text,"datePosted" text,category text,description text,facts jsonb,"applicationLinks" jsonb)
+      LEFT JOIN (SELECT job_id,array_agg(DISTINCT source_id) source_ids,
+        bool_or(missing_since IS NULL) has_live_source FROM source_items
+        WHERE job_id IS NOT NULL GROUP BY job_id) s ON s.job_id=j.id
+      WHERE j.status IN ('published','archived')`,
+        [EMAIL_PG_RE, PHONE_PG_RE],
+      ),
     ),
-    db().query<{ a: string; b: string }>(
-      "SELECT a,b FROM employer_decisions WHERE decision='merge'",
-    ),
-    db().query<{
-      email: string | null;
-      company_names: string[] | null;
-      company_keys: string[] | null;
-    }>(
-      'SELECT email,company_names,company_keys FROM employer_suppressions WHERE active',
-    ),
-    db().query<{ sender: string | null; company_names: string[] | null }>(
-      "SELECT sender,company_names FROM employer_removal_requests WHERE COALESCE(status,'')<>'rejected'",
-    ),
-    db().query<{ job_id: string; sent_cvs: number; recipients: string[] }>(
-      "SELECT job_id::text,count(*)::int sent_cvs,array_agg(DISTINCT recipient) recipients FROM swipe_applications WHERE status='sent' GROUP BY job_id",
-    ),
-    db().query<{ job_id: string; notification_email: string | null }>(
-      'SELECT job_id::text,notification_email FROM job_submissions WHERE NOT is_test',
-    ),
-    db()
-      .query<{
-        company_key: string;
-        email: string;
-        phone: string;
-        name: string;
-      }>(
-        "SELECT a.company_key,a.email,a.phone,COALESCE(p.name,'') name FROM company_accounts a LEFT JOIN company_profiles p ON p.company_key=a.company_key WHERE a.enabled",
-      )
-      .catch((error: { code?: string }) => {
-        if (error.code === '42P01') return { rows: [] };
-        throw error;
-      }),
-    db().query('SELECT * FROM call_leads'),
-    db().query(
-      `SELECT e.* FROM call_leads l CROSS JOIN LATERAL (SELECT * FROM call_lead_events WHERE employer_key=l.employer_key ORDER BY created_at DESC,id DESC LIMIT 15) e`,
-    ),
-    db().query(
-      `SELECT ${operatorColumns} FROM call_operators ORDER BY display_name`,
-    ),
-    db().query('SELECT * FROM call_queue_settings WHERE id=1'),
-    db()
-      .query<{
-        job_id: string;
-        views_30d: number;
-        actions_30d: number;
-        views_total: number;
-        actions_total: number;
-      }>(`
-      WITH cutoff AS (
-        SELECT COALESCE(min(created_at)::date, current_date) AS first_event_day
-        FROM analytics_events
+    withCallClient(async (client) => {
+      const analytics = await client
+        .query<{
+          job_id: string;
+          views_30d: number;
+          actions_30d: number;
+          views_total: number;
+          actions_total: number;
+        }>(
+          `
+      WITH target_jobs AS MATERIALIZED (
+        SELECT id::text AS job_id FROM jobs WHERE status IN ('published','archived')
+      ), cutoff AS MATERIALIZED (
+        SELECT COALESCE(min(first_ts)::date,current_date) AS first_event_day
+        FROM (SELECT (SELECT min(created_at) FROM analytics_events WHERE kind=k) AS first_ts
+          FROM unnest(ARRAY['view','apply','call','email','outbound','search','blog']) AS k) t
       ),
       recent AS (
         SELECT
           value AS job_id,
           count(*) FILTER (WHERE kind = 'view')::int AS views_30d,
           count(*) FILTER (WHERE kind IN ('apply', 'call', 'email', 'outbound'))::int AS actions_30d
-        FROM analytics_events
+        FROM analytics_events e INNER JOIN target_jobs t ON t.job_id=e.value
         WHERE kind IN ('view', 'apply', 'call', 'email', 'outbound')
-          AND value ~ '^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$'
         GROUP BY value
       ),
       older AS (
@@ -226,10 +212,9 @@ export async function loadCallQueue(
           d.value AS job_id,
           COALESCE(sum(d.count) FILTER (WHERE d.kind = 'view'), 0)::int AS views_old,
           COALESCE(sum(d.count) FILTER (WHERE d.kind IN ('apply', 'call', 'email', 'outbound')), 0)::int AS actions_old
-        FROM analytics_daily d, cutoff c
+        FROM analytics_daily d INNER JOIN target_jobs t ON t.job_id=d.value CROSS JOIN cutoff c
         WHERE d.day < c.first_event_day
           AND d.kind IN ('view', 'apply', 'call', 'email', 'outbound')
-          AND d.value ~ '^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$'
         GROUP BY d.value
       )
       SELECT
@@ -240,37 +225,91 @@ export async function loadCallQueue(
         (COALESCE(r.actions_30d, 0) + COALESCE(o.actions_old, 0))::int AS actions_total
       FROM recent r
       FULL OUTER JOIN older o ON o.job_id = r.job_id
-    `)
-      .catch((error: { code?: string }) => {
-        if (error.code === '42P01') return { rows: [] };
-        throw error;
-      }),
-    db()
-      .query<{ job_id: string; paid_count: number }>(
-        "SELECT job_id::text, count(*)::int AS paid_count FROM job_invoices WHERE status='paid' GROUP BY job_id",
-      )
-      .catch((error: { code?: string }) => {
-        if (error.code === '42P01') return { rows: [] };
-        throw error;
-      }),
-  ]);
-  const settings = camel<CallQueueSettings>(settingsRows.rows[0]);
-  const root = mergedIdentities(decisions.rows.map((d) => [d.a, d.b] as const));
-  const workByKey = new Map(
-    stored.rows.map((row) => {
-      const w = camel<StoredLead>(row);
-      return [w.employerKey, w] as const;
+    `,
+        )
+        .catch((error: { code?: string }) => {
+          if (error.code === '42P01') return { rows: [] };
+          throw error;
+        });
+      const decisions = await client.query<{ a: string; b: string }>(
+        "SELECT a,b FROM employer_decisions WHERE decision='merge'",
+      );
+      const suppressions = await client.query<{
+        email: string | null;
+        company_names: string[] | null;
+        company_keys: string[] | null;
+      }>(
+        'SELECT email,company_names,company_keys FROM employer_suppressions WHERE active',
+      );
+      const removals = await client.query<{
+        sender: string | null;
+        company_names: string[] | null;
+      }>(
+        "SELECT sender,company_names FROM employer_removal_requests WHERE COALESCE(status,'')<>'rejected'",
+      );
+      const swipes = await client.query<{
+        job_id: string;
+        sent_cvs: number;
+        recipients: string[];
+      }>(
+        "SELECT job_id::text,count(*)::int sent_cvs,array_agg(DISTINCT recipient) recipients FROM swipe_applications WHERE status='sent' GROUP BY job_id",
+      );
+      const submissions = await client.query<{
+        job_id: string;
+        notification_email: string | null;
+      }>(
+        'SELECT job_id::text,notification_email FROM job_submissions WHERE NOT is_test',
+      );
+      const accounts = await client
+        .query<{
+          company_key: string;
+          email: string;
+          phone: string;
+          name: string;
+        }>(
+          "SELECT a.company_key,a.email,a.phone,COALESCE(p.name,'') name FROM company_accounts a LEFT JOIN company_profiles p ON p.company_key=a.company_key WHERE a.enabled",
+        )
+        .catch((error: { code?: string }) => {
+          if (error.code === '42P01') return { rows: [] };
+          throw error;
+        });
+      const invoices = await client
+        .query<{ job_id: string; paid_count: number }>(
+          "SELECT job_id::text, count(*)::int AS paid_count FROM job_invoices WHERE status='paid' GROUP BY job_id",
+        )
+        .catch((error: { code?: string }) => {
+          if (error.code === '42P01') return { rows: [] };
+          throw error;
+        });
+      return {
+        analytics,
+        decisions,
+        suppressions,
+        removals,
+        swipes,
+        submissions,
+        accounts,
+        invoices,
+      };
     }),
-  );
-  const eventByKey = new Map<string, CallLeadEvent[]>();
-  for (const row of events.rows) {
-    const event = camel<CallLeadEvent>(row);
-    const list = eventByKey.get(event.employerKey) ?? [];
-    list.push(event);
-    eventByKey.set(event.employerKey, list);
-  }
+  ]);
+  const {
+    analytics,
+    decisions,
+    suppressions,
+    removals,
+    swipes,
+    submissions,
+    accounts,
+    invoices,
+  } = metadata;
+  const root = mergedIdentities(decisions.rows.map((d) => [d.a, d.b] as const));
   const suppressedKeys = new Set<string>(),
     suppressedEmails = new Set<string>();
+  const suppressedNames = new Set<string>();
+  for (const row of [...suppressions.rows, ...removals.rows])
+    for (const name of row.company_names ?? [])
+      suppressedNames.add(name.trim().toLowerCase());
   for (const s of suppressions.rows) {
     if (s.email) suppressedEmails.add(s.email.toLowerCase().trim());
     for (const key of s.company_keys ?? [])
@@ -302,29 +341,9 @@ export async function loadCallQueue(
   const invoicesByJob = new Map(
     invoices.rows.map((r) => [r.job_id, r.paid_count]),
   );
-  type Group = {
-    entityType: CallLeadEntityType;
-    categories: Set<string>;
-    views30d: number;
-    viewsTotal: number;
-    actions30d: number;
-    actionsTotal: number;
-    paidInvoices: number;
-    jobsLast30d: number;
-    company: string;
-    names: Set<string>;
-    phones: Set<string>;
-    emails: Set<string>;
-    sources: Set<string>;
-    vacancies: CallLeadVacancy[];
-    sentCvs: number;
-    cities: Set<string>;
-    directSubmissionsCount: number;
-    hasCompanyAccount: boolean;
-  };
-  const groups = new Map<string, Group>();
+  const items = [];
   for (const job of jobs.rows) {
-    const data = { ...job.draft, ...job.published },
+    const data = job,
       company = (data.company ?? '').trim();
     const sources = [...(job.source_ids ?? [])];
     const source = (data.source ?? '').toLowerCase();
@@ -371,12 +390,15 @@ export async function loadCallQueue(
     const swipe = swipeByJob.get(job.id),
       sub = subByJob.get(job.id);
     const contacts = extractContactsFromJob({
-      description: data.description,
-      facts: data.facts,
-      applicationLinks: data.applicationLinks,
+      description: [
+        ...(job.desc_emails ?? []),
+        ...(job.desc_phones ?? []),
+      ].join(' '),
+      facts: job.contact_facts,
+      applicationLinks: (job.contact_links ?? []).map((href) => ({ href })),
       extraEmails: [...(swipe?.recipients ?? []), sub?.notification_email],
     });
-    const hasLogo = !!data.logoUrl?.trim();
+    const hasLogo = job.has_logo;
     const soleProprietor =
       /(?:^|[^\p{L}\p{N}])ი\s?[/.]\s?მ\.?(?=[^\p{L}\p{N}]|$)/iu.test(company);
     const explicitIndividual =
@@ -402,6 +424,202 @@ export async function loadCallQueue(
       : explicitIndividual
         ? 'individual'
         : 'unknown';
+    items.push({
+      ...job,
+      company,
+      sources,
+      contacts,
+      key,
+      entityType,
+      publishedAtIso: iso(job.published_at),
+      publishedAtMs: new Date(job.published_at).getTime(),
+      sentCvs: swipe?.sent_cvs ?? 0,
+      isDirectSubmission: subByJob.has(job.id),
+      analyticsMetrics: analyticsByJob.get(job.id),
+      paidInvoices: invoicesByJob.get(job.id) ?? 0,
+    });
+  }
+  type Account = (typeof accounts.rows)[number];
+  const accountsByKey = new Map<string, Account[]>(),
+    accountsByName = new Map<string, Account[]>();
+  const accountOrder = new Map<Account, number>();
+  accounts.rows.forEach((account, index) => {
+    accountOrder.set(account, index);
+    accountsByKey.set(account.company_key, [
+      ...(accountsByKey.get(account.company_key) ?? []),
+      account,
+    ]);
+    if (account.name) {
+      const key = employerKey(account.name);
+      accountsByName.set(key, [...(accountsByName.get(key) ?? []), account]);
+    }
+  });
+  return {
+    items,
+    suppressedKeys,
+    suppressedEmails,
+    suppressedNames,
+    accountsByKey,
+    accountsByName,
+    accountOrder,
+  };
+}
+
+async function catalogWatermark() {
+  return withCallClient(async (client) => {
+    try {
+      const combined = await client.query(`SELECT
+      (SELECT jsonb_build_array(count(*) FILTER (WHERE status='published'),count(*) FILTER (WHERE status='archived'),max(updated_at),max(published_at),sum(version)) FROM jobs) AS jobs,
+      (SELECT jsonb_build_array(count(*),count(*) FILTER (WHERE missing_since IS NULL),max(missing_since)) FROM source_items WHERE job_id IS NOT NULL) AS sources,
+      (SELECT jsonb_build_array(count(*),max(decided_at)) FROM employer_decisions WHERE decision='merge') AS decisions,
+      (SELECT jsonb_build_array(count(*),max(updated_at)) FROM employer_suppressions WHERE active) AS suppressions,
+      (SELECT jsonb_build_array(count(*),max(processed_at),max(created_at)) FROM employer_removal_requests WHERE COALESCE(status,'')<>'rejected') AS removals,
+      (SELECT jsonb_build_array(count(*),max(sent_at),max(created_at)) FROM swipe_applications WHERE status='sent') AS swipes,
+      (SELECT jsonb_build_array(count(*),max(created_at)) FROM job_submissions WHERE NOT is_test) AS submissions,
+      (SELECT jsonb_build_array(count(*),max(paid_at)) FROM job_invoices WHERE status='paid') AS invoices,
+      (SELECT jsonb_build_array(count(*),max(updated_at)) FROM company_accounts WHERE enabled) AS accounts,
+      (SELECT jsonb_build_array(count(*),max(updated_at)) FROM company_profiles) AS profiles`);
+      return JSON.stringify(combined.rows[0]);
+    } catch (error) {
+      if ((error as { code?: string }).code !== '42P01') throw error;
+    }
+    const result = await client.query(`SELECT
+      (SELECT jsonb_build_array(count(*) FILTER (WHERE status='published'),count(*) FILTER (WHERE status='archived'),max(updated_at),max(published_at),sum(version)) FROM jobs) AS jobs,
+      (SELECT jsonb_build_array(count(*),count(*) FILTER (WHERE missing_since IS NULL),max(missing_since)) FROM source_items WHERE job_id IS NOT NULL) AS sources,
+      (SELECT jsonb_build_array(count(*),max(decided_at)) FROM employer_decisions WHERE decision='merge') AS decisions,
+      (SELECT jsonb_build_array(count(*),max(updated_at)) FROM employer_suppressions WHERE active) AS suppressions,
+      (SELECT jsonb_build_array(count(*),max(processed_at),max(created_at)) FROM employer_removal_requests WHERE COALESCE(status,'')<>'rejected') AS removals,
+      (SELECT jsonb_build_array(count(*),max(sent_at),max(created_at)) FROM swipe_applications WHERE status='sent') AS swipes,
+      (SELECT jsonb_build_array(count(*),max(created_at)) FROM job_submissions WHERE NOT is_test) AS submissions`);
+    const parts: unknown[] = [result.rows[0]];
+    for (const sql of [
+      "SELECT count(*),max(paid_at) FROM job_invoices WHERE status='paid'",
+      'SELECT count(*),max(updated_at) FROM company_accounts WHERE enabled',
+      'SELECT count(*),max(updated_at) FROM company_profiles',
+    ]) {
+      try {
+        parts.push((await client.query(sql)).rows[0]);
+      } catch (error) {
+        if ((error as { code?: string }).code !== '42P01') throw error;
+        parts.push(null);
+      }
+    }
+    return JSON.stringify(parts);
+  });
+}
+type BaseCatalog = Awaited<ReturnType<typeof fetchBaseCatalog>>;
+const catalogCache = new Map<
+  string,
+  { watermark: string; expiresAt: number; catalog: BaseCatalog }
+>();
+const catalogInFlight = new Map<string, Promise<BaseCatalog>>();
+export function resetCallCenterCatalogCache() {
+  catalogCache.clear();
+  catalogInFlight.clear();
+}
+async function loadBaseCatalog(): Promise<BaseCatalog> {
+  const key = process.env.DATABASE_URL ?? '';
+  // Validate on every request, including requests arriving during a refresh.
+  const watermark = await catalogWatermark();
+  const cached = catalogCache.get(key);
+  if (cached && cached.expiresAt > Date.now() && cached.watermark === watermark)
+    return cached.catalog;
+  const pending = catalogInFlight.get(key);
+  if (pending) {
+    const catalog = await pending;
+    if (catalogCache.get(key)?.watermark === watermark) return catalog;
+    // A write may have landed while the shared refresh was running.
+    return loadBaseCatalog();
+  }
+  const promise = fetchBaseCatalog()
+    .then((catalog) => {
+      if (catalogInFlight.get(key) === promise)
+        catalogCache.set(key, {
+          watermark,
+          expiresAt: Date.now() + 60_000,
+          catalog,
+        });
+      return catalog;
+    })
+    .finally(() => {
+      if (catalogInFlight.get(key) === promise) catalogInFlight.delete(key);
+    });
+  catalogInFlight.set(key, promise);
+  return promise;
+}
+async function loadCallQueueInternal(
+  actor: CallActor,
+  options?: { now?: Date },
+) {
+  checkActor(actor);
+  const now = options?.now ?? new Date(),
+    today = tbilisiDateString(now);
+  const {
+    items,
+    suppressedKeys,
+    suppressedEmails,
+    suppressedNames,
+    accountsByKey,
+    accountsByName,
+    accountOrder,
+  } = await loadBaseCatalog();
+  const { stored, events, operators, settingsRows } = await withCallClient(
+    async (client) => {
+      const result = await client.query<{
+        stored: Record<string, unknown>[]; events: Record<string, unknown>[];
+        operators: Record<string, unknown>[]; settings: Record<string, unknown>[];
+      }>(`SELECT
+        (SELECT COALESCE(jsonb_agg(to_jsonb(l)), '[]'::jsonb) FROM call_leads l) AS stored,
+        (SELECT COALESCE(jsonb_agg(to_jsonb(e) ORDER BY e.created_at DESC,e.id DESC), '[]'::jsonb)
+          FROM call_leads l CROSS JOIN LATERAL
+          (SELECT * FROM call_lead_events WHERE employer_key=l.employer_key ORDER BY created_at DESC,id DESC LIMIT 15) e) AS events,
+        (SELECT COALESCE(jsonb_agg(to_jsonb(o) ORDER BY o.display_name), '[]'::jsonb)
+          FROM (SELECT ${operatorColumns} FROM call_operators) o) AS operators,
+        (SELECT COALESCE(jsonb_agg(to_jsonb(q)), '[]'::jsonb) FROM call_queue_settings q WHERE id=1) AS settings`);
+      const row = result.rows[0];
+      const stored = { rows: row.stored }, events = { rows: row.events },
+        operators = { rows: row.operators }, settingsRows = { rows: row.settings };
+      return { stored, events, operators, settingsRows };
+    },
+  );
+  const settings = camel<CallQueueSettings>(settingsRows.rows[0]);
+  const workByKey = new Map(
+    stored.rows.map((row) => {
+      const w = camel<StoredLead>(row);
+      return [w.employerKey, w] as const;
+    }),
+  );
+  const eventByKey = new Map<string, CallLeadEvent[]>();
+  for (const row of events.rows) {
+    const event = camel<CallLeadEvent>(row);
+    const list = eventByKey.get(event.employerKey) ?? [];
+    list.push(event);
+    eventByKey.set(event.employerKey, list);
+  }
+  type Group = {
+    entityType: CallLeadEntityType;
+    categories: Set<string>;
+    views30d: number;
+    viewsTotal: number;
+    actions30d: number;
+    actionsTotal: number;
+    paidInvoices: number;
+    jobsLast30d: number;
+    company: string;
+    names: Set<string>;
+    phones: Set<string>;
+    emails: Set<string>;
+    sources: Set<string>;
+    vacancies: CallLeadVacancy[];
+    sentCvs: number;
+    cities: Set<string>;
+    directSubmissionsCount: number;
+    hasCompanyAccount: boolean;
+  };
+  const groups = new Map<string, Group>();
+  for (const job of items) {
+    const data = job;
+    const { company, sources, contacts, key, entityType } = job;
     let group = groups.get(key);
     if (!group) {
       group = {
@@ -432,28 +650,24 @@ export async function loadCallQueue(
     }
     group.names.add(company);
     if (data.city?.trim()) group.cities.add(data.city.trim());
-    if (subByJob.has(job.id)) group.directSubmissionsCount += 1;
+    if (job.isDirectSubmission) group.directSubmissionsCount += 1;
     for (const s of sources) group.sources.add(s);
     if (entityType === 'individual') group.entityType = 'individual';
     if (job.category) group.categories.add(job.category);
-    const metrics = analyticsByJob.get(job.id);
+    const metrics = job.analyticsMetrics;
     group.views30d += metrics?.views_30d ?? 0;
     group.viewsTotal += metrics?.views_total ?? 0;
     group.actions30d += metrics?.actions_30d ?? 0;
     group.actionsTotal += metrics?.actions_total ?? 0;
-    group.paidInvoices += invoicesByJob.get(job.id) ?? 0;
-    if (
-      new Date(job.published_at ?? job.created_at).getTime() >=
-      now.getTime() - 30 * 86400000
-    )
-      group.jobsLast30d++;
+    group.paidInvoices += job.paidInvoices;
+    if (job.publishedAtMs >= now.getTime() - 30 * 86400000) group.jobsLast30d++;
     for (const p of contacts.phones) group.phones.add(p);
     for (const e of contacts.emails) group.emails.add(e);
-    group.sentCvs += swipe?.sent_cvs ?? 0;
+    group.sentCvs += job.sentCvs;
     const deadline = data.deadline ?? '';
     const active =
       job.status === 'published' &&
-      job.published !== null &&
+      job.has_published &&
       (!deadline || deadline >= today) &&
       (job.has_live_source === null || job.has_live_source);
     group.vacancies.push({
@@ -461,10 +675,10 @@ export async function loadCallQueue(
       title: data.title ?? '',
       city: data.city ?? '',
       source: data.source ?? '',
-      datePosted: /^\d{4}-\d{2}-\d{2}$/.test(job.published?.datePosted ?? '')
-        ? job.published!.datePosted!
+      datePosted: /^\d{4}-\d{2}-\d{2}$/.test(job.date_posted)
+        ? job.date_posted
         : '',
-      publishedAt: iso(job.published_at),
+      publishedAt: job.publishedAtIso,
       deadline,
       url: vacancyUrl({ id: job.id, title: data.title ?? '' }),
       active,
@@ -498,26 +712,30 @@ export async function loadCallQueue(
       });
   const leads: CallLeadItem[] = [];
   for (const [key, g] of groups) {
-    for (const account of accounts.rows)
-      if (
-        [...g.names].some(
-          (name) =>
-            !!name &&
-            ([companyKey(name), employerKey(name)].includes(
-              account.company_key,
-            ) ||
-              (!!account.name &&
-                employerKey(account.name) === employerKey(name))),
-        )
-      ) {
-        g.hasCompanyAccount = true;
-        const extra = extractContactsFromJob({
-          extraEmails: [account.email],
-          extraPhones: [account.phone],
-        });
-        extra.phones.forEach((p) => g.phones.add(p));
-        extra.emails.forEach((e) => g.emails.add(e));
-      }
+    const matchingAccounts = new Set<
+      NonNullable<ReturnType<typeof accountsByKey.get>>[number]
+    >();
+    for (const name of g.names) {
+      if (!name) continue;
+      for (const account of [
+        ...(accountsByKey.get(companyKey(name)) ?? []),
+        ...(accountsByKey.get(employerKey(name)) ?? []),
+        ...(accountsByName.get(employerKey(name)) ?? []),
+      ])
+        matchingAccounts.add(account);
+    }
+    // Preserve account contact insertion order from the original query.
+    for (const account of [...matchingAccounts].sort(
+      (a, b) => accountOrder.get(a)! - accountOrder.get(b)!,
+    )) {
+      g.hasCompanyAccount = true;
+      const extra = extractContactsFromJob({
+        extraEmails: [account.email],
+        extraPhones: [account.phone],
+      });
+      extra.phones.forEach((p) => g.phones.add(p));
+      extra.emails.forEach((e) => g.emails.add(e));
+    }
     const work = workByKey.get(key) ?? null,
       activeJobsCount = g.vacancies.filter((v) => v.active).length;
     const contacts = extractContactsFromJob({
@@ -721,7 +939,7 @@ export async function loadCallQueue(
       (b.latestDatePosted ?? '').localeCompare(a.latestDatePosted ?? '') ||
       a.company.localeCompare(b.company, 'ka'),
   );
-  return {
+  const queue: CallQueueResponse = {
     actor,
     leads,
     counts: {
@@ -757,6 +975,19 @@ export async function loadCallQueue(
     settings,
     generatedAt: now.toISOString(),
   };
+  return {
+    queue,
+    fullOperators: operators.rows.map((r) => camel<CallOperatorPublic>(r)),
+    suppressedKeys,
+    suppressedEmails,
+    suppressedNames,
+  };
+}
+export async function loadCallQueue(
+  actor: CallActor,
+  options?: { now?: Date },
+): Promise<CallQueueResponse> {
+  return (await loadCallQueueInternal(actor, options)).queue;
 }
 export async function getCallLeadDetail(
   actor: CallActor,
@@ -1084,27 +1315,27 @@ export async function loadAdminCallsOverview(options?: {
   now?: Date;
 }): Promise<AdminCallsOverviewResponse> {
   const now = options?.now ?? new Date();
-  const queue = await loadCallQueue(adminCallActor, { now });
-  const [operatorRows, eventRows, activity] = await Promise.all([
-    db().query(
-      `SELECT ${operatorColumns} FROM call_operators ORDER BY display_name`,
-    ),
-    db().query(
-      'SELECT * FROM call_lead_events ORDER BY created_at DESC,id DESC LIMIT 50',
-    ),
-    db().query<{
-      actor_operator_id: string | null;
-      calls_today: number;
-      answered_today: number;
-      interested_today: number;
-      won_today: number;
-      last_activity_at: Date | null;
-    }>(
-      "SELECT actor_operator_id,count(*) FILTER (WHERE event_type='outcome_saved' AND (created_at AT TIME ZONE 'Asia/Tbilisi')::date=$1::date)::int calls_today,count(*) FILTER (WHERE event_type='outcome_saved' AND (created_at AT TIME ZONE 'Asia/Tbilisi')::date=$1::date AND outcome NOT IN ('არ უპასუხა','არასწორი ნომერი'))::int answered_today,count(*) FILTER (WHERE event_type='outcome_saved' AND (created_at AT TIME ZONE 'Asia/Tbilisi')::date=$1::date AND outcome IN ('დაინტერესდა','პრეზენტაცია უნდა'))::int interested_today,count(*) FILTER (WHERE event_type='outcome_saved' AND (created_at AT TIME ZONE 'Asia/Tbilisi')::date=$1::date AND outcome='შეკვეთა / დათანხმდა')::int won_today,max(created_at) last_activity_at FROM call_lead_events GROUP BY actor_operator_id",
+  const { queue, fullOperators: operators } = await loadCallQueueInternal(
+    adminCallActor,
+    { now },
+  );
+  const { eventRows, activity } = await withCallClient(async (client) => {
+    const result = await client.query<{
+      events: Record<string, unknown>[];
+      activity: {
+        actor_operator_id: string | null; calls_today: number; answered_today: number;
+        interested_today: number; won_today: number; last_activity_at: string | null;
+      }[];
+    }>(`SELECT
+      (SELECT COALESCE(jsonb_agg(to_jsonb(e) ORDER BY e.created_at DESC,e.id DESC), '[]'::jsonb)
+        FROM (SELECT * FROM call_lead_events ORDER BY created_at DESC,id DESC LIMIT 50) e) AS events,
+      (SELECT COALESCE(jsonb_agg(to_jsonb(a)), '[]'::jsonb) FROM (SELECT actor_operator_id,count(*) FILTER (WHERE event_type='outcome_saved' AND (created_at AT TIME ZONE 'Asia/Tbilisi')::date=$1::date)::int calls_today,count(*) FILTER (WHERE event_type='outcome_saved' AND (created_at AT TIME ZONE 'Asia/Tbilisi')::date=$1::date AND outcome NOT IN ('არ უპასუხა','არასწორი ნომერი'))::int answered_today,count(*) FILTER (WHERE event_type='outcome_saved' AND (created_at AT TIME ZONE 'Asia/Tbilisi')::date=$1::date AND outcome IN ('დაინტერესდა','პრეზენტაცია უნდა'))::int interested_today,count(*) FILTER (WHERE event_type='outcome_saved' AND (created_at AT TIME ZONE 'Asia/Tbilisi')::date=$1::date AND outcome='შეკვეთა / დათანხმდა')::int won_today,max(created_at) last_activity_at FROM call_lead_events GROUP BY actor_operator_id) a) AS activity`,
       [tbilisiDateString(now)],
-    ),
-  ]);
-  const operators = operatorRows.rows.map((r) => camel<CallOperatorPublic>(r));
+    );
+    const eventRows = { rows: result.rows[0].events };
+    const activity = { rows: result.rows[0].activity };
+    return { eventRows, activity };
+  });
   return {
     stats: {
       ...queue.counts,
@@ -1298,43 +1529,8 @@ export async function loadCallEmails(
   options?: Partial<CallEmailFilters> & { now?: Date },
 ): Promise<AdminCallEmailsResponse> {
   const { segment, ...filters } = callEmailFiltersSchema.parse(options ?? {});
-  const [queue, suppressions, removals] = await Promise.all([
-    loadCallQueue(actor, options),
-    db().query<{
-      email: string | null;
-      company_names: string[] | null;
-      company_keys: string[] | null;
-    }>(
-      'SELECT email,company_names,company_keys FROM employer_suppressions WHERE active',
-    ),
-    db().query<{ sender: string | null; company_names: string[] | null }>(
-      "SELECT sender,company_names FROM employer_removal_requests WHERE COALESCE(status,'')<>'rejected'",
-    ),
-  ]);
-  const suppressedKeys = new Set<string>();
-  const suppressedEmails = new Set<string>();
-  const suppressedNames = new Set<string>();
-  const addNames = (names: string[] | null) => {
-    for (const name of names ?? []) {
-      suppressedNames.add(name.trim().toLowerCase());
-      suppressedKeys.add(employerKey(name));
-      suppressedKeys.add(companyKey(name));
-    }
-  };
-  for (const suppression of suppressions.rows) {
-    if (suppression.email)
-      suppressedEmails.add(suppression.email.trim().toLowerCase());
-    for (const key of suppression.company_keys ?? [])
-      suppressedKeys.add(key.trim().toLowerCase());
-    addNames(suppression.company_names);
-  }
-  for (const removal of removals.rows) {
-    for (const match of (removal.sender ?? '').matchAll(
-      /[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}/gi,
-    ))
-      suppressedEmails.add(match[0].toLowerCase());
-    addNames(removal.company_names);
-  }
+  const { queue, suppressedKeys, suppressedEmails, suppressedNames } =
+    await loadCallQueueInternal(actor, options);
   const result = buildCallEmailSegments(queue.leads, {
     ...filters,
     now: options?.now,

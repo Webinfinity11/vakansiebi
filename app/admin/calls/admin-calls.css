@@ -149,3 +149,24 @@
   .admin-calls .ac-filters, .admin-calls .ac-operator-summary { grid-template-columns: minmax(0, 1fr); }
   .admin-calls .ac-card { padding: var(--ds-space-3); }
 }
+
+.admin-calls { font-variant-numeric: tabular-nums; }
+.admin-calls .ac-link-banner { display: flex; align-items: center; flex-wrap: wrap; gap: var(--ds-space-3); padding-block: var(--ds-space-2); }
+.admin-calls .ac-link-banner h2 { font-size: var(--ds-text-sm); }
+.admin-calls .ac-link-banner .ac-url { flex: 1 1 180px; min-width: 0; }
+.admin-calls .ac-clear-filters { justify-self: start; }
+.admin-calls .ac-email-row { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) auto; align-items: center; gap: var(--ds-space-3); }
+.admin-calls .ac-email-row > .ac-stack { gap: var(--ds-space-1); }
+.admin-calls .ac-email-row > .ac-stack .ac-email-address { order: -2; }
+.admin-calls .ac-email-row > .ac-stack > p { order: -1; }
+.admin-calls .ac-email-row .ac-lead-meta { display: flex; flex-wrap: wrap; column-gap: var(--ds-space-3); }
+.admin-calls .ac-email-row > button { width: auto; justify-self: end; }
+@media (max-width: 760px) {
+  .admin-calls .ac-link-banner { align-items: start; }
+  .admin-calls .ac-link-banner h2 { flex-basis: 100%; }
+  .admin-calls .ac-email-row { grid-template-columns: minmax(0, 1fr); }
+  .admin-calls .ac-email-row > button { justify-self: start; }
+}
+
+.ac-pagination { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 8px; padding: 10px; flex: none; font-size: var(--ds-text-xs); }
+.ac-pagination span { overflow-wrap: anywhere; text-align: center; }

@@ -1,17 +1,28 @@
 'use client';
 
 import Link from 'next/link';
-import { useCallback, useEffect, useRef, useState, type SyntheticEvent } from 'react';
+import { useCallback, useEffect, useRef, useState, useSyncExternalStore, type SyntheticEvent } from 'react';
 import { ArrowLeft, Copy, Phone, RefreshCw, Search } from 'lucide-react';
 import { Brand } from '../brand';
 import { adminDate, adminTime } from '@/lib/admin-format';
 import { emailRowMatchesQuery, CALL_OUTCOMES, CALL_REJECTION_REASONS, suggestNoAnswerFollowup, CALL_DATE_FILTERS, CALL_FOLLOWUP_FILTERS, CALL_EMAIL_SEGMENTS, CLOSED_OUTCOMES, isoToTbilisiLocalInput, offsetTbilisiDate, tbilisiDateString, leadMatchesDateFilter, leadMatchesFollowupFilter, leadMatchesPreset, leadMatchesTier, isLeadNewCallable, isLeadWorkPending, isFollowupOverdue, normalizePhoneKey, type CallActor, type CallLeadItem, type CallLeadEvent, type CallOutcome, type CallQueueResponse, type CallDateFilter, type CallFollowupFilter, type CallQueuePreset, type CallLeadEntityType, type CallEmailSegment, type AdminCallEmailsResponse } from '@/lib/call-center';
 import { callRequest, CallsPasswordForm, logoutCalls } from './calls-login';
 
+const PAGE_SIZE = 100;
+function Pagination({ total, page, onPage }: { total: number; page: number; onPage: (page: number) => void }) {
+  const totalPages = Math.ceil(total / PAGE_SIZE);
+  if (total <= PAGE_SIZE) return null;
+  return <nav className="calls-pagination" aria-label="გვერდები">
+    <button type="button" disabled={page === 0} onClick={() => onPage(page - 1)}>წინა</button>
+    <span>გვერდი {page + 1} / {totalPages} ({page * PAGE_SIZE + 1}–{Math.min((page + 1) * PAGE_SIZE, total)} / {total})</span>
+    <button type="button" disabled={page >= totalPages - 1} onClick={() => onPage(page + 1)}>შემდეგი</button>
+  </nav>;
+}
+
 type Draft = { rejectionReason: string; contactName: string; contactRole: string; contactEmail: string; extraPhone: string; outcome: CallOutcome | null; followupAt: string; nextStep: string; note: string; isUrgent: boolean; version: number };
 const draftFrom = (lead: CallLeadItem): Draft => ({ rejectionReason: lead.work?.rejectionReason ?? '', contactName: lead.work?.contactName ?? '', contactRole: lead.work?.contactRole ?? '', contactEmail: lead.work?.contactEmail ?? '', extraPhone: lead.work?.extraPhone ?? '', outcome: lead.work?.outcome ?? null, followupAt: isoToTbilisiLocalInput(lead.work?.followupAt ?? null), nextStep: lead.work?.nextStep ?? '', note: lead.work?.note ?? '', isUrgent: lead.work?.isUrgent ?? false, version: lead.work?.version ?? 0 });
 const tabNames = { new: 'დასარეკები', working: 'მუშაობაში', callbacks: 'გადასარეკები' };
-const dateNames = { all: 'ყველა', today: 'დღეს', yesterday: 'გუშინ', last7d: 'ბოლო 7 დღე' };
+const dateNames = { all: 'ყველა', today: 'დღეს', yesterday: 'გუშინ', last7d: '7დ' };
 const followupNames = { all: 'ყველა', overdue: 'ვადაგადაცილებული', today: 'დღეს', tomorrow: 'ხვალ' };
 const entityNames = { company: 'კომპანია', individual: 'კერძო პირი', unknown: 'დაუზუსტებელი' };
 const emailSegmentNames: Record<CallEmailSegment, string> = { all_eligible: 'ყველა', hot_email: 'ცხელი/მაღალი (50+)', warm_cv_email: 'თბილი და CV', email_only: 'მხოლოდ ელფოსტით', presentation: 'პრეზენტაცია უნდა', interested: 'დაინტერესდა', no_answer: 'არ უპასუხა', new_with_email: 'ახალი ელფოსტით' };
@@ -27,6 +38,14 @@ const assigned = (lead: CallLeadItem) => !!(lead.work?.assignedOperatorId || lea
 const atHour = (days: number, hour: number) => `${offsetTbilisiDate(days)}T${String(hour).padStart(2, '0')}:00`;
 const defaultFollowup = () => isoToTbilisiLocalInput(new Date().toISOString()) < `${tbilisiDateString()}T18:00` ? atHour(0, 18) : atHour(1, 10);
 
+function subscribeMobile(onChange: () => void) {
+  const media = window.matchMedia('(max-width: 1023px)');
+  media.addEventListener('change', onChange);
+  return () => media.removeEventListener('change', onChange);
+}
+const mobileSnapshot = () => window.matchMedia('(max-width: 1023px)').matches;
+const mobileServerSnapshot = () => true;
+
 export function CallsWorkspace({ initialActor }: { initialActor: CallActor }) {
   const [queue, setQueue] = useState<CallQueueResponse | null>(null);
   const [tab, setTab] = useState<keyof typeof tabNames>('new');
@@ -41,6 +60,11 @@ export function CallsWorkspace({ initialActor }: { initialActor: CallActor }) {
   const [source, setSource] = useState('all');
   const [entityType, setEntityType] = useState<'all' | CallLeadEntityType>('all');
   const [heat, setHeat] = useState('all');
+  const [page, setPage] = useState(0);
+  const [emailPage, setEmailPage] = useState(0);
+  const [filtersOpen, setFiltersOpen] = useState(false);
+  const isMobile = useSyncExternalStore(subscribeMobile, mobileSnapshot, mobileServerSnapshot);
+  const listBodyRef = useRef<HTMLDivElement>(null);
   const preset: CallQueuePreset = heat === 'quick_sme' || heat === 'warm_cv' ? heat : 'all';
   const tier = heat in tierNames ? heat : 'all';
   const [channel, setChannel] = useState('all');
@@ -78,6 +102,33 @@ export function CallsWorkspace({ initialActor }: { initialActor: CallActor }) {
     const inChannel = channel === 'all' || (channel === 'withPhone' ? item.phones.length > 0 : item.contactChannel === channel);
     return (mode === 'all' ? inChannel : inTab) && leadMatchesDateFilter(item, dateFilter) && (source === 'all' || item.sourceLabels.includes(source)) && (entityType === 'all' || item.entityType === entityType) && leadMatchesPreset(item, preset) && leadMatchesTier(item, tier) && (mode === 'all' || ((!mine || owned(item, actor)) && (owner === 'all' || (owner === 'free' ? !assigned(item) : item.work?.assignedOperatorId === owner)))) && (!query || [item.company, item.work?.contactName ?? '', item.work?.extraPhone ?? '', item.work?.contactEmail ?? '', ...item.phones, ...item.emails, ...item.vacancies.map(job => job.title)].join(' ').toLocaleLowerCase().includes(query));
   });
+  const filterKey = JSON.stringify([mode, tab, search, owner, mine, dateFilter, followupFilter, source, entityType, heat, channel, emailSegment, emailStatus]);
+  const [previousFilterKey, setPreviousFilterKey] = useState(filterKey);
+  if (previousFilterKey !== filterKey) {
+    setPreviousFilterKey(filterKey);
+    setPage(0);
+    setEmailPage(0);
+  }
+  const [selectionRevision, setSelectionRevision] = useState(0);
+  const [syncedSelection, setSyncedSelection] = useState('');
+  const selectionKey = JSON.stringify([selected, selectionRevision]);
+  const selectedIndex = filtered.findIndex(item => item.employerKey === selected);
+  if (syncedSelection !== selectionKey && (selectedIndex >= 0 || selected === null)) {
+    setSyncedSelection(selectionKey);
+    if (selectedIndex >= 0) setPage(Math.floor(selectedIndex / PAGE_SIZE));
+  }
+  const safePage = Math.min(page, Math.max(0, Math.ceil(filtered.length / PAGE_SIZE) - 1));
+  const safeEmailPage = Math.min(emailPage, Math.max(0, Math.ceil(emailRows.length / PAGE_SIZE) - 1));
+  const activeFilterCount = [search.trim(), dateFilter !== 'all', source !== 'all', entityType !== 'all', mode === 'emails' ? tier !== 'all' : heat !== 'all', mode === 'calls' && owner !== 'all', mode === 'calls' && mine, mode === 'calls' && tab === 'callbacks' && followupFilter !== 'all', mode === 'all' && channel !== 'all', mode === 'emails' && emailSegment !== 'all_eligible', mode === 'emails' && emailStatus !== 'all'].filter(Boolean).length;
+  function clearFilters() {
+    setSearch(''); setDateFilter('all'); setSource('all'); setEntityType('all'); setHeat('all');
+    setOwner('all'); setMine(false); setFollowupFilter('all'); setChannel('all');
+    setEmailSegment('all_eligible'); setEmailStatus('all'); setEmailSelection(new Set());
+  }
+  useEffect(() => { listBodyRef.current?.scrollTo({ top: 0 }); }, [filterKey]);
+  useEffect(() => {
+    listBodyRef.current?.querySelector<HTMLButtonElement>('[aria-pressed="true"]')?.scrollIntoView({ block: 'nearest' });
+  }, [selected, safePage, selectionRevision, syncedSelection]);
   const refresh = useCallback(async () => {
     if (refreshLock.current || mutationLock.current) return;
     refreshLock.current = true;
@@ -159,7 +210,7 @@ export function CallsWorkspace({ initialActor }: { initialActor: CallActor }) {
     setQueue(old => old ? { ...old, leads: old.leads.some(item => item.employerKey === next.employerKey) ? old.leads.map(item => item.employerKey === next.employerKey ? next : item) : [...old.leads, next] } : old);
   }
   async function openLead(key: string) {
-    setSelected(key); setNotice('');
+    setSelectionRevision(value => value + 1); setSelected(key); setNotice('');
     if (queue?.leads.some(item => item.employerKey === key)) return;
     try { const data = await callRequest<{ lead: CallLeadItem }>(`/api/calls/leads?key=${encodeURIComponent(key)}`, undefined, 'GET'); replaceLead(data.lead); }
     catch (error) { setError((error as Error).message); }
@@ -177,7 +228,7 @@ export function CallsWorkspace({ initialActor }: { initialActor: CallActor }) {
         return new Map(old).set(next.employerKey, { ...old.get(next.employerKey)!, version: next.work?.version ?? 0 });
       });
       setMode('calls'); setTab('working'); setSearch(''); setOwner('all'); setMine(false);
-      setSelected(next.employerKey);
+      setSelectionRevision(value => value + 1); setSelected(next.employerKey);
       setNotice(`აიღეთ შემდეგი კომპანია: ${next.company}`);
     } catch (error) {
       if ((error as { status?: number }).status === 401) { window.location.reload(); return; }
@@ -203,7 +254,7 @@ export function CallsWorkspace({ initialActor }: { initialActor: CallActor }) {
         return updated;
       });
       setNotice(action === 'save' ? 'ჩანაწერი შენახულია.' : action === 'claim' ? 'კომპანია სამუშაოდ აიღეთ.' : 'კომპანია გათავისუფლებულია.');
-      if (next) setSelected(nextKey ?? null);
+      if (next) { setSelectionRevision(value => value + 1); setSelected(nextKey ?? null); }
     } catch (error) {
       if ((error as { status?: number }).status === 401) { window.location.reload(); return; }
       if ((error as { status?: number }).status === 409) {
@@ -220,7 +271,7 @@ export function CallsWorkspace({ initialActor }: { initialActor: CallActor }) {
   }
   useEffect(() => {
     const onKey = (event: KeyboardEvent) => {
-      if ((event.metaKey || event.ctrlKey) && event.key === 'Enter' && formRef.current?.contains(event.target as Node)) { event.preventDefault(); formRef.current.requestSubmit(); return; }
+      if ((event.metaKey || event.ctrlKey) && event.key === 'Enter' && (formRef.current?.contains(event.target as Node) || (event.target as HTMLElement).closest('.calls-save'))) { event.preventDefault(); formRef.current?.requestSubmit(); return; }
       if ((event.target as HTMLElement).closest('input, textarea, select, [contenteditable="true"]') || event.metaKey || event.ctrlKey || event.altKey || window.innerWidth < 1024 || passwordOpen) return;
       if (event.key.toLowerCase() === 'n' && !event.repeat) { event.preventDefault(); void claimNext(); }
       if (event.key === '/') { event.preventDefault(); searchRef.current?.focus(); }
@@ -228,8 +279,12 @@ export function CallsWorkspace({ initialActor }: { initialActor: CallActor }) {
         event.preventDefault();
         const index = filtered.findIndex(item => item.employerKey === selected);
         const step = event.key === 'j' || event.key === 'ArrowDown' ? 1 : -1;
-        const item = filtered[Math.max(0, Math.min(filtered.length - 1, index + step))];
-        if (item) setSelected(item.employerKey);
+        const nextIndex = Math.max(0, Math.min(filtered.length - 1, index + step));
+        const item = filtered[nextIndex];
+        if (item) {
+          setSelectionRevision(value => value + 1);
+          setSelected(item.employerKey);
+        }
       }
     };
     window.addEventListener('keydown', onKey);
@@ -253,57 +308,78 @@ export function CallsWorkspace({ initialActor }: { initialActor: CallActor }) {
     </div></header>
     {passwordOpen && <section className="calls-password-panel"><div className="calls-toolbar"><h2>პაროლის შეცვლა</h2><button className="ds-btn ds-btn--ghost" onClick={() => setPasswordOpen(false)}>დახურვა</button></div><CallsPasswordForm actor={actor} onDone={() => { setPasswordOpen(false); setNotice('პაროლი შეიცვალა.'); }} /></section>}
     <div className="calls-feedback" aria-live="polite">{notice && <output className="calls-success">{notice}</output>}{error && <p className="calls-alert" role="alert">{error}</p>}</div>
+    <div className="calls-controls"><div className="calls-controls-primary">
     {mode === 'calls' && <nav className="calls-tabs calls-subtabs" aria-label="ზარების რიგები">{(Object.keys(tabNames) as Array<keyof typeof tabNames>).map(value => <button key={value} aria-pressed={tab === value} onClick={() => setTab(value)}>{tabNames[value]} <span>{queue?.counts[value] ?? '—'}</span></button>)}{tab === 'callbacks' && <div className="calls-chips" aria-label="გადარეკვის თარიღი">{CALL_FOLLOWUP_FILTERS.map(value => <button key={value} aria-pressed={followupFilter === value} onClick={() => setFollowupFilter(value)}>{followupNames[value]}</button>)}</div>}</nav>}
     {mode === 'emails' && <nav className="calls-tabs calls-subtabs" aria-label="ელფოსტის სეგმენტი">{CALL_EMAIL_SEGMENTS.map(value => <button key={value} aria-pressed={emailSegment === value} onClick={() => { setEmailSegment(value); setEmailSelection(new Set()); }}>{emailSegmentNames[value]} <span>{emails?.counts[value] ?? '—'}</span></button>)}</nav>}
     {mode === 'all' && <nav className="calls-tabs calls-subtabs" aria-label="კონტაქტის არხი">{[{ value: 'all', label: 'ყველა' }, { value: 'withPhone', label: 'ტელეფონით' }, { value: 'email_only', label: 'მხოლოდ ელფოსტით' }, { value: 'none', label: 'უკონტაქტო' }].map(item => <button key={item.value} aria-pressed={channel === item.value} onClick={() => setChannel(item.value)}>{item.label}</button>)}</nav>}
-    <section className="calls-filters" aria-label="ფილტრები">
       <label className="calls-search"><Search size={17} aria-hidden="true" /><span className="calls-sr-only">განმთავსებლის, ნომრის, კონტაქტის ან ვაკანსიის ძებნა</span><input ref={searchRef} value={search} onChange={event => { setSearch(event.target.value); setEmailSelection(new Set()); }} placeholder="განმთავსებელი, ნომერი, კონტაქტი, ვაკანსია" type="search" /></label>
-      <div className="calls-chips" aria-label="გამოქვეყნების თარიღი"><span className="calls-filter-label">გამოქვეყნდა:</span>{CALL_DATE_FILTERS.map(value => <button key={value} aria-pressed={dateFilter === value} onClick={() => { setDateFilter(value); setEmailSelection(new Set()); }}>{dateNames[value]}</button>)}</div>
+      </div>
+      <div className="calls-control-actions">
+        <button type="button" className="ds-btn ds-btn--secondary calls-filter-toggle" aria-expanded={filtersOpen} aria-controls="calls-secondary-filters" onClick={() => setFiltersOpen(value => !value)}>ფილტრები <span className="calls-badge">{activeFilterCount}</span></button>
+        {activeFilterCount > 0 && <button type="button" className="ds-btn ds-btn--ghost" onClick={clearFilters}>ფილტრების გასუფთავება ({activeFilterCount})</button>}
+      </div>
+      <section id="calls-secondary-filters" className={`calls-filters${filtersOpen ? ' calls-filters-open' : ''}`} aria-label="ფილტრები">
+      <div className="calls-chips calls-dates" aria-label="გამოქვეყნების თარიღი"><span className="calls-filter-label">გამოქვეყნდა:</span>{CALL_DATE_FILTERS.map(value => <button key={value} aria-pressed={dateFilter === value} onClick={() => { setDateFilter(value); setEmailSelection(new Set()); }}>{dateNames[value]}</button>)}</div>
+      <div className="calls-facet-strip">
       <label><span className="calls-sr-only">წყარო</span><select value={source} onChange={event => { setSource(event.target.value); setEmailSelection(new Set()); }}><option value="all">ყველა წყარო</option>{sources.map(value => <option key={value} value={value}>{value}</option>)}</select></label>
       <label><span className="calls-sr-only">ტიპი</span><select value={entityType} onChange={event => { setEntityType(event.target.value as typeof entityType); setEmailSelection(new Set()); }}><option value="all">ყველა ტიპი</option>{Object.entries(entityNames).map(([value, label]) => <option key={value} value={value}>{label}</option>)}</select></label>
       <label><span className="calls-sr-only">სიცხე / სეგმენტი</span><select value={mode === 'emails' ? tier : heat} onChange={event => { setHeat(event.target.value); setEmailSelection(new Set()); }}><option value="all">ყველა ლიდი</option>{mode !== 'emails' && <><option value="quick_sme">სწრაფი SME (მობ.)</option><option value="warm_cv">თბილი და CV</option></>}{Object.entries(tierNames).map(([value, label]) => <option key={value} value={value}>{label}</option>)}</select></label>
       {mode === 'calls' && <><label className="calls-owner-filter"><span className="calls-sr-only">ოპერატორი</span><select value={owner} onChange={event => setOwner(event.target.value)}><option value="all">ყველა ოპერატორი</option><option value="free">თავისუფალი</option>{queue?.operators.map(operator => <option key={operator.id} value={operator.id}>{operator.displayName}</option>)}</select></label><div className="calls-chips"><button aria-pressed={mine} onClick={() => setMine(!mine)}>ჩემი</button></div></>}
       {mode === 'emails' && <label><span className="calls-sr-only">გაგზავნის სტატუსი</span><select value={emailStatus} onChange={event => { setEmailStatus(event.target.value); setEmailSelection(new Set()); }}><option value="unsent">გაუგზავნელი</option><option value="sent">გაგზავნილი</option><option value="all">ყველა</option></select></label>}
+      </div>
     </section>
+    </div>
     {mode === 'emails' ? <section className="calls-emails" aria-label="ელფოსტები" aria-busy={emailLoading}>
-      <div className="calls-toolbar calls-email-actions">{emailRows.length ? <a className="ds-btn ds-btn--secondary" href={`/api/calls/emails?${emailCsvParams}`} download>CSV ჩამოტვირთვა ({emailRows.length})</a> : <button className="ds-btn ds-btn--secondary" type="button" disabled>CSV ჩამოტვირთვა (0)</button>}<button className="ds-btn ds-btn--secondary" disabled={!emailRows.length} onClick={() => void copyEmail([...new Set(emailRows.map(row => row.email))].join('; '))}>ელფოსტების კოპირება</button><button className="ds-btn ds-btn--primary" disabled={busy || !emailRows.length} onClick={() => void markEmails(emailRows.filter(row => !emailSelection.size || emailSelection.has(row.employerKey)).map(row => row.employerKey), true)}>{emailSelection.size ? `მონიშნულების (${emailSelection.size})` : `ნაჩვენების (${emailRows.length})`} გაგზავნილად აღრიცხვა</button></div>
-      <p className="calls-muted"><small>CSV შეიცავს ზუსტად ნაჩვენებ სიას (სეგმენტი, ფილტრები და ძებნა); ჩამოტვირთვა წერილს არ აგზავნის.</small></p>
+      <div className="calls-toolbar calls-email-actions">{emailRows.length ? <a className="ds-btn ds-btn--secondary" href={`/api/calls/emails?${emailCsvParams}`} download>CSV ჩამოტვირთვა ({emailRows.length})</a> : <button className="ds-btn ds-btn--secondary" type="button" disabled>CSV ჩამოტვირთვა (0)</button>}<button className="ds-btn ds-btn--secondary" disabled={!emailRows.length} onClick={() => void copyEmail([...new Set(emailRows.map(row => row.email))].join('; '))}>ელფოსტების კოპირება</button><button className="ds-btn ds-btn--primary" disabled={busy || !emailRows.length} onClick={() => void markEmails(emailRows.filter(row => !emailSelection.size || emailSelection.has(row.employerKey)).map(row => row.employerKey), true)}>{emailSelection.size ? `მონიშნულების (${emailSelection.size})` : `გაფილტრულების (${emailRows.length})`} გაგზავნილად აღრიცხვა</button></div>
+      <p className="calls-muted"><small>CSV შეიცავს სრულ გაფილტრულ სიას (სეგმენტი, ფილტრები და ძებნა); ჩამოტვირთვა წერილს არ აგზავნის.</small></p>
       {emailError?.key === emailKey && <p className="calls-alert" role="alert">{emailError.message}</p>}
       {!emailRows.length && <p className="calls-empty">{emailLoading ? 'ელფოსტები იტვირთება…' : 'ამ ფილტრებით ელფოსტა ვერ მოიძებნა.'}</p>}
-      {emailRows.map(row => <article className="calls-email-row" key={row.employerKey + row.email}>
+      {emailRows.slice(safeEmailPage * PAGE_SIZE, (safeEmailPage + 1) * PAGE_SIZE).map(row => <article className="calls-email-row" key={row.employerKey + row.email}>
         <label className="calls-email-check"><input type="checkbox" checked={emailSelection.has(row.employerKey)} onChange={event => setEmailSelection(old => { const next = new Set(old); if (event.target.checked) next.add(row.employerKey); else next.delete(row.employerKey); return next; })} /><span className="calls-sr-only">მონიშვნა: {row.company}</span></label>
-        <div className="calls-email-content"><strong>{row.email}</strong><span>{row.company}</span><div className="calls-row-tags"><span className={`calls-badge calls-badge--${tierTone(row.tier)}`}>{row.tier}</span><span className="calls-badge calls-badge--violet">{entityNames[row.entityType]}</span><span className={`calls-badge calls-badge--${row.emailOutreachSentAt ? 'success' : 'warning'}`}>{row.emailOutreachSentAt ? 'შეთავაზება გაგზავნილია' : 'გაუგზავნელი'}</span></div><small>{row.sources.join(', ')} · {row.latestDatePosted ? adminDate(row.latestDatePosted) : '—'} · {row.activeJobsCount} აქტიური ვაკანსია</small>{row.emailOutreachSentAt && <small>{adminTime(row.emailOutreachSentAt)} · {row.emailOutreachSentBy}</small>}</div>
+        <div className="calls-email-content"><strong>{row.email}</strong><span>{row.company}</span></div><div className="calls-email-meta"><div className="calls-row-tags"><span className={`calls-badge calls-badge--${tierTone(row.tier)}`}>{row.tier}</span><span className="calls-badge calls-badge--violet">{entityNames[row.entityType]}</span><span className={`calls-badge calls-badge--${row.emailOutreachSentAt ? 'success' : 'warning'}`}>{row.emailOutreachSentAt ? 'შეთავაზება გაგზავნილია' : 'გაუგზავნელი'}</span></div><small>{row.sources.join(', ')} · {row.latestDatePosted ? adminDate(row.latestDatePosted) : '—'} · {row.activeJobsCount} აქტიური ვაკანსია</small>{row.emailOutreachSentAt && <small>{adminTime(row.emailOutreachSentAt)} · {row.emailOutreachSentBy}</small>}</div>
         <button className="ds-btn ds-btn--secondary" disabled={busy} onClick={() => void markEmails([row.employerKey], !row.emailOutreachSentAt)}>{row.emailOutreachSentAt ? 'მოხსნა' : 'გაგზავნილია'}</button>
       </article>)}
+      <Pagination total={emailRows.length} page={safeEmailPage} onPage={setEmailPage} />
     </section> : <>
     <div className={`calls-split${selected ? ' calls-has-selection' : ''}`}>
       <section className="calls-list" aria-label="კომპანიები" aria-busy={loading}><div className="calls-list-heading"><strong>{filtered.length} კომპანია</strong><small>{queue ? `განახლდა: ${adminTime(queue.generatedAt)}` : 'იტვირთება…'}</small></div>
+        <div className="calls-list-body" ref={listBodyRef}>
         {!filtered.length && <div className="calls-empty">{loading ? 'რიგი იტვირთება…' : error && !queue ? 'რიგი ვერ ჩაიტვირთა. დააჭირეთ განახლებას.' : 'ამ ფილტრებით კომპანია ვერ მოიძებნა.'}</div>}
-        {filtered.map(item => <button className={`calls-lead-row calls-tone-${leadTone(item)}`} key={item.employerKey} aria-pressed={selected === item.employerKey} onClick={() => void openLead(item.employerKey)}>
+        {filtered.slice(safePage * PAGE_SIZE, (safePage + 1) * PAGE_SIZE).map(item => <button className={`calls-lead-row calls-tone-${leadTone(item)}`} key={item.employerKey} aria-pressed={selected === item.employerKey} onClick={() => void openLead(item.employerKey)}>
           <span className="calls-row-heading"><strong className="calls-row-title">{item.company}</strong><span className={`calls-badge calls-badge--${leadTone(item)}`}>{leadStatus(item)}</span></span>
           <span className="calls-row-meta"><strong>{item.phones[0] || (item.contactChannel === 'none' ? 'კონტაქტი არ არის მითითებული' : 'ტელეფონის გარეშე')}</strong> · {item.sourceLabels.join(', ')} · {item.latestDatePosted ? adminDate(item.latestDatePosted) : '—'} · {item.activeJobsCount} აქტიური</span>
           <span className="calls-row-tags"><span className={`calls-badge calls-badge--${tierTone(item.tier)}`}>{item.tier}</span>{item.entityType !== 'company' && <span className="calls-badge calls-badge--violet">{entityNames[item.entityType]}</span>}{assigned(item) && <span className="calls-badge">{item.work?.assignedActorLabel}</span>}{item.duplicatePhoneCompanies.length > 0 && <span className={`calls-badge calls-badge--${item.duplicatePhoneContacted ? 'danger' : 'warning'}`}>{item.duplicatePhoneContacted ? 'საერთო ნომერი — უკვე დარეკილია!' : 'საერთო ნომერი'}</span>}{drafts.has(item.employerKey) && <span className="calls-badge calls-badge--warning">შეუნახავი</span>}</span>
         </button>)}
+        <Pagination total={filtered.length} page={safePage} onPage={setPage} />
+        </div>
       </section>
       <section className="calls-detail" aria-label="კომპანიის სამუშაო სივრცე">
         <button className="ds-btn ds-btn--ghost calls-back" onClick={() => setSelected(null)}><ArrowLeft size={18} aria-hidden="true" />სიაზე დაბრუნება</button>
         {!lead || !draft ? <div className="calls-empty"><Phone size={28} aria-hidden="true" /><h2>{selected ? 'კომპანია იტვირთება…' : 'აირჩიეთ კომპანია'}</h2><p>აქ გამოჩნდება კონტაქტები, ზარის შედეგი და სამუშაო ისტორია.</p><button className="ds-btn ds-btn--primary" disabled={busy} onClick={() => void claimNext()}>შემდეგი ლიდი</button></div> : <>
+          <div className="calls-detail-header"><div className="calls-action-heading">
           <div className="calls-detail-heading"><h2>{lead.company}</h2>
             <div className="calls-context-peek"><span className={`calls-badge calls-badge--${tierTone(lead.tier)}`}>{lead.tier}</span><span className="calls-badge calls-badge--violet">{lead.segment}</span><span className="calls-badge">{entityNames[lead.entityType]}</span><span className="calls-badge">წყარო: {lead.sourceLabels.join(', ') || '—'}</span>{lead.views30d > 0 && <span className="calls-badge">ნახვა 30დ: {lead.views30d}</span>}{lead.sentCvs > 0 && <span className="calls-badge calls-badge--success">CV: {lead.sentCvs}</span>}{lead.paidInvoices > 0 && <span className="calls-badge calls-badge--success">გადახდილი: {lead.paidInvoices}</span>}{(lead.work?.attemptCount ?? 0) > 0 && <span className="calls-badge">მცდელობა #{lead.work?.attemptCount ?? 0}</span>}</div>
             <div className="calls-row-tags"><span className="calls-badge">{lead.priorityLabel}</span>{drafts.has(lead.employerKey) && <span className="calls-warning-text">შეუნახავი ცვლილებები</span>}</div></div>
-          {lead.work?.doNotContact && <p className="calls-alert">აღარ დავუკავშირდეთ — ზარი და შეტყობინება დაბლოკილია.</p>}
-          <div className="calls-contacts">{lead.contactChannel === 'none' && <p className="calls-warning">კონტაქტი არ არის მითითებული. ნახეთ ვაკანსიები ან საკონტაქტო ინფორმაციაში ჩაწერეთ ნაპოვნი ნომერი/ელფოსტა.</p>}{lead.work?.emailOutreachSentAt && <span className="calls-badge calls-badge--success">შეთავაზება გაგზავნილია</span>}{!lead.phones.length && <p className="calls-muted">ტელეფონის გარეშე</p>}{[...new Set([...lead.phones, lead.work?.extraPhone || ''].filter(Boolean))].map(phone => <div className="calls-phone" key={phone}><strong>{phone}</strong><div className="calls-toolbar">{lead.work?.doNotContact ? <button className="ds-btn ds-btn--primary" disabled>დარეკვა</button> : <a className="ds-btn ds-btn--primary" href={`tel:${phone.replace(/[^+\d]/g, '')}`}><Phone size={16} aria-hidden="true" />დარეკვა</a>}<button className="ds-btn ds-btn--secondary" onClick={() => void copyPhone(phone)}><Copy size={16} aria-hidden="true" />კოპირება</button>{!lead.work?.doNotContact && /^5\d{8}$/.test(normalizePhoneKey(phone)) && <a className="ds-btn ds-btn--ghost calls-whatsapp" href={`https://wa.me/995${normalizePhoneKey(phone)}`} target="_blank" rel="noopener noreferrer">WhatsApp</a>}</div></div>)}{[...new Set([...lead.emails, lead.work?.contactEmail || ''].filter(Boolean))].map(email => <div className="calls-email" key={email}>{lead.work?.doNotContact ? <span>{email}</span> : <><a href={`mailto:${email}`}>{email}</a><button type="button" className="ds-btn ds-btn--ghost" aria-label={`ელფოსტის კოპირება: ${email}`} onClick={() => void copyEmail(email)}><Copy size={16} aria-hidden="true" />კოპირება</button></>}</div>)}</div>
-          {!!lead.duplicatePhoneCompanies.length && <aside className="calls-warning"><strong>ეს ნომერი სხვა კომპანიასაც აქვს</strong><p>დაკავშირებამდე გადაამოწმეთ მათი ისტორია.</p><div className="calls-toolbar">{lead.duplicatePhoneCompanies.map(other => <button className="ds-btn ds-btn--secondary" key={`${other.employerKey}:${other.phone}`} onClick={() => void openLead(other.employerKey)}>{other.company} · {other.outcome || 'შედეგის გარეშე'} · {other.assignedActorLabel || 'თავისუფალი'} · {other.lastCallAt ? adminTime(other.lastCallAt) : 'ზარი არ დაფიქსირებულა'}{other.doNotContact ? ' · აღარ დავუკავშირდეთ' : ''} · ნახვა</button>)}</div></aside>}
           <div className="calls-claim">{!assigned(lead) ? <><span>თავისუფალი კომპანია</span><button className="ds-btn ds-btn--primary" disabled={busy} onClick={() => void mutate('claim')}>ვიწყებ მუშაობას</button></> : owned(lead, actor) ? <><strong>მუშაობთ თქვენ</strong><button className="ds-btn ds-btn--ghost" disabled={busy} onClick={() => void mutate('release')}>გათავისუფლება</button></> : <><strong>მუშაობს: {lead.work?.assignedActorLabel}</strong>{actor.role !== 'operator' && <button className="ds-btn ds-btn--secondary" disabled={busy} onClick={() => void mutate('claim', false, true)}>გადმოყვანა ჩემზე</button>}</>}</div>
+          </div>
+          {lead.work?.doNotContact && <p className="calls-alert">აღარ დავუკავშირდეთ — ზარი და შეტყობინება დაბლოკილია.</p>}
+          <div className="calls-contacts calls-call-strip">{lead.contactChannel === 'none' && <p className="calls-warning">კონტაქტი არ არის მითითებული. ნახეთ ვაკანსიები ან საკონტაქტო ინფორმაციაში ჩაწერეთ ნაპოვნი ნომერი/ელფოსტა.</p>}{lead.work?.emailOutreachSentAt && <span className="calls-badge calls-badge--success">შეთავაზება გაგზავნილია</span>}{!lead.phones.length && <p className="calls-muted">ტელეფონის გარეშე</p>}{[...new Set([...lead.phones, lead.work?.extraPhone || ''].filter(Boolean))].map(phone => <div className="calls-phone" key={phone}><strong>{phone}</strong><div className="calls-toolbar">{lead.work?.doNotContact ? <button className="ds-btn ds-btn--primary" disabled>დარეკვა</button> : <a className="ds-btn ds-btn--primary" href={`tel:${phone.replace(/[^+\d]/g, '')}`}><Phone size={16} aria-hidden="true" />დარეკვა</a>}<button className="ds-btn ds-btn--secondary" onClick={() => void copyPhone(phone)}><Copy size={16} aria-hidden="true" />კოპირება</button>{!lead.work?.doNotContact && /^5\d{8}$/.test(normalizePhoneKey(phone)) && <a className="ds-btn ds-btn--ghost calls-whatsapp" href={`https://wa.me/995${normalizePhoneKey(phone)}`} target="_blank" rel="noopener noreferrer">WhatsApp</a>}</div></div>)}{[...new Set([...lead.emails, lead.work?.contactEmail || ''].filter(Boolean))].map(email => <div className="calls-email" key={email}>{lead.work?.doNotContact ? <span>{email}</span> : <><a href={`mailto:${email}`}>{email}</a><button type="button" className="ds-btn ds-btn--ghost" aria-label={`ელფოსტის კოპირება: ${email}`} onClick={() => void copyEmail(email)}><Copy size={16} aria-hidden="true" />კოპირება</button></>}</div>)}</div>
+          </div>
+          <div className="calls-detail-scroll">
+          {!!lead.duplicatePhoneCompanies.length && <aside className="calls-warning"><strong>ეს ნომერი სხვა კომპანიასაც აქვს</strong><p>დაკავშირებამდე გადაამოწმეთ მათი ისტორია.</p><div className="calls-toolbar">{lead.duplicatePhoneCompanies.map(other => <button className="ds-btn ds-btn--secondary" key={`${other.employerKey}:${other.phone}`} onClick={() => void openLead(other.employerKey)}>{other.company} · {other.outcome || 'შედეგის გარეშე'} · {other.assignedActorLabel || 'თავისუფალი'} · {other.lastCallAt ? adminTime(other.lastCallAt) : 'ზარი არ დაფიქსირებულა'}{other.doNotContact ? ' · აღარ დავუკავშირდეთ' : ''} · ნახვა</button>)}</div></aside>}
+
           {readOnly && <p className="calls-muted">ჩანაწერი მხოლოდ სანახავადაა ხელმისაწვდომი.</p>}
-          <form ref={formRef} className="calls-work-form" onSubmit={(event: SyntheticEvent<HTMLFormElement>) => { event.preventDefault(); void mutate('save'); }}>
+          <div className="calls-detail-grid">
+          <form id="calls-outcome-form" ref={formRef} className="calls-work-form" onSubmit={(event: SyntheticEvent<HTMLFormElement>) => { event.preventDefault(); void mutate('save'); }}>
             <fieldset disabled={busy || readOnly}><legend>ზარის შედეგი</legend><div className="calls-outcomes">{CALL_OUTCOMES.map(outcome => <button type="button" key={outcome} className={`calls-tone-${outcomeTone(outcome)}`} aria-pressed={draft.outcome === outcome} onClick={() => updateDraft({ outcome, ...(!draft.followupAt && (outcome === 'არ უპასუხა' || outcome === 'გადასარეკია') ? { followupAt: outcome === 'არ უპასუხა' ? suggestNoAnswerFollowup() : defaultFollowup() } : {}) })}>{outcome}</button>)}</div>
               {draft.outcome === 'უარი' && <div className="calls-field"><span id="calls-rejection-label">უარის მიზეზი</span><div className="calls-chips" aria-labelledby="calls-rejection-label">{CALL_REJECTION_REASONS.map(reason => <button type="button" key={reason} aria-pressed={draft.rejectionReason === reason} onClick={() => updateDraft({ rejectionReason: draft.rejectionReason === reason ? '' : reason })}>{reason}</button>)}</div></div>}
-              {!closed ? <>
+              <div className="calls-next-actions">
+              {!closed ? <div className="calls-followup">
                 <div className="calls-field"><label htmlFor="calls-followup">გადარეკვის დრო</label><small id="calls-followup-hint">(თბილისის დროით)</small><input id="calls-followup" aria-describedby="calls-followup-hint" type="datetime-local" value={draft.followupAt} onChange={event => updateDraft({ followupAt: event.target.value })} /></div>
                 <div className="calls-chips">{[{ label: '+1 სთ', value: () => isoToTbilisiLocalInput(new Date(Date.now() + 3600000).toISOString()) }, { label: 'დღეს 18:00', value: () => atHour(0, 18) }, { label: 'ხვალ 10:00', value: () => atHour(1, 10) }, { label: 'ზეგ 10:00', value: () => atHour(2, 10) }, { label: 'გასუფთავება', value: () => '' }].map(preset => <button type="button" key={preset.label} onClick={() => updateDraft({ followupAt: preset.value() })}>{preset.label}</button>)}</div>
-              </> : draft.followupAt && <p className="calls-muted"><small>შენახვისას დაგეგმილი გადარეკვა გაუქმდება.</small></p>}
+              </div> : draft.followupAt && <p className="calls-muted"><small>შენახვისას დაგეგმილი გადარეკვა გაუქმდება.</small></p>}
               <div className="calls-field"><label htmlFor="calls-next-step">შემდეგი ნაბიჯი</label><input id="calls-next-step" value={draft.nextStep} maxLength={2000} placeholder="მაგ. პრეზენტაციის გაგზავნა" onChange={event => updateDraft({ nextStep: event.target.value })} /></div>
+              </div>
               <div className="calls-field"><label htmlFor="calls-note">შენიშვნა</label><textarea id="calls-note" rows={3} value={draft.note} maxLength={10000} onChange={event => updateDraft({ note: event.target.value })} placeholder="ზარის მნიშვნელოვანი დეტალები" /></div>
               <details className="calls-contact-details" key={lead.employerKey}>
                 <summary>{draft.contactName || draft.extraPhone || draft.contactEmail ? `საკონტაქტო პირი: ${[draft.contactName, draft.contactRole && `(${draft.contactRole})`, draft.extraPhone, draft.contactEmail].filter(Boolean).join(' · ')}` : '+ საკონტაქტო ინფორმაცია'}</summary>
@@ -315,13 +391,17 @@ export function CallsWorkspace({ initialActor }: { initialActor: CallActor }) {
                 </div>
               </details>
               <button type="button" className="calls-urgent" aria-pressed={draft.isUrgent} onClick={() => updateDraft({ isUrgent: !draft.isUrgent })}>სასწრაფოდ ეძებს{draft.isUrgent ? ' ✓' : ''}</button>
-              <div className="calls-save"><button className="ds-btn ds-btn--primary" type="submit" disabled={busy || readOnly}>{busy ? 'ინახება…' : 'შენახვა'}</button><button className="ds-btn ds-btn--secondary" type="button" disabled={busy || readOnly} onClick={() => void mutate('save', true)}>შენახვა და შემდეგი</button></div>
-              {!assigned(lead) && <small className="calls-muted">შენახვისას კომპანია ავტომატურად გადმოვა თქვენზე.</small>}
             </fieldset>
           </form>
+          <aside className="calls-context-column">
+          <details className="calls-disclosure" key={lead.employerKey} open={!isMobile}><summary>ვაკანსიები ({lead.activeJobsCount} აქტიური / {lead.totalJobsCount} სულ)</summary>{lead.activeJobsCount === 0 && <p className="calls-warning">ყველა ვაკანსია დახურულია. სამუშაო ისტორია შენარჩუნებულია.</p>}{lead.vacancies.map(vacancy => <article className="calls-history-item" key={vacancy.id}><h3><a href={vacancy.url} target="_blank" rel="noopener noreferrer">{vacancy.title}</a></h3><span className="calls-badge">{vacancy.active ? 'აქტიური' : 'დახურული'}</span><dl><dt>გამოქვეყნდა</dt><dd>{vacancy.datePosted ? adminDate(vacancy.datePosted) : '—'}</dd><dt>JOBX-ზე დაემატა</dt><dd>{vacancy.publishedAt ? adminDate(vacancy.publishedAt) : '—'}</dd><dt>ვადა</dt><dd>{vacancy.deadline ? adminDate(vacancy.deadline) : '—'}</dd><dt>ქალაქი / წყარო</dt><dd>{vacancy.city || '—'} / {vacancy.source}</dd></dl></article>)}</details>
           {queue?.settings.callScriptHint && <details className="calls-disclosure"><summary>ზარის მინიშნება</summary><p className="calls-preserve">{queue.settings.callScriptHint}</p></details>}
-          <details className="calls-disclosure"><summary>ვაკანსიები ({lead.activeJobsCount} აქტიური / {lead.totalJobsCount} სულ)</summary>{lead.activeJobsCount === 0 && <p className="calls-warning">ყველა ვაკანსია დახურულია. სამუშაო ისტორია შენარჩუნებულია.</p>}{lead.vacancies.map(vacancy => <article className="calls-history-item" key={vacancy.id}><h3><a href={vacancy.url} target="_blank" rel="noopener noreferrer">{vacancy.title}</a></h3><span className="calls-badge">{vacancy.active ? 'აქტიური' : 'დახურული'}</span><dl><dt>გამოქვეყნდა</dt><dd>{vacancy.datePosted ? adminDate(vacancy.datePosted) : '—'}</dd><dt>JOBX-ზე დაემატა</dt><dd>{vacancy.publishedAt ? adminDate(vacancy.publishedAt) : '—'}</dd><dt>ვადა</dt><dd>{vacancy.deadline ? adminDate(vacancy.deadline) : '—'}</dd><dt>ქალაქი / წყარო</dt><dd>{vacancy.city || '—'} / {vacancy.source}</dd></dl></article>)}</details>
           <details className="calls-disclosure"><summary>ზარების ისტორია ({lead.events.length})</summary>{!lead.events.length && <p className="calls-muted">ისტორია ჯერ არ არის.</p>}{[...lead.events].sort((a, b) => Date.parse(b.createdAt) - Date.parse(a.createdAt)).map(event => <article className="calls-history-item" key={event.id}><small>{adminTime(event.createdAt)} · {event.actorName}</small><h3>{eventNames[event.eventType]}</h3>{event.outcome && <p>{event.outcome}{event.rejectionReason && ` · ${event.rejectionReason}`}</p>}{event.followupAt && <p>გადარეკვა: {adminTime(event.followupAt)}</p>}{event.nextStep && <p>შემდეგი ნაბიჯი: {event.nextStep}</p>}{event.note && <p className="calls-preserve">{event.note}</p>}</article>)}</details>
+          </aside></div></div>
+              <div className="calls-save"><button className="ds-btn ds-btn--primary" type="submit" form="calls-outcome-form" disabled={busy || readOnly}>{busy ? 'ინახება…' : 'შენახვა'}</button><button className="ds-btn ds-btn--secondary" type="button" disabled={busy || readOnly} onClick={() => void mutate('save', true)}>შენახვა და შემდეგი</button>
+              {!assigned(lead) && <small className="calls-muted">შენახვისას კომპანია ავტომატურად გადმოვა თქვენზე.</small>}
+              {notice && <span className="calls-muted">{notice}</span>}
+              </div>
         </>}
       </section>
     </div>

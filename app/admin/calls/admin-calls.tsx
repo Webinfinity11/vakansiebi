@@ -25,6 +25,17 @@ import {
 } from '@/lib/call-center';
 import './admin-calls.css';
 
+const PAGE_SIZE = 100;
+function Pagination({ total, page, onPage }: { total: number; page: number; onPage: (page: number) => void }) {
+  const totalPages = Math.ceil(total / PAGE_SIZE);
+  if (total <= PAGE_SIZE) return null;
+  return <nav className="ac-pagination" aria-label="გვერდები">
+    <button type="button" disabled={page === 0} onClick={() => onPage(page - 1)}>წინა</button>
+    <span>გვერდი {page + 1} / {totalPages} ({page * PAGE_SIZE + 1}–{Math.min((page + 1) * PAGE_SIZE, total)} / {total})</span>
+    <button type="button" disabled={page >= totalPages - 1} onClick={() => onPage(page + 1)}>შემდეგი</button>
+  </nav>;
+}
+
 type Mutation = (body: Record<string, unknown>) => Promise<boolean>;
 const emailSegmentNames: Record<CallEmailSegment, string> = {
   hot_email: 'ცხელი / მაღალი (50+)', warm_cv_email: 'თბილი და CV', email_only: 'მხოლოდ ელფოსტით',
@@ -183,6 +194,16 @@ export function AdminCalls() {
   const [source, setSource] = useState('all');
   const [heat, setHeat] = useState('all');
   const [emailFilters, setEmailFilters] = useState({ source: 'all', dateFilter: 'all', entityType: 'all', tier: 'all', emailStatus: 'unsent' });
+  const [page, setPage] = useState(0);
+  const [emailPage, setEmailPage] = useState(0);
+  const filterKey = JSON.stringify([tab, search, status, owner, channel, entity, date, source, heat, emailSegment, emailSearch, emailFilters]);
+  const [previousFilterKey, setPreviousFilterKey] = useState(filterKey);
+  if (previousFilterKey !== filterKey) {
+    setPreviousFilterKey(filterKey); setPage(0); setEmailPage(0);
+  }
+  const activeLeadFilters = [search.trim(), ...[status, owner, channel, entity, date, source, heat].map(value => value !== 'all')].filter(Boolean).length;
+  const activeEmailFilters = [emailSearch.trim(), emailSegment !== 'all_eligible', emailFilters.emailStatus !== 'unsent', ...[emailFilters.source, emailFilters.dateFilter, emailFilters.entityType, emailFilters.tier].map(value => value !== 'all')].filter(Boolean).length;
+
   const emailQuery = new URLSearchParams({ segment: emailSegment, ...emailFilters }).toString();
   const changeEmailFilter = (key: keyof typeof emailFilters, value: string) => {
     setEmailFilters(previous => ({ ...previous, [key]: value }));
@@ -312,15 +333,16 @@ export function AdminCalls() {
       && (source === 'all' || lead.sourceLabels.includes(source));
   }) ?? [];
   const emailRows = emailsData?.rows.filter(row => emailRowMatchesQuery(row, emailSearch)) ?? [];
+  const safePage = Math.min(page, Math.max(0, Math.ceil(leads.length / PAGE_SIZE) - 1));
+  const safeEmailPage = Math.min(emailPage, Math.max(0, Math.ceil(emailRows.length / PAGE_SIZE) - 1));
   const emailCsvParams = new URLSearchParams(emailQuery);
   if (emailSearch.trim()) emailCsvParams.set('q', emailSearch.trim());
   emailCsvParams.set('format', 'csv');
   const sourceOptions = Object.fromEntries(['all', ...new Set(data?.leads.flatMap(lead => lead.sourceLabels) ?? [])].map(value => [value, value === 'all' ? 'ყველა' : value]));
   const unsentKeys = [...new Set(emailRows.filter(row => !row.emailOutreachSentAt).map(row => row.employerKey))];
   return <div className="admin-calls ac-stack" aria-busy={busy}>
-    <section className="ac-card ac-stack" aria-label="საერთო სამუშაო ბმული">
+    <section className="ac-card ac-link-banner" aria-label="საერთო სამუშაო ბმული">
       <h2>საერთო სამუშაო ბმული</h2><a className="ac-url" href="/calls" target="_blank" rel="noreferrer">{url}</a>
-      <p className="ac-muted">ყველა ოპერატორი შედის ამ ერთ საერთო ბმულზე საკუთარი მომხმარებლითა და პაროლით.</p>
       <div className="ac-inline"><button type="button" onClick={() => void copy(url, 'link')}>{copied === 'link' ? 'დაკოპირდა' : 'ბმულის კოპირება'}</button><a href="/calls" target="_blank" rel="noreferrer">ზარების რიგის გახსნა ↗</a></div>
     </section>
     <div className="ac-inline ac-between"><span className="ac-muted">{data ? `განახლდა: ${adminTime(data.generatedAt)}` : 'მონაცემების ჩატვირთვა'}</span><button type="button" disabled={busy} onClick={() => void reload()}>განახლება</button></div>
@@ -379,9 +401,11 @@ export function AdminCalls() {
           <label>სამუშაო სტატუსი<select value={status} onChange={event => setStatus(event.target.value)}><option value="all">ყველა</option><option value="new">დასარეკები</option><option value="working">მუშაობაში</option><option value="today">დღეს გადასარეკი</option><option value="tomorrow">ხვალ გადასარეკი</option><option value="closed">დასრულებული</option><option value="won">შეკვეთა / დათანხმდა</option></select></label>
           <label>ოპერატორი<select value={owner} onChange={event => setOwner(event.target.value)}><option value="all">ყველა</option><option value="free">თავისუფალი</option><option value="admin">ადმინი</option>{data.operators.map(operator => <option key={operator.id} value={operator.id}>{operator.displayName}{!operator.enabled ? ' (გათიშულია)' : ''}</option>)}</select></label>
         </div>
+        {activeLeadFilters > 0 && <button className="ac-clear-filters" type="button" onClick={() => { setSearch(''); setStatus('all'); setOwner('all'); setChannel('all'); setEntity('all'); setDate('all'); setSource('all'); setHeat('all'); }}>ფილტრების გასუფთავება ({activeLeadFilters})</button>}
         <p className="ac-muted">ნაპოვნია: {leads.length}</p>
         {!leads.length && <p>არჩეული ფილტრებით ლიდები ვერ მოიძებნა.</p>}
-        {leads.map(lead => <LeadRow key={`${lead.employerKey}:${lead.work?.version ?? 0}`} lead={lead} operators={data.operators} busy={busy} mutate={mutate} />)}
+        {leads.slice(safePage * PAGE_SIZE, (safePage + 1) * PAGE_SIZE).map(lead => <LeadRow key={`${lead.employerKey}:${lead.work?.version ?? 0}`} lead={lead} operators={data.operators} busy={busy} mutate={mutate} />)}
+        <Pagination total={leads.length} page={safePage} onPage={setPage} />
       </section>
       {tab === 'emails' && <section className="ac-stack" aria-label="ელფოსტები და ექსპორტი" aria-busy={!emailsData && !emailError}>
         <div className="ac-inline" aria-label="ელფოსტების სეგმენტები">
@@ -396,6 +420,7 @@ export function AdminCalls() {
           <label>სიცხე<select value={emailFilters.tier} onChange={event => changeEmailFilter('tier', event.target.value)}><Options values={tiers} /></select></label>
           <label>გაგზავნის სტატუსი<select value={emailFilters.emailStatus} onChange={event => changeEmailFilter('emailStatus', event.target.value)}><Options values={{ unsent: 'გაუგზავნელი', sent: 'გაგზავნილი', all: 'ყველა' }} /></select></label>
         </div>
+        {activeEmailFilters > 0 && <button className="ac-clear-filters" type="button" onClick={() => { setEmailSearch(''); setEmailSegment('all_eligible'); setEmailFilters({ source: 'all', dateFilter: 'all', entityType: 'all', tier: 'all', emailStatus: 'unsent' }); setEmailReload(value => value + 1); setEmailsData(null); setEmailError(''); setCopied(''); }}>ფილტრების გასუფთავება ({activeEmailFilters})</button>}
         {emailError && <p className="ac-feedback ac-error" role="alert">{emailError}</p>}
         {!emailsData && !emailError && <output>ელფოსტები იტვირთება…</output>}
         {emailsData && <p className="ac-muted">ავტომატურად გამორიცხულია „აღარ დავუკავშირდეთ“ და „უარი“ ({emailsData.excludedDncOrRejected}), ასევე დაბლოკილი/ამოღებული კომპანიები ({emailsData.excludedSuppressed}); ელფოსტები დედუპლიცირებულია.</p>}
@@ -407,15 +432,14 @@ export function AdminCalls() {
           <button type="button" disabled={!emailRows.length} onClick={() => void copy([...new Set(emailRows.map(row => row.email.trim().toLowerCase()))].join('\n'), 'emails')}>ელფოსტების კოპირება</button>
           <output className="ac-live">{copied === 'emails' ? 'დაკოპირდა' : ''}</output>
         </div>
-        <p className="ac-muted">CSV შეიცავს ზუსტად ნაჩვენებ სიას (სეგმენტი, ფილტრები და ძებნა); სისტემა წერილებს ავტომატურად არ აგზავნის.</p>
-        <button type="button" disabled={busy || !unsentKeys.length} onClick={() => void markEmails(unsentKeys, true)}>ნაჩვენები გაუგზავნელების აღრიცხვა — შეთავაზება გაგზავნილია ({unsentKeys.length})</button>
-        {emailsData && <output>ნაჩვენებია: {emailRows.length}</output>}
+        <p className="ac-muted">CSV შეიცავს სრულ გაფილტრულ სიას (სეგმენტი, ფილტრები და ძებნა); სისტემა წერილებს ავტომატურად არ აგზავნის.</p>
+        <button type="button" disabled={busy || !unsentKeys.length} onClick={() => void markEmails(unsentKeys, true)}>გაფილტრული გაუგზავნელების აღრიცხვა — შეთავაზება გაგზავნილია ({unsentKeys.length})</button>
+        {emailsData && <output>ნაპოვნია: {emailRows.length}</output>}
         {emailsData && !emailRows.length && <p>არჩეული ფილტრებით ელფოსტები ვერ მოიძებნა.</p>}
-        <ul className="ac-email-list">{emailRows.map(row => <li className="ac-card ac-email-row" key={row.email}>
+        <ul className="ac-email-list">{emailRows.slice(safeEmailPage * PAGE_SIZE, (safeEmailPage + 1) * PAGE_SIZE).map(row => <li className="ac-card ac-email-row" key={row.email}>
           <div className="ac-stack">
             <div className="ac-inline"><span className={`ac-badge ${tierClass(row.tier)}`}>{row.tier}</span><span className="ac-badge ac-violet">{entityNames[row.entityType]}</span></div>
             <span className={`ac-badge ${row.emailOutreachSentAt ? 'ac-success' : 'ac-warning'}`}>{row.emailOutreachSentAt ? `გაგზავნილია · ${adminTime(row.emailOutreachSentAt)} · ${row.emailOutreachSentBy}` : 'გაუგზავნელი'}</span>
-            <button type="button" disabled={busy} aria-label={`${row.company}: ${row.emailOutreachSentAt ? 'გაგზავნის მონიშვნის მოხსნა' : 'შეთავაზება გაგზავნილია'}`} onClick={() => void markEmails([row.employerKey], !row.emailOutreachSentAt)}>{row.emailOutreachSentAt ? 'მოხსნა' : 'გაგზავნილია'}</button>
             <strong className="ac-email-address">{row.email}</strong><p>{row.company}</p></div>
           <div className="ac-lead-meta ac-muted">
             {(row.contactName || row.contactRole) && <p>საკონტაქტო: {[row.contactName, row.contactRole].filter(Boolean).join(' · ')}</p>}
@@ -425,7 +449,9 @@ export function AdminCalls() {
             {row.sources.length > 0 && <p>წყარო: {row.sources.join(', ')}</p>}
             {row.sentCvs > 0 && <p>CV: {row.sentCvs}</p>}
           </div>
+            <button type="button" disabled={busy} aria-label={`${row.company}: ${row.emailOutreachSentAt ? 'გაგზავნის მონიშვნის მოხსნა' : 'შეთავაზება გაგზავნილია'}`} onClick={() => void markEmails([row.employerKey], !row.emailOutreachSentAt)}>{row.emailOutreachSentAt ? 'მოხსნა' : 'გაგზავნილია'}</button>
         </li>)}</ul>
+        <Pagination total={emailRows.length} page={safeEmailPage} onPage={setEmailPage} />
       </section>}
       <section hidden={tab !== 'settings'} className="ac-stack" aria-label="პარამეტრები და ისტორია">
         <Settings key={data.settings.version} settings={data.settings} busy={busy} mutate={mutate} />
