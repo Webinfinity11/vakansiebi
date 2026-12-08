@@ -2,6 +2,7 @@
 import { NotificationSettings } from "./notification-settings";
 import { ProfileBranding } from "./profile-branding";
 import { ProfileLogo } from "./profile-logo";
+import { SiteBadge } from "./site-badge";
 import { useCallback, useEffect, useRef, useState, type SubmitEvent } from "react";
 import Link from "next/link";
 import {
@@ -1165,6 +1166,9 @@ export function CompanyPortal({
               </form>
             ) : (
               <span className="ds-skeleton ds-skeleton--title" />
+            )}
+            {typeof profile?.publicPath === "string" && (
+              <SiteBadge publicPath={profile.publicPath} />
             )}
           </>
         )}

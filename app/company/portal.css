@@ -4516,3 +4516,40 @@ fieldset.cp-fields {
   border: 0; border-radius: var(--cp-radius-sm); background: none; color: var(--cp-ink-3); cursor: pointer;
 }
 .cp-password-toggle:hover { color: var(--cp-ink); background: var(--cp-hover); }
+
+/* Site badge: the preview sits on the colour it is made for. */
+.cp-site-badge {
+  margin-top: 32px;
+}
+.cp-site-badge-preview {
+  display: flex;
+  padding: 20px;
+  border: 1px solid var(--cp-line);
+  border-radius: var(--cp-radius);
+  background: #f5f7fc;
+}
+.cp-site-badge-preview.is-dark {
+  background: #1b2440;
+}
+.cp-site-badge-preview img {
+  display: block;
+  max-width: 100%;
+  height: auto;
+}
+.cp-site-badge-choice {
+  display: flex;
+  gap: 8px;
+}
+.cp-site-badge-choice [aria-pressed='true'] {
+  border-color: var(--cp-ink);
+  font-weight: 600;
+}
+.cp-site-badge textarea {
+  width: 100%;
+  padding: 10px 12px;
+  border: 1px solid var(--cp-line);
+  border-radius: 8px;
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: 12px;
+  resize: vertical;
+}
