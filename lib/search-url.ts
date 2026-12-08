@@ -27,6 +27,9 @@ const cityAliases: Record<string, string> = {
   qazbegi: 'ყაზბეგი',
   zestaponi: 'ზესტაფონი',
   qobuleti: 'ქობულეთი',
+  tskaltubo: 'წყალტუბო',
+  tsqaltubo: 'წყალტუბო',
+  tskhaltubo: 'წყალტუბო',
 };
 
 // Old bookmarks and stored landing counts must keep resolving after a spelling fix.

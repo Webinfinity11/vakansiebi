@@ -38,6 +38,10 @@ const centres: Record<(typeof cities)[number], [number, number]> = {
   სამტრედია: [42.1537, 42.3517],
   ხელვაჩაური: [41.5856, 41.669],
   ახალქალაქი: [41.4053, 43.4862],
+  საჩხერე: [42.3453, 43.4189],
+  მარტვილი: [42.4143, 42.3785],
+  წყალტუბო: [42.3264, 42.5978],
+  ხარაგაული: [42.0214, 43.1983],
 };
 /** A listed city's approximate centre as [lat, lng], or undefined for any other place. */
 export function cityCentre(city: string): [number, number] | undefined {

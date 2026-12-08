@@ -38,6 +38,11 @@ export const cities = [
   'სამტრედია',
   'ხელვაჩაური',
   'ახალქალაქი',
+  // Imereti and Samegrelo towns with ten or more vacancies (production, 2026-12-08).
+  'საჩხერე',
+  'მარტვილი',
+  'წყალტუბო',
+  'ხარაგაული',
 ] as const;
 /** The option meaning "a city that is not in the list above", never a literal city name. */
 export const otherCity = 'სხვა';
