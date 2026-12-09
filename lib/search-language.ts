@@ -105,6 +105,32 @@ const roles = [
   ['მებაღე', 'gardener', 'садовник'],
   // Added 2026-09-27: each has enough live vacancies for a page of its own.
   ['მცხობელ', 'მცხობელი', 'baker', 'пекарь'],
+  // Added 2026-12-09 from Search Console ("შემფუთველის ვაკანსია", 410 impressions).
+  [
+    'შემფუთველ',
+    'შემფუთველი',
+    'დამფასოებელ',
+    'დამფასოებელი',
+    'შეფუთვ',
+    'დაფასოებ',
+    'packer',
+    'упаковщик',
+  ],
+  /* "c კატეგორიის მძღოლი ვაკანსია" (371 impressions). Trucks need a C or CE
+     licence, so the page names the licence; matched as written phrases, never
+     "სატვირთო" alone (mechanics, freight specialists). */
+  [
+    'სატვირთოს მძღოლ',
+    'სატვირთოს მძღოლი',
+    'c კატეგორ',
+    'ce კატეგორ',
+    'სატვირთო ავტომობილის მძღოლ',
+    'სატვირთო მანქანის მძღოლ',
+    'ტრაილერის მძღოლ',
+    'ფურის მძღოლ',
+    'truck driver',
+    'водитель грузовика',
+  ],
   ['მერჩენდაიზერ', 'მერჩენდაიზერი', 'merchandiser', 'мерчендайзер'],
   [
     'პროექტის მენეჯერ',
@@ -153,7 +179,8 @@ const workplaces = [
     'салон красоты',
   ],
 ];
-const workplaceGenitive: Record<string, string> = {
+const writtenGenitive: Record<string, string> = {
+  'სატვირთოს მძღოლი': 'C კატეგორიის მძღოლის',
   რესტორანი: 'რესტორნის',
   სასტუმრო: 'სასტუმროს',
   მაღაზია: 'მაღაზიის',
@@ -185,7 +212,7 @@ const vocabularyEntry = (group: string[]) => {
   return {
     stem,
     label,
-    genitive: workplaceGenitive[label] ?? genitiveOf(label),
+    genitive: writtenGenitive[label] ?? genitiveOf(label),
   };
 };
 export const roleVocabulary = roles.map(vocabularyEntry);
@@ -334,24 +361,21 @@ function aliasFor(forms: string[]) {
   );
 }
 export function searchMatchGroups(query: string): SearchGroup[] {
-  // Keep this reviewed compound occupation together. Splitting it would lose
-  // its title-only scope and would not reach the English/Russian equivalents.
+  // Keep these reviewed compound occupations together. Splitting them would
+  // lose their title-only scope and would not reach their other phrasings.
   const phrase = query
     .normalize('NFKC')
     .trim()
     .toLowerCase()
     .replace(/\s+/g, ' ');
-  const dishwasher = roles.find((group) => group[0] === 'ჭურჭლის მრეცხავ')!;
-  if (
-    phrase.startsWith(dishwasher[0]) &&
-    /^ჭურჭლის მრეცხავ(ი|ის|ები|ების|ს)?$/.test(phrase)
-  )
-    return [
-      {
-        own: [dishwasher[0]],
-        all: withoutCoveredTerms(dishwasher, [dishwasher[0]]),
-      },
-    ];
+  for (const stem of ['ჭურჭლის მრეცხავ', 'სატვირთოს მძღოლ']) {
+    const compound = roles.find((group) => group[0] === stem)!;
+    if (
+      phrase.startsWith(stem) &&
+      /^(ი|ის|ები|ების|ს)?$/.test(phrase.slice(stem.length))
+    )
+      return [{ own: [stem], all: withoutCoveredTerms(compound, [stem]) }];
+  }
   // Explicit lists of reviewed occupations match either role; ordinary phrases stay AND.
   const choices = query.split(',').map((part) => part.trim().toLowerCase());
   if (

@@ -743,6 +743,8 @@ export const englishUi: Readonly<Record<string, string>> = {
   მასაჟისტი: 'Massage therapist',
   მებაღე: 'Gardener',
   მცხობელი: 'Baker',
+  შემფუთველი: 'Packer',
+  'სატვირთოს მძღოლი': 'Truck driver (C category)',
   რესტორანი: 'Restaurant and cafe',
   სასტუმრო: 'Hotel',
   მაღაზია: 'Shop and supermarket',
