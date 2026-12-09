@@ -45,7 +45,9 @@ type Window = (typeof windows)[number]['period'];
 /* One curve at a time, always in the brand blue; the readout greys the others. */
 const measures = [
   { key: 'view', name: 'ვაკანსიის ნახვა', short: 'ნახვა' },
-  { key: 'contact', name: 'დამსაქმებელთან კონტაქტი', short: 'კონტაქტი' },
+  { key: 'call', name: 'დარეკვა', short: 'ზარი' },
+  { key: 'mail', name: 'ელფოსტაზე დაჭერა', short: 'ელფოსტა' },
+  { key: 'apply', name: 'განაცხადი კომპანიის საიტზე', short: 'საიტზე' },
   { key: 'outbound', name: 'წყაროს საიტზე გადასვლა', short: 'წყარო' },
   { key: 'search', name: 'სიტყვით ძებნა', short: 'ძებნა' },
 ] as const;
@@ -514,7 +516,7 @@ function Change({ current, previous }: { current: number; previous: number }) {
   );
 }
 
-type ChangeKey = keyof ComparisonMetrics | 'contact';
+type ChangeKey = keyof ComparisonMetrics | 'mail';
 /** The day a window ends on, from its exclusive end. */
 function lastDay(end: string) {
   const day = new Date(`${end.slice(0, 10)}T00:00:00Z`);
@@ -527,15 +529,15 @@ function days(from: string, to: string) {
   return first === last ? first : `${first} — ${last}`;
 }
 
-/* The headline answers three questions in order: how many read vacancies, how many of them
-   got in touch with an employer, and how they did it. Each number appears once; the four
-   headline counts are also the switch for the chart. */
+/* The headline answers two questions in order: how many read vacancies, and how many called,
+   wrote or applied, each way counted on its own. The headline counts are also the switch
+   for the chart. */
 function Overview({ data }: { data: AnalyticsSummary }) {
   const comparison = data.comparison?.available ? data.comparison : undefined;
   const change = (key: ChangeKey) => {
     if (!comparison) return null;
     const pick = (m: ComparisonMetrics) =>
-      key === 'contact' ? m.cv + m.apply + m.call + m.email : m[key];
+      key === 'mail' ? m.cv + m.email : m[key];
     return (
       <Change
         current={pick(comparison.current)}
@@ -728,15 +730,15 @@ function Activity({
   const { activity: points, unit, totals } = data;
   const [selected, setSelected] = useState<Measure['key']>('view');
   const totalOf = (key: Measure['key']) =>
-    key === 'contact'
-      ? totals.cv + totals.apply + totals.call + totals.email
-      : totals[key];
+    key === 'mail' ? totals.cv + totals.email : totals[key];
   const measure = measures.find((m) => m.key === selected)!;
   /* Contact and source are read against views: the share is what says whether the site
      does its job, more than either count alone. */
   const notes: Record<Measure['key'], string> = {
     view: 'გახსნილი ვაკანსიები',
-    contact: `ნახვების ${share(totalOf('contact'), totals.view)}`,
+    call: `ნახვების ${share(totals.call, totals.view)}`,
+    mail: `ნახვების ${share(totalOf('mail'), totals.view)}`,
+    apply: `ნახვების ${share(totals.apply, totals.view)}`,
     outbound: `ნახვების ${share(totals.outbound, totals.view)}`,
     search: `უშედეგო ${share(totals.search_empty, totals.search)}`,
   };
@@ -779,7 +781,7 @@ function Activity({
               {whole.format(totalOf(m.key))}
             </span>
             <span className="aa-tab-note">
-              {change(m.key === 'contact' ? 'contact' : m.key)}
+              {change(m.key)}
               <span>{notes[m.key]}</span>
             </span>
           </button>
