@@ -1,19 +1,19 @@
-import Link from "next/link";
-import { ContentPage } from "../../content-page";
-import { LocalBlock } from "../../local-text";
-import { contentMetadata } from "@/lib/content-seo";
-import { formatLari, fromGross, fromNet } from "@/lib/salary-calculator";
-import { currentYear } from "@/lib/seo-landing";
-import { SalaryCalculator } from "./salary-calculator";
+import Link from 'next/link';
+import { ContentPage } from '../../content-page';
+import { LocalBlock } from '../../local-text';
+import { contentMetadata } from '@/lib/content-seo';
+import { formatLari, fromGross, fromNet } from '@/lib/salary-calculator';
+import { currentYear } from '@/lib/seo-landing';
+import { SalaryCalculator } from './salary-calculator';
 
 /* "ხელფასი ხელზე" vs "დარიცხული" is the question behind most pay searches;
    a working calculator answers it and is the kind of page others link to.
    Rates and sources: docs/salary-calculator-sources.md. */
 export function generateMetadata() {
   return contentMetadata(
-    "/salaries/calculator",
+    '/salaries/calculator',
     `ხელფასის კალკულატორი ${currentYear()}: ხელზე მისაღები და დარიცხული`,
-    "გამოთვალე ხელზე მისაღები ხელფასი დარიცხულიდან ან პირიქით: 20% საშემოსავლო გადასახადი და 2% საპენსიო შენატანი, თანხების დაშლით.",
+    'გამოთვალე ხელზე მისაღები ხელფასი დარიცხულიდან ან პირიქით: 20% საშემოსავლო გადასახადი და 2% საპენსიო შენატანი, თანხების დაშლით.',
   );
 }
 
@@ -23,10 +23,10 @@ export default function SalaryCalculatorPage() {
   return (
     <ContentPage
       path="/salaries/calculator"
-      title={{ ka: "ხელფასის კალკულატორი", en: "Salary calculator" }}
+      title={{ ka: 'ხელფასის კალკულატორი', en: 'Salary calculator' }}
       intro={{
-        ka: "ჩაწერე დარიცხული ან ხელზე მისაღები თანხა და ნახე, რამდენი მიდის საშემოსავლო გადასახადზე და საპენსიო შენატანზე.",
-        en: "Enter the gross or take-home amount to see the income tax and pension contribution.",
+        ka: 'ჩაწერე დარიცხული ან ხელზე მისაღები თანხა და ნახე, რამდენი მიდის საშემოსავლო გადასახადზე და საპენსიო შენატანზე.',
+        en: 'Enter the gross or take-home amount to see the income tax and pension contribution.',
       }}
     >
       <SalaryCalculator />
@@ -76,8 +76,8 @@ export default function SalaryCalculatorPage() {
               არ აკლდება: დამსაქმებელი მას დამატებით იხდის.
             </p>
             <p>
-              ნახე, რა ხელფასებს წერენ დამსაქმებლები{" "}
-              <Link href="/salaries">პროფესიების მიხედვით</Link>, ან მოძებნე{" "}
+              ნახე, რა ხელფასებს წერენ დამსაქმებლები{' '}
+              <Link href="/salaries">პროფესიების მიხედვით</Link>, ან მოძებნე{' '}
               <Link href="/?paid=true">ვაკანსიები მითითებული ხელფასით</Link>.
             </p>
           </article>
@@ -117,7 +117,7 @@ export default function SalaryCalculatorPage() {
             <h2>Is the pay in a listing gross or take-home?</h2>
             <p>
               Employers write it both ways and often do not say which. If the
-              listing does not say, ask at the interview: a gross 1500 ₾ leaves{" "}
+              listing does not say, ask at the interview: a gross 1500 ₾ leaves{' '}
               {formatLari(fromGross(1500).net)} take-home, and to take home 1500
               ₾ the gross must be {formatLari(fromNet(1500).gross)}.
             </p>
@@ -127,8 +127,8 @@ export default function SalaryCalculatorPage() {
               out of your salary: the employer pays it on top.
             </p>
             <p>
-              See what employers offer{" "}
-              <Link href="/salaries">by profession</Link>, or browse{" "}
+              See what employers offer{' '}
+              <Link href="/salaries">by profession</Link>, or browse{' '}
               <Link href="/?paid=true">jobs with stated pay</Link>.
             </p>
           </article>

@@ -1034,3 +1034,9 @@ fieldset.salary-period {
   color: var(--ds-accent);
   text-decoration: underline;
 }
+ul.salary-directory-common {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 20px;
+  margin-bottom: var(--ds-space-6);
+}
