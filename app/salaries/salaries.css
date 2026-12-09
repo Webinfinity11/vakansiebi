@@ -994,49 +994,94 @@ fieldset.salary-period {
   }
 }
 
-/* All salary pages as plain links, grouped by category, below the explorer. */
+/* All salary pages as plain links, below the explorer: common jobs as chips, then a card
+   per category with its professions. */
 .salary-directory {
   margin-top: var(--ds-space-7);
 }
 .salary-directory h2 {
-  margin: 0 0 var(--ds-space-4, 16px);
+  margin: 0 0 var(--ds-space-4);
   color: var(--ds-ink);
   font-size: var(--ds-text-lg);
   font-weight: 700;
 }
-.salary-directory-groups {
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(min(100%, 220px), 1fr));
-  gap: var(--ds-space-5, 20px) var(--ds-space-6, 24px);
+.salary-directory-common {
+  margin-bottom: var(--ds-space-5);
 }
-.salary-directory h3 {
-  margin: 0 0 var(--ds-space-2, 8px);
-  font-size: var(--ds-text-md);
-  font-weight: 700;
+.salary-directory-common h3 {
+  margin: 0 0 var(--ds-space-3);
+  color: var(--ds-ink-3);
+  font-size: var(--ds-text-sm);
+  font-weight: 600;
 }
 .salary-directory ul {
-  display: grid;
-  gap: 6px;
   margin: 0;
   padding: 0;
   list-style: none;
 }
-.salary-directory a {
-  color: var(--ds-ink-2, var(--ds-ink));
-  font-size: var(--ds-text-sm);
-  text-decoration: none;
-}
-.salary-directory h3 a {
-  color: var(--ds-ink);
-  font-size: inherit;
-}
-.salary-directory a:hover {
-  color: var(--ds-accent);
-  text-decoration: underline;
-}
-ul.salary-directory-common {
+.salary-directory-common ul {
   display: flex;
   flex-wrap: wrap;
-  gap: 8px 20px;
-  margin-bottom: var(--ds-space-6);
+  gap: var(--ds-space-2);
+}
+.salary-directory-common .ds-chip {
+  text-decoration: none;
+}
+.salary-directory-common .ds-chip:hover {
+  color: var(--ds-accent);
+}
+/* Columns rather than a grid: the cards differ in height, and columns leave no holes. */
+.salary-directory-groups {
+  columns: 4 220px;
+  column-gap: var(--ds-space-3);
+}
+.salary-directory-card {
+  /* inline-block keeps the bottom margin from spilling into the top of the next column. */
+  display: inline-block;
+  width: 100%;
+  break-inside: avoid;
+  margin-bottom: var(--ds-space-3);
+  padding: var(--ds-space-3);
+  border: 1px solid var(--ds-line);
+  border-radius: var(--ds-radius-lg, 12px);
+  background: var(--ds-surface);
+}
+.salary-directory-category {
+  display: flex;
+  align-items: center;
+  gap: var(--ds-space-3);
+  color: var(--ds-ink);
+  text-decoration: none;
+}
+.salary-directory-category strong {
+  flex: 1;
+  min-width: 0;
+  font-size: var(--ds-text-md);
+  font-weight: 700;
+}
+.salary-directory-category > svg {
+  flex: none;
+  color: var(--ds-ink-3);
+}
+.salary-directory-category:hover strong {
+  color: var(--ds-accent);
+}
+.salary-directory-card ul {
+  display: grid;
+  gap: 2px;
+  margin-top: var(--ds-space-2);
+  padding-top: var(--ds-space-2);
+  border-top: 1px solid var(--ds-line);
+}
+.salary-directory-card li a {
+  display: block;
+  padding: 5px 0;
+  color: var(--ds-ink-2);
+  font-size: var(--ds-text-sm);
+  line-height: 1.45;
+  text-decoration: none;
+}
+.salary-directory-card li a:hover {
+  color: var(--ds-accent);
+  text-decoration: underline;
 }
