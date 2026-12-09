@@ -447,6 +447,26 @@
 }
 
 /* Phone: the map fills the screen; the list is a sheet pulled up from the bottom. */
+/* Wide screen: the title on the left, the two search boxes sharing the rest of the row,
+   and the filter chips on the row below, starting where the search boxes start. */
+@media (min-width: 901px) {
+  .job-map-bar {
+    display: grid;
+    grid-template-columns: max-content minmax(0, 1fr) minmax(0, 1fr);
+    gap: var(--ds-space-3) var(--ds-space-4);
+  }
+  .job-map-title {
+    grid-row: 1 / span 2;
+    align-self: center;
+  }
+  .job-map-search {
+    max-width: none;
+  }
+  .job-map-chips,
+  .job-map-location-note {
+    grid-column: 2 / -1;
+  }
+}
 @media (max-width: 900px) {
   .job-map-bar {
     padding: var(--ds-space-2) var(--ds-space-4);
