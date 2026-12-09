@@ -4,6 +4,7 @@ import { existsSync } from 'node:fs';
 import { join } from 'node:path';
 import { blogPosts, blogCoversReady, blogViewsLabel, type BlogPost } from '../lib/blog';
 import { blogRound202611 } from '../lib/blog-round-2026-11';
+import { blogRound202612 } from '../lib/blog-round-2026-12';
 import { editablePost, validateEditableArticle } from '../lib/blog-manual';
 
 const words = (post: BlogPost) =>
@@ -51,10 +52,11 @@ test('blog links point to public posts only', () => {
         );
 });
 
-test('November 2026 posts fit the editorial rules', () => {
-  const all = [...new Set([...blogRound202611, ...blogPosts])];
+test('November and December 2026 posts fit the editorial rules', () => {
+  const rounds = [...blogRound202612, ...blogRound202611];
+  const all = [...new Set([...rounds, ...blogPosts])];
   assert.equal(new Set(all.map((p) => p.slug)).size, all.length);
-  for (const post of blogRound202611) {
+  for (const post of rounds) {
     assert.ok(post.cover, `${post.slug}: cover planned`);
     const count = words(post);
     assert.ok(count >= 900 && count <= 1400, `${post.slug}: ${count} words`);
@@ -69,7 +71,7 @@ test('November 2026 posts fit the editorial rules', () => {
   }
   for (const slug of blogCoversReady)
     assert.ok(
-      blogRound202611.some((p) => p.slug === slug),
+      rounds.some((p) => p.slug === slug),
       slug,
     );
 });

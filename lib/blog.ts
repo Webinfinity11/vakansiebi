@@ -1,5 +1,6 @@
 import { blogGuides } from './blog-guides';
 import { blogRound202611 } from './blog-round-2026-11';
+import { blogRound202612 } from './blog-round-2026-12';
 
 export type BlogParagraph = {
   text: string;
@@ -43,7 +44,9 @@ export const blogCoversReady: ReadonlySet<string> = new Set<string>([
 
 /** Static article content; editorial research records stay in docs/. */
 export const blogPosts: readonly BlogPost[] = [
-  ...blogRound202611.filter((post) => blogCoversReady.has(post.slug)),
+  ...[...blogRound202612, ...blogRound202611].filter((post) =>
+    blogCoversReady.has(post.slug),
+  ),
   ...blogGuides,
   {
     slug: 'dghiuri-anazghaureba-ra-gadaamotsmo',
