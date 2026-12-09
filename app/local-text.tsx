@@ -1,7 +1,13 @@
 'use client';
+import type { ReactNode } from 'react';
 import { useUi } from './ui-language';
 export type LocalCopy = { ka: string; en: string };
 export function LocalText({ ka, en }: LocalCopy) {
+  return useUi().locale === 'en' ? en : ka;
+}
+
+/** The same choice for whole passages that carry links or other markup. */
+export function LocalBlock({ ka, en }: { ka: ReactNode; en: ReactNode }) {
   return useUi().locale === 'en' ? en : ka;
 }
 

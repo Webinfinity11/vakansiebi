@@ -1,8 +1,10 @@
 import Link from 'next/link';
 import { ContentPage } from '../content-page';
+import { LocalText } from '../local-text';
 import { contentMetadata } from '@/lib/content-seo';
 import { salaryPages } from '@/lib/server/salary-pages';
 import { SalaryExplorer } from './salary-explorer';
+import { SalaryDirectory } from './salary-directory';
 import { salaryIndexDescription, salaryUpdated } from '@/lib/salary-seo';
 import { currentYear } from '@/lib/seo-landing';
 
@@ -34,14 +36,20 @@ export default async function SalariesPage({
       }}
     >
       <p className="salary-calculator-link">
-        <Link href="/salaries/calculator">ხელფასის კალკულატორი</Link>: რამდენი
-        დაგრჩება ხელზე დარიცხულიდან.
+        <Link href="/salaries/calculator">
+          <LocalText ka="ხელფასის კალკულატორი" en="Salary calculator" />
+        </Link>
+        <LocalText
+          ka=": რამდენი დაგრჩება ხელზე დარიცხულიდან."
+          en=": how much of a gross salary you take home."
+        />
       </p>
       <SalaryExplorer
         key={initialPeriod}
         roles={roles}
         initialPeriod={initialPeriod}
       />
+      <SalaryDirectory roles={roles} />
     </ContentPage>
   );
 }

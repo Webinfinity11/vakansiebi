@@ -993,3 +993,44 @@ fieldset.salary-period {
     padding-inline: 16px;
   }
 }
+
+/* All salary pages as plain links, grouped by category, below the explorer. */
+.salary-directory {
+  margin-top: var(--ds-space-7);
+}
+.salary-directory h2 {
+  margin: 0 0 var(--ds-space-4, 16px);
+  color: var(--ds-ink);
+  font-size: var(--ds-text-lg);
+  font-weight: 700;
+}
+.salary-directory-groups {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 220px), 1fr));
+  gap: var(--ds-space-5, 20px) var(--ds-space-6, 24px);
+}
+.salary-directory h3 {
+  margin: 0 0 var(--ds-space-2, 8px);
+  font-size: var(--ds-text-md);
+  font-weight: 700;
+}
+.salary-directory ul {
+  display: grid;
+  gap: 6px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.salary-directory a {
+  color: var(--ds-ink-2, var(--ds-ink));
+  font-size: var(--ds-text-sm);
+  text-decoration: none;
+}
+.salary-directory h3 a {
+  color: var(--ds-ink);
+  font-size: inherit;
+}
+.salary-directory a:hover {
+  color: var(--ds-accent);
+  text-decoration: underline;
+}
