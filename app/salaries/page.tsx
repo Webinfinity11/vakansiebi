@@ -1,3 +1,4 @@
+import Link from 'next/link';
 import { ContentPage } from '../content-page';
 import { contentMetadata } from '@/lib/content-seo';
 import { salaryPages } from '@/lib/server/salary-pages';
@@ -32,6 +33,10 @@ export default async function SalariesPage({
         en: 'Compare pay stated in active listings. Choose a category or profession to see monthly or daily amounts.',
       }}
     >
+      <p className="salary-calculator-link">
+        <Link href="/salaries/calculator">ხელფასის კალკულატორი</Link>: რამდენი
+        დაგრჩება ხელზე დარიცხულიდან.
+      </p>
       <SalaryExplorer
         key={initialPeriod}
         roles={roles}

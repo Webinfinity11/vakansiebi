@@ -1,0 +1,137 @@
+.pay-calculator {
+  display: grid;
+  gap: var(--ds-space-4);
+  max-width: 640px;
+  padding: var(--ds-space-5);
+  border: 1px solid var(--ds-line);
+  border-radius: var(--ds-radius-lg);
+  background: var(--ds-surface);
+  color: var(--ds-ink);
+}
+.pay-calculator .salary-period {
+  flex-wrap: wrap;
+  justify-self: start;
+}
+.pay-calculator__fields {
+  display: grid;
+  gap: var(--ds-space-4);
+}
+.pay-calculator__amount {
+  display: grid;
+  gap: var(--ds-space-2);
+  font-size: var(--ds-text-md);
+  font-weight: 600;
+}
+.pay-calculator__amount small {
+  min-height: 1.2em;
+  font-weight: 400;
+  color: var(--ds-danger, #c0362c);
+}
+.pay-calculator__input {
+  position: relative;
+  max-width: 280px;
+}
+.pay-calculator__input .ds-input {
+  padding-right: 36px;
+  font-size: var(--ds-text-xl);
+  font-variant-numeric: tabular-nums;
+}
+.pay-calculator__input > span {
+  position: absolute;
+  right: 14px;
+  top: 50%;
+  transform: translateY(-50%);
+  color: var(--ds-ink-3);
+}
+.pay-calculator__check {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--ds-space-2);
+  font-size: var(--ds-text-md);
+  cursor: pointer;
+}
+.pay-calculator__check input {
+  width: 18px;
+  height: 18px;
+  margin-top: 2px;
+  accent-color: var(--ds-accent);
+}
+.pay-calculator__check small {
+  display: block;
+  color: var(--ds-ink-3);
+  font-size: var(--ds-text-sm);
+}
+.pay-calculator__result {
+  display: grid;
+  gap: 0;
+  margin: 0;
+  border-top: 1px solid var(--ds-line);
+}
+.pay-calculator__result > div {
+  display: flex;
+  justify-content: space-between;
+  gap: var(--ds-space-3);
+  padding: var(--ds-space-3) 0;
+  border-bottom: 1px solid var(--ds-line);
+  font-size: var(--ds-text-md);
+}
+.pay-calculator__result dt {
+  color: var(--ds-ink-2);
+}
+.pay-calculator__result dd {
+  margin: 0;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+.pay-calculator__result .pay-calculator__net {
+  border-bottom: 0;
+  font-size: var(--ds-text-xl);
+  font-weight: 700;
+}
+.pay-calculator__result .pay-calculator__net dt {
+  color: var(--ds-ink);
+}
+.pay-calculator__result .pay-calculator__net dd {
+  color: var(--ds-accent-ink, var(--ds-accent));
+}
+.pay-calculator__result p {
+  margin: var(--ds-space-2) 0 0;
+  color: var(--ds-ink-3);
+  font-size: var(--ds-text-sm);
+}
+.pay-guide {
+  max-width: 720px;
+  margin-top: var(--ds-space-6);
+}
+.pay-guide h2 {
+  margin: var(--ds-space-5) 0 var(--ds-space-2);
+  font-size: var(--ds-text-xl);
+}
+.pay-guide p,
+.pay-guide li {
+  color: var(--ds-ink-2);
+  line-height: 1.6;
+}
+.pay-guide table {
+  width: 100%;
+  border-collapse: collapse;
+  font-variant-numeric: tabular-nums;
+}
+.pay-guide th,
+.pay-guide td {
+  padding: var(--ds-space-2) var(--ds-space-3);
+  border-bottom: 1px solid var(--ds-line);
+  text-align: right;
+}
+.pay-guide th:first-child,
+.pay-guide td:first-child {
+  text-align: left;
+}
+@media (max-width: 560px) {
+  .pay-calculator {
+    padding: var(--ds-space-4);
+  }
+  .pay-calculator .salary-period button {
+    padding-inline: 12px;
+  }
+}

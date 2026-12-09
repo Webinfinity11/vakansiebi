@@ -25,6 +25,7 @@ export function pagesEntries() {
     '/terms',
     '/privacy',
     '/salaries',
+    '/salaries/calculator',
   ].flatMap((path) =>
     path === '/' || path === '/business'
       ? bilingualEntries(path)
