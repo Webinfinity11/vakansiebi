@@ -6,9 +6,12 @@ import { PublicHeader } from '../public-header';
 import { CvBuilder } from './cv-builder';
 import '../cv.css';
 
-const title = `CV-ის შექმნა უფასოდ: რეზიუმე ონლაინ – ${siteName}`;
+/* Searchers write the word as they say it: "სივის შექმნა", "სივის გაკეთება
+   უფასოდ" (GSC, 2026-12: ~900 impressions at position 9 and 1% CTR against
+   "CV-ის შექმნა"). The page itself keeps "CV" and "რეზიუმე". */
+const title = `სივის შექმნა უფასოდ: CV და რეზიუმე ქართულად – ${siteName}`;
 const description =
-  'რეზიუმეს შექმნა ონლაინ, უფასოდ: აირჩიე CV შაბლონი, შეავსე გამოცდილება და ჩამოტვირთე PDF ქართულად ან ინგლისურად.';
+  'სივის გაკეთება ონლაინ, უფასოდ და რეგისტრაციის გარეშე: აირჩიე CV შაბლონი, შეავსე გამოცდილება და ჩამოტვირთე PDF ქართულად ან ინგლისურად.';
 // A page-level openGraph block replaces the layout's, so it names everything it needs.
 export const metadata: Metadata = {
   title,

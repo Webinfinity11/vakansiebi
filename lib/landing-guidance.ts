@@ -100,7 +100,9 @@ export const professionGuidance: Record<string, Guidance> = {
   },
   მასწავლებელი: {
     copy: 'შეადარე სასწავლო საგანი, ასაკობრივი ჯგუფი, საკვალიფიკაციო მოთხოვნები და საათობრივი დატვირთვა.',
-    snippet: 'შეადარე საგანი, ასაკობრივი ჯგუფი და სამუშაო საათები.',
+    // What the list holds (2026-12: schools, language and learning centres,
+    // kindergartens); searchers often expect only state schools.
+    snippet: 'სკოლები, ენის ცენტრები და საბავშვო ბაღები.',
   },
   ინჟინერი: {
     copy: 'გადაამოწმე საინჟინრო მიმართულება, პროექტის ტიპი, საჭირო პროგრამები და ობიექტზე მუშაობის პირობები.',
