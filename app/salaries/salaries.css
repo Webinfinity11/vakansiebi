@@ -994,94 +994,94 @@ fieldset.salary-period {
   }
 }
 
-/* All salary pages as plain links, below the explorer: common jobs as chips, then a card
-   per category with its professions. */
+/* All salary pages as plain links, folded by default. It sits under the methodology
+   section and is drawn like it: a row between two lines. */
 .salary-directory {
-  margin-top: var(--ds-space-7);
+  border-bottom: 1px solid var(--ds-line);
 }
-.salary-directory h2 {
-  margin: 0 0 var(--ds-space-4);
+.salary-directory > summary {
+  display: flex;
+  align-items: center;
+  gap: var(--ds-space-2);
+  padding: 20px 0;
   color: var(--ds-ink);
-  font-size: var(--ds-text-lg);
-  font-weight: 700;
+  font-size: var(--ds-text-md);
+  font-weight: 600;
+  cursor: pointer;
+  list-style: none;
 }
-.salary-directory-common {
-  margin-bottom: var(--ds-space-5);
+.salary-directory > summary::-webkit-details-marker {
+  display: none;
 }
-.salary-directory-common h3 {
-  margin: 0 0 var(--ds-space-3);
+.salary-directory > summary small {
   color: var(--ds-ink-3);
   font-size: var(--ds-text-sm);
-  font-weight: 600;
+  font-weight: 500;
+}
+.salary-directory > summary > svg {
+  margin-left: auto;
+  color: var(--ds-ink-3);
+  transition: transform var(--ds-duration) var(--ds-ease);
+}
+.salary-directory[open] > summary > svg {
+  transform: rotate(180deg);
 }
 .salary-directory ul {
   margin: 0;
   padding: 0;
   list-style: none;
 }
-.salary-directory-common ul {
+.salary-directory-common,
+.salary-directory-groups {
+  padding: 0 0 var(--ds-space-4);
+}
+.salary-directory h3,
+.salary-directory-category {
+  margin: 0 0 6px;
+  color: var(--ds-ink);
+  font-size: var(--ds-text-sm);
+  font-weight: 700;
+}
+/* Links run on as text, separated by dots, rather than one per line. */
+.salary-directory-common ul,
+.salary-directory-card ul {
   display: flex;
   flex-wrap: wrap;
-  gap: var(--ds-space-2);
+  gap: 2px 0;
 }
-.salary-directory-common .ds-chip {
+.salary-directory-common li:not(:last-child)::after,
+.salary-directory-card li:not(:last-child)::after {
+  content: "·";
+  margin: 0 8px;
+  color: var(--ds-ink-3);
+}
+.salary-directory li a {
+  color: var(--ds-ink-2);
+  font-size: var(--ds-text-sm);
+  line-height: 1.7;
   text-decoration: none;
 }
-.salary-directory-common .ds-chip:hover {
+.salary-directory a:hover {
   color: var(--ds-accent);
+  text-decoration: underline;
 }
-/* Columns rather than a grid: the cards differ in height, and columns leave no holes. */
 .salary-directory-groups {
-  columns: 4 220px;
-  column-gap: var(--ds-space-3);
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 280px), 1fr));
+  gap: var(--ds-space-4) var(--ds-space-5);
+  padding-top: var(--ds-space-4);
+  border-top: 1px solid var(--ds-line);
 }
-.salary-directory-card {
-  /* inline-block keeps the bottom margin from spilling into the top of the next column. */
-  display: inline-block;
-  width: 100%;
-  break-inside: avoid;
-  margin-bottom: var(--ds-space-3);
-  padding: var(--ds-space-3);
-  border: 1px solid var(--ds-line);
-  border-radius: var(--ds-radius-lg, 12px);
-  background: var(--ds-surface);
+.salary-directory-common {
+  padding-top: 0;
 }
 .salary-directory-category {
   display: flex;
   align-items: center;
-  gap: var(--ds-space-3);
-  color: var(--ds-ink);
+  gap: 6px;
   text-decoration: none;
-}
-.salary-directory-category strong {
-  flex: 1;
-  min-width: 0;
-  font-size: var(--ds-text-md);
-  font-weight: 700;
 }
 .salary-directory-category > svg {
   flex: none;
-  color: var(--ds-ink-3);
-}
-.salary-directory-category:hover strong {
   color: var(--ds-accent);
-}
-.salary-directory-card ul {
-  display: grid;
-  gap: 2px;
-  margin-top: var(--ds-space-2);
-  padding-top: var(--ds-space-2);
-  border-top: 1px solid var(--ds-line);
-}
-.salary-directory-card li a {
-  display: block;
-  padding: 5px 0;
-  color: var(--ds-ink-2);
-  font-size: var(--ds-text-sm);
-  line-height: 1.45;
-  text-decoration: none;
-}
-.salary-directory-card li a:hover {
-  color: var(--ds-accent);
-  text-decoration: underline;
 }
