@@ -40,6 +40,10 @@ export const blogCoversReady: ReadonlySet<string> = new Set<string>([
   'kurierad-mushaoba-ra-gadaamotsmo',
   'yalbi-vakansiis-amotsnoba',
   'khelfasebi-vakansiebshi-2026-noemberi',
+  'anazghaurebadi-stazhireba',
+  'samotivatsio-tserili-nimushi',
+  'nakhevar-ganakvetze-samushao-studentebistvis',
+  'khelfasis-molodini-gasaubrebaze',
 ]);
 
 /** Static article content; editorial research records stay in docs/. */

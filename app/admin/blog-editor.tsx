@@ -407,6 +407,10 @@ export function BlogEditor() {
                   { value: 'courier', label: 'კურიერი' },
                   { value: 'fake-vacancy', label: 'ყალბი ვაკანსია და უსაფრთხოება' },
                   { value: 'salary-data', label: 'ხელფასების მონაცემები' },
+                  { value: 'internship', label: 'ანაზღაურებადი სტაჟირება' },
+                  { value: 'motivation-letter', label: 'სამოტივაციო წერილი' },
+                  { value: 'part-time-students', label: 'ნახევარი განაკვეთი სტუდენტებისთვის' },
+                  { value: 'salary-expectation', label: 'ხელფასის მოლოდინი' },
                 ]}
               />
             </label>

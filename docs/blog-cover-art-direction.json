@@ -14,6 +14,38 @@
       "path": "public/blog/part-time-study-cover.webp",
       "source": "/Users/kapana/.codex-profiles/infinity/generated_images/01a16e17-f0b0-7ee2-9349-fd7b5d61910f/exec-8f7c32d8-c547-4491-9278-033158e30732.png",
       "prompt": "Use case: stylized-concept. Asset type: a second editorial banner in the same JOBX blog cover series.\nThe provided image is STYLE REFERENCE ONLY. Preserve its distinctive matte paper texture, softly beveled geometric objects, blue-white-cyan palette, soft studio shadows, broad faint diagonal blue background shape, calm grouped composition and 2:1 landscape framing. Create a different illustration about combining part-time work with university study: one open blank ivory notebook with a cobalt-blue cover in the lower center, one upright simple weekly planner with abstract blue blocks and two cyan highlighted blocks behind it, and one smaller cobalt-blue analog clock without numerals beside them. Make the notebook the dominant focal object, so this is clearly a different cover from the pay article. Only these three objects, no coins, no pens, no laptops, no floating decorations. Middle 65% centered grouping with generous breathing room and safe margins. Near-white pale blue background, cobalt #2457e6, navy #17233f, cyan #16b7ef, ivory paper. Same lighting, consistent art direction.\nNo words, letters, numbers, logos, watermark, currency signs, people, borders or interface elements. Actual finished web artwork, not a UI mockup. Text will be live HTML outside the illustration."
+    },
+    {
+      "path": "public/blog/internship-cover.webp",
+      "slug": "anazghaurebadi-stazhireba",
+      "source": "docs/blog-cover-originals/2026-12/internship-cover.png",
+      "status": "generated and approved",
+      "date": "2026-12-11",
+      "prompt": "Use case: stylized-concept. Finished editorial cover for the JOBX blog.\nMatch the existing JOBX daily-pay and part-time-study cover series: tactile matte\npaper texture, softly beveled three-dimensional objects, cobalt blue #2457e6,\nnavy #17233f, small cyan #16b7ef accents, ivory paper, soft studio shadows.\nQuiet pale blue background with one broad very faint diagonal blue band.\n\nTopic: a paid internship, first step from study into work. Objects: a compact cobalt briefcase, a navy graduation cap resting on it, and an ivory sheet with a small stack of cyan-edged coins beside it.\nMake the briefcase dominant. One calm connected grouping in the middle 65% of\na 2:1 landscape canvas. Generous safe margins; every object fully visible.\nThe topic must be recognizable at thumbnail size. Actual artwork, not a UI mockup.\n\nNo text, letters, numbers, logos, watermark, people, borders, buttons or UI.\nNo flat outline icons, generic clip art, glossy plastic or unrelated decorations."
+    },
+    {
+      "path": "public/blog/motivation-letter-cover.webp",
+      "slug": "samotivatsio-tserili-nimushi",
+      "source": "docs/blog-cover-originals/2026-12/motivation-letter-cover.png",
+      "status": "generated and approved",
+      "date": "2026-12-11",
+      "prompt": "Use case: stylized-concept. Finished editorial cover for the JOBX blog.\nMatch the existing JOBX daily-pay and part-time-study cover series: tactile matte\npaper texture, softly beveled three-dimensional objects, cobalt blue #2457e6,\nnavy #17233f, small cyan #16b7ef accents, ivory paper, soft studio shadows.\nQuiet pale blue background with one broad very faint diagonal blue band.\n\nTopic: a motivation letter sent with a job application. Objects: a sealed cobalt envelope standing at a slight angle, a blank ivory letter sheet half out of it with faint navy lines, and a navy fountain pen with a cyan clip.\nMake the envelope dominant. One calm connected grouping in the middle 65% of\na 2:1 landscape canvas. Generous safe margins; every object fully visible.\nThe topic must be recognizable at thumbnail size. Actual artwork, not a UI mockup.\n\nNo text, letters, numbers, logos, watermark, people, borders, buttons or UI.\nNo flat outline icons, generic clip art, glossy plastic or unrelated decorations."
+    },
+    {
+      "path": "public/blog/part-time-students-cover.webp",
+      "slug": "nakhevar-ganakvetze-samushao-studentebistvis",
+      "source": "docs/blog-cover-originals/2026-12/part-time-students-cover.png",
+      "status": "generated and approved",
+      "date": "2026-12-11",
+      "prompt": "Use case: stylized-concept. Finished editorial cover for the JOBX blog.\nMatch the existing JOBX daily-pay and part-time-study cover series: tactile matte\npaper texture, softly beveled three-dimensional objects, cobalt blue #2457e6,\nnavy #17233f, small cyan #16b7ef accents, ivory paper, soft studio shadows.\nQuiet pale blue background with one broad very faint diagonal blue band.\n\nTopic: part-time work alongside university study. Objects: a small stack of cobalt and navy books, a round ivory alarm clock with a cyan rim leaning on them, and a blank ivory work badge on a navy lanyard.\nMake the book stack dominant. One calm connected grouping in the middle 65% of\na 2:1 landscape canvas. Generous safe margins; every object fully visible.\nThe topic must be recognizable at thumbnail size. Actual artwork, not a UI mockup.\n\nNo text, letters, numbers, logos, watermark, people, borders, buttons or UI.\nNo flat outline icons, generic clip art, glossy plastic or unrelated decorations."
+    },
+    {
+      "path": "public/blog/salary-expectation-cover.webp",
+      "slug": "khelfasis-molodini-gasaubrebaze",
+      "source": "docs/blog-cover-originals/2026-12/salary-expectation-cover.png",
+      "status": "generated and approved",
+      "date": "2026-12-11",
+      "prompt": "Use case: stylized-concept. Finished editorial cover for the JOBX blog.\nMatch the existing JOBX daily-pay and part-time-study cover series: tactile matte\npaper texture, softly beveled three-dimensional objects, cobalt blue #2457e6,\nnavy #17233f, small cyan #16b7ef accents, ivory paper, soft studio shadows.\nQuiet pale blue background with one broad very faint diagonal blue band.\n\nTopic: answering the salary expectation question at a job interview. Objects: a cobalt balance scale with a few ivory coins on one pan, and two soft navy and ivory speech bubbles beside it.\nMake the balance scale dominant. One calm connected grouping in the middle 65% of\na 2:1 landscape canvas. Generous safe margins; every object fully visible.\nThe topic must be recognizable at thumbnail size. Actual artwork, not a UI mockup.\n\nNo text, letters, numbers, logos, watermark, people, borders, buttons or UI.\nNo flat outline icons, generic clip art, glossy plastic or unrelated decorations."
     }
   ],
   "pending": [
@@ -52,30 +84,6 @@
       "slug": "khelfasebi-vakansiebshi-2026-noemberi",
       "status": "not generated (2026-11-30): generate, check against daily-pay-cover.webp, then add the slug to blogCoversReady in lib/blog.ts",
       "prompt": "Use case: stylized-concept. Finished editorial cover for the JOBX blog.\nMatch the existing JOBX daily-pay and part-time-study cover series: tactile matte\npaper texture, softly beveled three-dimensional objects, cobalt blue #2457e6,\nnavy #17233f, small cyan #16b7ef accents, ivory paper, soft studio shadows.\nQuiet pale blue background with one broad very faint diagonal blue band.\n\nTopic: salaries in job ads, a data overview. Objects: a short row of four cobalt and navy bar-chart columns of different heights on an ivory base, a small stack of plain coin discs without symbols, and a cyan rounded marker line rising across the bars.\nMake the bar chart dominant. One calm connected grouping in the middle 65% of\na 2:1 landscape canvas. Generous safe margins; every object fully visible.\nThe topic must be recognizable at thumbnail size. Actual artwork, not a UI mockup.\n\nNo text, letters, numbers, logos, watermark, people, borders, buttons or UI.\nNo flat outline icons, generic clip art, glossy plastic or unrelated decorations."
-    },
-    {
-      "path": "public/blog/internship-cover.webp",
-      "slug": "anazghaurebadi-stazhireba",
-      "status": "not generated (2026-12-09): generate, check against daily-pay-cover.webp, then add the slug to blogCoversReady in lib/blog.ts",
-      "prompt": "Use case: stylized-concept. Finished editorial cover for the JOBX blog.\nMatch the existing JOBX daily-pay and part-time-study cover series: tactile matte\npaper texture, softly beveled three-dimensional objects, cobalt blue #2457e6,\nnavy #17233f, small cyan #16b7ef accents, ivory paper, soft studio shadows.\nQuiet pale blue background with one broad very faint diagonal blue band.\n\nTopic: a paid internship, first step from study into work. Objects: a compact cobalt briefcase, a navy graduation cap resting on it, and an ivory sheet with a small stack of cyan-edged coins beside it.\nMake the briefcase dominant. One calm connected grouping in the middle 65% of\na 2:1 landscape canvas. Generous safe margins; every object fully visible.\nThe topic must be recognizable at thumbnail size. Actual artwork, not a UI mockup.\n\nNo text, letters, numbers, logos, watermark, people, borders, buttons or UI.\nNo flat outline icons, generic clip art, glossy plastic or unrelated decorations."
-    },
-    {
-      "path": "public/blog/motivation-letter-cover.webp",
-      "slug": "samotivatsio-tserili-nimushi",
-      "status": "not generated (2026-12-09): generate, check against daily-pay-cover.webp, then add the slug to blogCoversReady in lib/blog.ts",
-      "prompt": "Use case: stylized-concept. Finished editorial cover for the JOBX blog.\nMatch the existing JOBX daily-pay and part-time-study cover series: tactile matte\npaper texture, softly beveled three-dimensional objects, cobalt blue #2457e6,\nnavy #17233f, small cyan #16b7ef accents, ivory paper, soft studio shadows.\nQuiet pale blue background with one broad very faint diagonal blue band.\n\nTopic: a motivation letter sent with a job application. Objects: a sealed cobalt envelope standing at a slight angle, a blank ivory letter sheet half out of it with faint navy lines, and a navy fountain pen with a cyan clip.\nMake the envelope dominant. One calm connected grouping in the middle 65% of\na 2:1 landscape canvas. Generous safe margins; every object fully visible.\nThe topic must be recognizable at thumbnail size. Actual artwork, not a UI mockup.\n\nNo text, letters, numbers, logos, watermark, people, borders, buttons or UI.\nNo flat outline icons, generic clip art, glossy plastic or unrelated decorations."
-    },
-    {
-      "path": "public/blog/part-time-students-cover.webp",
-      "slug": "nakhevar-ganakvetze-samushao-studentebistvis",
-      "status": "not generated (2026-12-09): generate, check against daily-pay-cover.webp, then add the slug to blogCoversReady in lib/blog.ts",
-      "prompt": "Use case: stylized-concept. Finished editorial cover for the JOBX blog.\nMatch the existing JOBX daily-pay and part-time-study cover series: tactile matte\npaper texture, softly beveled three-dimensional objects, cobalt blue #2457e6,\nnavy #17233f, small cyan #16b7ef accents, ivory paper, soft studio shadows.\nQuiet pale blue background with one broad very faint diagonal blue band.\n\nTopic: part-time work alongside university study. Objects: a small stack of cobalt and navy books, a round ivory alarm clock with a cyan rim leaning on them, and a blank ivory work badge on a navy lanyard.\nMake the book stack dominant. One calm connected grouping in the middle 65% of\na 2:1 landscape canvas. Generous safe margins; every object fully visible.\nThe topic must be recognizable at thumbnail size. Actual artwork, not a UI mockup.\n\nNo text, letters, numbers, logos, watermark, people, borders, buttons or UI.\nNo flat outline icons, generic clip art, glossy plastic or unrelated decorations."
-    },
-    {
-      "path": "public/blog/salary-expectation-cover.webp",
-      "slug": "khelfasis-molodini-gasaubrebaze",
-      "status": "not generated (2026-12-09): generate, check against daily-pay-cover.webp, then add the slug to blogCoversReady in lib/blog.ts",
-      "prompt": "Use case: stylized-concept. Finished editorial cover for the JOBX blog.\nMatch the existing JOBX daily-pay and part-time-study cover series: tactile matte\npaper texture, softly beveled three-dimensional objects, cobalt blue #2457e6,\nnavy #17233f, small cyan #16b7ef accents, ivory paper, soft studio shadows.\nQuiet pale blue background with one broad very faint diagonal blue band.\n\nTopic: answering the salary expectation question at a job interview. Objects: a cobalt balance scale with a few ivory coins on one pan, and two soft navy and ivory speech bubbles beside it.\nMake the balance scale dominant. One calm connected grouping in the middle 65% of\na 2:1 landscape canvas. Generous safe margins; every object fully visible.\nThe topic must be recognizable at thumbnail size. Actual artwork, not a UI mockup.\n\nNo text, letters, numbers, logos, watermark, people, borders, buttons or UI.\nNo flat outline icons, generic clip art, glossy plastic or unrelated decorations."
     }
   ]
 }

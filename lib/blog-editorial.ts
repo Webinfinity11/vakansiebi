@@ -3,9 +3,10 @@ import type { BlogPost } from './blog';
 import { blogCovers } from './blog-covers';
 
 const prose = (min: number, max: number) => z.string().trim().min(min).max(max);
+const coverKeys = Object.keys(blogCovers) as (keyof typeof blogCovers)[];
 export const articleDraftSchema = z
   .object({
-    coverKey: z.enum(['none', 'cv', 'interview', 'daily-pay', 'part-time', 'driver', 'remote', 'winter-season', 'courier', 'fake-vacancy', 'salary-data']),
+    coverKey: z.enum(['none', ...coverKeys]),
     slug: z
       .string()
       .regex(/^[a-z][a-z0-9]*(?:-[a-z0-9]+)*$/)

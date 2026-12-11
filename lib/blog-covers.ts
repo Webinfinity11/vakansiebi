@@ -59,4 +59,28 @@ export const blogCovers = {
     height: 640,
     alt: 'სვეტოვანი დიაგრამა აღმავალი ხაზით და მონეტები ღია ლურჯ ფონზე',
   },
+  internship: {
+    src: '/blog/internship-cover.webp',
+    width: 1280,
+    height: 640,
+    alt: 'ლურჯი პორტფელი, აკადემიური ქუდი, ფურცელი და მონეტები',
+  },
+  'motivation-letter': {
+    src: '/blog/motivation-letter-cover.webp',
+    width: 1280,
+    height: 640,
+    alt: 'ლურჯი კონვერტი, ხაზებიანი ფურცელი და კალამი',
+  },
+  'part-time-students': {
+    src: '/blog/part-time-students-cover.webp',
+    width: 1280,
+    height: 640,
+    alt: 'ლურჯი წიგნების დასტა, მაღვიძარა და სამუშაო ბეჯი',
+  },
+  'salary-expectation': {
+    src: '/blog/salary-expectation-cover.webp',
+    width: 1280,
+    height: 640,
+    alt: 'ლურჯი სასწორი მონეტებით და ორი დიალოგის ბუშტი',
+  },
 } as const;
