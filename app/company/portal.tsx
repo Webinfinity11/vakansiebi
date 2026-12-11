@@ -668,6 +668,19 @@ export function CompanyPortal({
                           />
                         )}
                       </label>
+                      <label>
+                         ტელეფონი <input
+                          className="cp-input"
+                          name="phone"
+                          type="tel"
+                          autoComplete="tel"
+                          placeholder="+995 555 12 34 56"
+                          required
+                          pattern="\+?[0-9 \(\)\-]{9,25}"
+                          title="მიუთითეთ სწორი ტელეფონის ნომერი."
+                          maxLength={25}
+                        />
+                      </label>
                       {google?.name && (
                         <input type="hidden" name="representativeName" value={google.name} />
                       )}
@@ -869,29 +882,6 @@ export function CompanyPortal({
             </strong>
             <p>
                ვაკანსიის მომზადება შეგიძლიათ. გამოქვეყნება და კანდიდატებზე წვდომა {identity.approvalStatus === "approved" ? "ელფოსტის დადასტურებისთანავე ჩაირთვება." : "შესაძლებელი გახდება ელფოსტისა და კომპანიის დადასტურების შემდეგ."} </p>
-            {identity.approvalStatus === "pending" && missing.length > 0 && (
-              <>
-                <p>
-                  შემოწმების დასაწყებად შეავსეთ: {missing.join(", ")}.
-                </p>
-                {identity.role === "owner" && tab !== "security" && (
-                  <a
-                    className="cp-btn"
-                    href={companyHref({ tab: "security", entry: null }) + "#company-details"}
-                    onClick={(event) => {
-                      if (!plainClick(event)) return;
-                      event.preventDefault();
-                      setTab("security");
-                      requestAnimationFrame(() =>
-                        document.getElementById("company-details")?.scrollIntoView({ block: "start" }),
-                      );
-                    }}
-                  >
-                    მონაცემების შევსება
-                  </a>
-                )}
-              </>
-            )}
             {!identity.emailVerified && (
               <>
                 <p>ელფოსტის დასადასტურებლად გახსენით გამოგზავნილი ბმული.</p>
@@ -907,6 +897,35 @@ export function CompanyPortal({
                 >
                    ბმულის ხელახლა გაგზავნა </button>
               </>
+            )}
+          </div>
+        )}
+        {/* Accounts registered before the phone was required, and pending reviews:
+            ask the owner for whom to call, whatever the approval state. */}
+        {identity.role === "owner" &&
+          (identity.approvalStatus === "pending" ? missing.length > 0 : !details.phone?.trim()) && (
+          <div className="cp-alert" role="status">
+            <strong>
+              {identity.approvalStatus === "pending"
+                ? `შემოწმების დასაწყებად შეავსეთ: ${missing.join(", ")}.`
+                : `მიუთითეთ საკონტაქტო მონაცემები: ${missing.join(", ")}.`}
+            </strong>
+            <p>საჭიროების შემთხვევაში ამ ნომერზე დაგიკავშირდებით.</p>
+            {tab !== "security" && (
+              <a
+                className="cp-btn"
+                href={companyHref({ tab: "security", entry: null }) + "#company-details"}
+                onClick={(event) => {
+                  if (!plainClick(event)) return;
+                  event.preventDefault();
+                  setTab("security");
+                  requestAnimationFrame(() =>
+                    document.getElementById("company-details")?.scrollIntoView({ block: "start" }),
+                  );
+                }}
+              >
+                მონაცემების შევსება
+              </a>
             )}
           </div>
         )}

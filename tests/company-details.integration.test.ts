@@ -21,7 +21,7 @@ void test(
     let key = '';
     try {
       const { token } = await registerCompany(
-        { name, email, password: 'strong-password-2026' },
+        { name, email, password: 'strong-password-2026', phone: '+995 555 12 34 56' },
         'test-network-' + tag,
       );
       const me = await companyIdentity(token);
@@ -30,7 +30,8 @@ void test(
       // A new company is approved at once; it still has to confirm its e-mail.
       assert.equal(me.approvalStatus, 'approved');
       assert.equal(me.emailVerified, false);
-      assert.deepEqual(missingCompanyDetails(me.details!), ['საკონტაქტო პირი', 'ტელეფონი']);
+      assert.deepEqual(missingCompanyDetails(me.details!), ['საკონტაქტო პირი']);
+      assert.equal(me.details!.phone, '+995 555 12 34 56');
 
       const code = String(100000000 + Math.floor(Math.random() * 899999999));
       await updateCompanyDetails(me, { code, representativeName: 'ანა ტესტი', position: 'HR მენეჯერი', phone: '+995 555 12 34 56' });

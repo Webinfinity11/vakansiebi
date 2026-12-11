@@ -15,9 +15,10 @@ const position = z.string().trim().min(2, 'მიუთითეთ თანა
 const later = <T extends z.ZodType<string>>(schema: T) =>
   z.union([z.literal(''), schema]).optional().default('');
 
-/* Registration asks only for what an account needs. The details the review needs
-   (identification code, contact person, phone) can come later from the account
-   page; older clients that still send them are accepted. */
+/* Registration asks for what an account needs plus a phone, so JOBX can call a
+   company that gets stuck (owner decision, 2026-12-09). The identification code
+   and contact person can come later from the account page; older clients that
+   still send them are accepted. */
 export const registrationSchema = z.object({
   name: z.string().trim().min(2).max(160),
   email: z.email().trim().toLowerCase().max(254),
@@ -25,7 +26,7 @@ export const registrationSchema = z.object({
   code: later(code),
   representativeName: later(person),
   position: later(position),
-  phone: later(phone),
+  phone,
 });
 
 export const companyDetailsSchema = z.object({

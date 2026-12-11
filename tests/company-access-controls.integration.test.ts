@@ -76,7 +76,7 @@ void test(
 
       // Self-register directly with verified Google identity.
       const reg = await registerCompany(
-        { name: companyName, email, password: 'Strong-Password-2026!' },
+        { name: companyName, email, password: 'Strong-Password-2026!', phone: '+995 555 12 34 56' },
         '127.0.0.1',
         { sub: `google-sub-${suffix}`, email },
       );

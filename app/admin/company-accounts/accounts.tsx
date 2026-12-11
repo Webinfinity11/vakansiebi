@@ -471,7 +471,7 @@ export function CompanyAccounts() {
                 (a.approval_status === 'pending' && a.role === 'owner'),
             )
             .filter((a) =>
-              `${a.name} ${a.username} ${a.email}`
+              `${a.name} ${a.username} ${a.email} ${a.phone ?? ''}`
                 .toLowerCase()
                 .includes(query.toLowerCase()),
             )
@@ -481,7 +481,17 @@ export function CompanyAccounts() {
                   <h2>
                     {account.name} <StatusPill account={account} />
                   </h2>
-                  <p>{account.email}</p>
+                  <p>
+                    {account.email}
+                    {account.phone ? (
+                      <>
+                        {' · '}
+                        <a href={`tel:${account.phone.replace(/[^\d+]/g, '')}`}>{account.phone}</a>
+                      </>
+                    ) : (
+                      ' · ტელეფონი არ არის'
+                    )}
+                  </p>
                   <p className="account-meta">
                     <span>{account.lastLoginAt ? `შევიდა ${since(account.lastLoginAt)}` : 'ჯერ არ შესულა'}</span>
                     {account.role === 'owner' && (

@@ -13,12 +13,14 @@ const valid = {
   phone: '+995 555 12 34 56',
   password: 'strong-password-2026',
 };
-test('registration needs only a name, an email and a strong password; details may follow', () => {
+test('registration needs a name, an email, a strong password and a phone; other details may follow', () => {
   assert.equal(registrationSchema.safeParse(valid).success, true);
-  const short = registrationSchema.parse({ name: valid.name, email: valid.email, password: valid.password });
-  assert.deepEqual([short.code, short.representativeName, short.position, short.phone], ['', '', '', '']);
+  const short = registrationSchema.parse({ name: valid.name, email: valid.email, password: valid.password, phone: valid.phone });
+  assert.deepEqual([short.code, short.representativeName, short.position, short.phone], ['', '', '', valid.phone]);
   assert.equal(registrationSchema.safeParse({ ...valid, representativeName: '', position: '' }).success, true);
   for (const patch of [
+    { phone: '' },
+    { phone: undefined },
     { code: '12345678' },
     { code: '12345678x' },
     { code: '1234567890' },
