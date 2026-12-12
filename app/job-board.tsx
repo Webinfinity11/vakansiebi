@@ -78,6 +78,7 @@ import {
   loadFailureMessage,
 } from "@/lib/public-load";
 import type { ActionCode } from "@/lib/analytics-actions";
+import { emptySearchValue } from "@/lib/analytics-actions";
 import {
   ChevronDown,
   Search,
@@ -1037,6 +1038,10 @@ export default function JobBoard({
      "გა", "გაყ" and "გაყი" on the way to a word are not three searches. Each distinct query/filter combination is
      counted once per board visit, and a search that found nothing is also counted as such. */
   const trackedSearches = useRef(new Set<string>());
+  // Any condition beyond the words themselves: a city, a category, remote work, pay…
+  const searchNarrowed = [...searchParams(currentSearch).keys()].some(
+    (name) => !["q", "sort", "deep"].includes(name),
+  );
   useEffect(() => {
     const settled = query.trim();
     // A search inside the saved list is not a search of the catalogue, and finding nothing
@@ -1051,10 +1056,20 @@ export default function JobBoard({
       if (trackedSearches.current.has(key)) return;
       trackedSearches.current.add(key);
       track("search", settled);
-      if (total === 0) track("search_empty", settled);
+      if (total === 0)
+        track("search_empty", emptySearchValue(settled, searchNarrowed));
     }, 1500);
     return () => clearTimeout(timer);
-  }, [query, total, resultsPending, error, filterKey, demo, savedOnly]);
+  }, [
+    query,
+    total,
+    resultsPending,
+    error,
+    filterKey,
+    demo,
+    savedOnly,
+    searchNarrowed,
+  ]);
   /* Counts which filter the reader changed — only its name, once it has settled — so the admin
      can see which filters are actually used. The values chosen are not sent. */
   const filterSnapshot = JSON.stringify({ ...currentSearch, query: "" });

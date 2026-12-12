@@ -62,9 +62,57 @@ export function escapeRegex(value: string) {
  *   c#, .net) are whole words, otherwise "java" finds javascript and surnames;
  *   longer Latin and every Cyrillic token is a word prefix (бухгалтер → бухгалтера).
  */
+/* The case endings a short Georgian stem or a place name may carry and nothing
+   longer: "ვაკ" (from ვაკე) reaches ვაკე, ვაკის and ვაკეში but no longer every
+   "ვაკანსია", and "მუშ" reaches მუშა and მუშები, not მუშაობის. Written so that
+   the same text is a valid PostgreSQL and JavaScript regular expression. */
+export const georgianEndings =
+  '[აეიოუ]?(ს|ის|ში|ზე|ით|ად|თან|დან|იდან|მდე|ამდე|მა|ის[ა-ჰ]{1,4}|ებ[ა-ჰ]{0,5})?';
+/* Tbilisi districts and neighbourhoods, as the stems their declined forms share.
+   A vacancy rarely names its district in the title, so a place is looked for in
+   the description, and only as a whole word with a case ending: "ვაკე" must not
+   find "ვაკეთებთ". Forms that drop a vowel when declined (ისანი → ისნის) are
+   listed beside the stem. */
+export const placeStems: readonly (readonly string[])[] = [
+  ['ვაკე', 'ვაკის'],
+  ['საბურთალო'],
+  ['დიდუბე', 'დიდუბის'],
+  ['ისან', 'ისნის'],
+  ['სამგორ'],
+  ['გლდან', 'გლდნის'],
+  ['ნაძალადევ'],
+  ['ჩუღურეთ'],
+  ['მთაწმინდ'],
+  ['კრწანის'],
+  ['დიღომ', 'დიღმის'],
+  ['ვარკეთილ'],
+  ['ავლაბარ', 'ავლაბრის'],
+  ['ვაზისუბან', 'ვაზისუბნის'],
+  ['ორთაჭალ'],
+  ['მუხიან'],
+  ['თემქ'],
+  ['ლილო'],
+  ['ფონიჭალ'],
+  ['ვეძის'],
+];
+const placeForms = new Set(placeStems.flat());
+export const isPlaceForm = (term: string) => placeForms.has(term);
+/** The district a typed word names, with every stem it is searched by. */
+export function placeFor(term: string): readonly string[] | undefined {
+  return placeStems.find((forms) =>
+    new RegExp(`^(${forms.join('|')})${georgianEndings}$`, 'u').test(term),
+  );
+}
 export function termPattern(term: string): string | null {
   // Hyphens appear only in reviewed spellings such as "ქოლ-ცენტრ".
   const georgian = /^[ა-ჰ][ა-ჰ\s-]*$/u.test(term);
+  if (georgian && (placeForms.has(term) || term.length === 3))
+    return (
+      '(^|[^[:alnum:]ა-ჰ])' +
+      escapeRegex(term) +
+      georgianEndings +
+      '($|[^[:alnum:]ა-ჰ])'
+    );
   if (georgian && term.length >= 6) return null;
   /* A short stem is the start of a word, never the inside of one: "ოფის" must not find
      "განყოფილების", "დაცვ" not "ჯანდაცვის". Two letters reach here only as the whole

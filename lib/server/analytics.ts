@@ -1,4 +1,5 @@
 import { db } from './db';
+import { filteredEmptyMark } from '../analytics-actions';
 import { analyticsComparison } from './analytics-comparison';
 import type { AnalyticsComparison } from '../analytics-comparison';
 
@@ -133,7 +134,13 @@ export type AnalyticsSummary = {
   actions: Ranked[];
   searches: Ranked[];
   filters: Ranked[];
-  searchPerformance: { value: string; searches: number; empty: number }[];
+  searchPerformance: {
+    value: string;
+    searches: number;
+    empty: number;
+    /** Of the empty ones, how many found nothing only because filters narrowed them. */
+    filtered: number;
+  }[];
   emptySearches: Ranked[];
   views: Ranked[];
   outbound: Ranked[];
@@ -213,11 +220,15 @@ export async function analyticsSummary(
       }));
   const searchPerformance = (
     await db().query(
-      `SELECT value,COALESCE(sum(n) FILTER (WHERE kind='search'),0)::int searches,
-      COALESCE(sum(n) FILTER (WHERE kind='search_empty'),0)::int empty
-     FROM ${counted} c WHERE kind IN ('search','search_empty') GROUP BY value
-     ORDER BY empty DESC,searches DESC,value LIMIT $3`,
-      [...params, top],
+      /* An empty search that only filters narrowed carries the mark; it is folded
+         into its word, and the words that find nothing even unfiltered lead. */
+      `SELECT * FROM (SELECT CASE WHEN right(value,length($4))=$4 THEN left(value,length(value)-length($4)) ELSE value END AS value,
+      COALESCE(sum(n) FILTER (WHERE kind='search'),0)::int searches,
+      COALESCE(sum(n) FILTER (WHERE kind='search_empty'),0)::int empty,
+      COALESCE(sum(n) FILTER (WHERE kind='search_empty' AND right(value,length($4))=$4),0)::int filtered
+     FROM ${counted} c WHERE kind IN ('search','search_empty') GROUP BY 1) words
+     ORDER BY empty-filtered DESC,empty DESC,searches DESC,value LIMIT $3`,
+      [...params, top, filteredEmptyMark],
     )
   ).rows;
   const byKind = Object.fromEntries(eventKinds.map((k) => [k, 0])) as Record<

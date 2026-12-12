@@ -187,3 +187,13 @@ export function groupActions(
   }
   return groups;
 }
+
+/* A search that found nothing only because filters narrowed it is recorded with this
+   ending, so the admin can tell a missing kind of vacancy from a list filtered to nothing.
+   Only the fact is kept, not which filters: they are counted separately, by name. */
+export const filteredEmptyMark = ' · ფილტრით';
+export function emptySearchValue(query: string, filtered: boolean) {
+  return filtered
+    ? query.slice(0, 80 - filteredEmptyMark.length).trim() + filteredEmptyMark
+    : query;
+}

@@ -1,5 +1,5 @@
 import { latinGeorgianSearch, searchGroups } from './search-language';
-import { termPattern } from './job-intelligence';
+import { georgianEndings, isPlaceForm, termPattern } from './job-intelligence';
 
 const normalized = (value: string) => value.normalize('NFKC').toLowerCase();
 const escape = (value: string) => value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
@@ -20,10 +20,14 @@ export function textSearch(query: string): (text: string) => boolean {
         return (text: string) => text.includes(term);
       const georgian = /^[ა-ჰ][ა-ჰ\s-]*$/u.test(term);
       const whole = !georgian && term.length < 5 && !/[Ѐ-ӿ]/u.test(term);
+      // Matches the server: a short stem or a district carries a case ending only.
+      const declined = georgian && (term.length === 3 || isPlaceForm(term));
       const lead = /^[\p{L}\p{N}]/u.test(term) ? '(?<![\\p{L}\\p{N}_])' : '';
-      const tail = whole
-        ? (/^[a-z]+$/.test(term) ? '(e?s)?' : '') + '(?![\\p{L}\\p{N}_])'
-        : '';
+      const tail = declined
+        ? georgianEndings + '(?![\\p{L}\\p{N}_])'
+        : whole
+          ? (/^[a-z]+$/.test(term) ? '(e?s)?' : '') + '(?![\\p{L}\\p{N}_])'
+          : '';
       const pattern = new RegExp(lead + escape(term) + tail, 'u');
       return (text: string) => pattern.test(text);
     });

@@ -12,6 +12,7 @@ import {
   searchTerms,
   termPattern,
   termScope,
+  isPlaceForm,
 } from '../job-intelligence';
 import { negatedRequirement, requiredExperiencePattern } from '../experience';
 import {
@@ -210,6 +211,8 @@ const roleAbbreviations = new Set([
   'cfo',
 ]);
 function headScope(group: { own: string[] }): MatchGroup['s'] {
+  // A vacancy names its district in the description, almost never in the title.
+  if (group.own.some(isPlaceForm)) return 'document';
   return group.own.some(
     (term) =>
       (roleFor(term) && !isWorkplaceTerm(term)) || roleAbbreviations.has(term),

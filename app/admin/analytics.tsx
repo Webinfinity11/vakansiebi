@@ -286,7 +286,7 @@ function Report({
       node: data.searchPerformance.some((row) => row.empty > 0) && (
         <Card
           title="უშედეგო ძებნები"
-          hint="პირველად ჩანს ყველაზე ხშირად უშედეგო სიტყვები. შედეგზე ფილტრებიც მოქმედებს."
+          hint="ჯერ ჩანს სიტყვები, რომლებიც ფილტრების გარეშეც ვერაფერს პოულობს. „ფილტრით“ ნიშნავს, რომ ასეთი ვაკანსია არსებობს, მაგრამ არჩეულმა ფილტრებმა (ქალაქი, კატეგორია, ანაზღაურება…) გამორიცხა. ეს გარჩევა 11 დეკემბრიდან აღირიცხება."
         >
           <Rows
             unit="უშედეგო ძებნა"
@@ -305,9 +305,15 @@ function Report({
                       ...data.searchPerformance.map((item) => item.empty),
                     ),
                   value: whole.format(row.empty),
-                  note: whole_
-                    ? `${share(row.empty, row.searches)} · სულ ${whole.format(row.searches)}`
-                    : `სულ ${whole.format(row.searches)} · არასრული`,
+                  note:
+                    (whole_
+                      ? `${share(row.empty, row.searches)} · სულ ${whole.format(row.searches)}`
+                      : `სულ ${whole.format(row.searches)} · არასრული`) +
+                    (row.filtered > 0
+                      ? row.filtered === row.empty
+                        ? ' · ყველა ფილტრით'
+                        : ` · ფილტრით ${whole.format(row.filtered)}`
+                      : ''),
                 };
               })}
           />

@@ -3,6 +3,7 @@ import {
   isGeorgianWord,
   searchTerms,
   termPattern,
+  placeFor,
 } from './job-intelligence';
 
 // A small reviewed vocabulary, not automatic translation or unrestricted stemming.
@@ -352,6 +353,42 @@ const aliases = [
   ['rompetrol', 'რომპეტროლ'],
   ['lukoil', 'ლუკოილ'],
   ['waikiki', 'ვაიკიკი'],
+  /* Employers the catalogue writes in both scripts (checked against published
+     vacancies on 2026-12-11): 30 vacancies say "carrefour", 11 "კარფური". */
+  ['carrefour', 'კარფურ'],
+  ['spar', 'სპარ'],
+  ['mcdonald', 'მაკდონალდ'],
+  ['kfc', 'კეიეფსი'],
+  ['wendy', 'ვენდის'],
+  ['dunkin', 'დანკინ'],
+  ['domino', 'დომინო'],
+  ['glovo', 'გლოვო'],
+  ['wolt', 'ვოლტ'],
+  ['bolt', 'ბოლტ'],
+  ['yandex', 'იანდექს'],
+  ['crystal', 'კრისტალ'],
+  ['goodwill', 'გუდვილ'],
+  ['nikora', 'ნიკორა'],
+  ['zoommer', 'ზუმერ'],
+  ['silknet', 'სილქნეტ'],
+  ['magti', 'მაგთი'],
+  ['aversi', 'ავერს'],
+  ['tegeta', 'თეგეტა'],
+  ['socar', 'სოკარ'],
+  ['libre', 'ლიბრე'],
+  ['liberty', 'ლიბერთი'],
+  ['basisbank', 'ბაზისბანკ'],
+  ['terabank', 'ტერაბანკ'],
+  ['agrohub', 'აგროჰაბ'],
+  ['fresco', 'ფრესკო'],
+  ['scapp', 'სკაპ'],
+  ['jibe', 'ჯიბე'],
+  ['midea', 'მიდეა'],
+  ['vestel', 'ვესტელ'],
+  ['terravita', 'ტერავიტა'],
+  ['campa', 'კამპა'],
+  ['eacon', 'ეაკონ'],
+  ['asvla', 'ასვლა'],
   ['დამხმარე', 'damxmare'],
   ['მრეცხავ', 'მრეცხავი', 'mrecxavi'],
 ];
@@ -401,6 +438,9 @@ export function searchMatchGroups(query: string): SearchGroup[] {
     }
   }
   return searchTerms(query).map((term) => {
+    // A district is searched by its own stems; a case ending is matched, not cut.
+    const place = placeFor(term);
+    if (place) return { own: [...place], all: [...place] };
     const own = writtenForms(term);
     return {
       own,

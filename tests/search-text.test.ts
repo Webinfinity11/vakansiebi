@@ -90,3 +90,22 @@ void test('address and radius matching retain only the matching branches', () =>
     [],
   );
 });
+
+test('a short stem or a district keeps to its own declined forms', () => {
+  // "ვაკე" stems to "ვაკ", which used to find every "ვაკანსია…" title.
+  assert.ok(textSearch('ვაკე')('ფილიალი ვაკეში'));
+  assert.ok(textSearch('ვაკე')('ვაკის ფილიალი'));
+  assert.equal(textSearch('ვაკე')('ვაკანსია: მიმტანი'), false);
+  assert.equal(textSearch('ვაკე')('ვაკეთებთ მიწოდებას'), false);
+  assert.ok(textSearch('ისანი')('ისნის მეტროსთან'));
+  assert.ok(textSearch('მუშა')('დამხმარე მუშები'));
+  assert.equal(textSearch('მუშა')('კლიენტთან მუშაობის სპეციალისტი'), false);
+  assert.ok(textSearch('ძიძა')('ვეძებთ ძიძას'));
+});
+
+test('an employer is found in either script', () => {
+  assert.ok(textSearch('კარფური')('carrefour georgia'));
+  assert.ok(textSearch('carrefour')('კარფური სითი'));
+  assert.ok(textSearch('სკაპი')('scapp'));
+  assert.ok(textSearch('glovo')('გლოვო'));
+});
