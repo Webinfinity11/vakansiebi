@@ -1,16 +1,29 @@
+/* One width for the calculator and the guide below it. On wide screens the
+   inputs sit left and the breakdown right, so the result is read beside the
+   amount instead of below a gap. */
 .pay-calculator {
+  --pay-width: 920px;
   display: grid;
-  gap: var(--ds-space-4);
-  max-width: 640px;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--ds-space-5);
+  max-width: var(--pay-width);
   padding: var(--ds-space-5);
   border: 1px solid var(--ds-line);
   border-radius: var(--ds-radius-lg);
   background: var(--ds-surface);
   color: var(--ds-ink);
 }
+.pay-calculator__controls {
+  display: grid;
+  align-content: start;
+  gap: var(--ds-space-5);
+}
 .pay-calculator .salary-period {
-  flex-wrap: wrap;
-  justify-self: start;
+  display: flex;
+}
+.pay-calculator .salary-period button {
+  flex: 1 1 auto;
+  padding-inline: 12px;
 }
 .pay-calculator__fields {
   display: grid;
@@ -23,34 +36,45 @@
   font-weight: 600;
 }
 .pay-calculator__amount small {
-  min-height: 1.2em;
   font-weight: 400;
+  font-size: var(--ds-text-sm);
   color: var(--ds-danger, #c0362c);
+}
+.pay-calculator__amount small[hidden] {
+  display: none;
 }
 .pay-calculator__input {
   position: relative;
-  max-width: 280px;
+  display: block;
 }
 .pay-calculator__input .ds-input {
-  padding-right: 36px;
+  width: 100%;
+  min-height: 52px;
+  padding-right: 40px;
   font-size: var(--ds-text-xl);
+  font-weight: 600;
   font-variant-numeric: tabular-nums;
 }
 .pay-calculator__input > span {
   position: absolute;
-  right: 14px;
+  right: 16px;
   top: 50%;
   transform: translateY(-50%);
   color: var(--ds-ink-3);
+  font-weight: 600;
 }
 .pay-calculator__check {
   display: flex;
   align-items: flex-start;
-  gap: var(--ds-space-2);
+  gap: var(--ds-space-3);
+  padding: var(--ds-space-3);
+  border: 1px solid var(--ds-line);
+  border-radius: var(--ds-radius-md);
   font-size: var(--ds-text-md);
   cursor: pointer;
 }
 .pay-calculator__check input {
+  flex: none;
   width: 18px;
   height: 18px;
   margin-top: 2px;
@@ -58,14 +82,23 @@
 }
 .pay-calculator__check small {
   display: block;
+  margin-top: 2px;
   color: var(--ds-ink-3);
   font-size: var(--ds-text-sm);
+}
+.pay-calculator__summary {
+  padding: var(--ds-space-4) var(--ds-space-5);
+  border-radius: var(--ds-radius-md);
+  background: var(--ds-surface-muted);
+}
+.pay-calculator__empty {
+  margin: 0;
+  color: var(--ds-ink-3);
 }
 .pay-calculator__result {
   display: grid;
   gap: 0;
   margin: 0;
-  border-top: 1px solid var(--ds-line);
 }
 .pay-calculator__result > div {
   display: flex;
@@ -85,6 +118,7 @@
 }
 .pay-calculator__result .pay-calculator__net {
   border-bottom: 0;
+  padding-top: var(--ds-space-4);
   font-size: var(--ds-text-xl);
   font-weight: 700;
 }
@@ -100,8 +134,11 @@
   font-size: var(--ds-text-sm);
 }
 .pay-guide {
-  max-width: 720px;
-  margin-top: var(--ds-space-6);
+  max-width: 920px;
+  margin-top: var(--ds-space-7, 48px);
+}
+.pay-guide > p {
+  max-width: 760px;
 }
 .pay-guide h2 {
   margin: var(--ds-space-5) 0 var(--ds-space-2);
@@ -127,11 +164,31 @@
 .pay-guide td:first-child {
   text-align: left;
 }
+@media (min-width: 820px) {
+  .pay-calculator {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    column-gap: var(--ds-space-6, 32px);
+  }
+  /* The direction switch spans the card, so its two labels stay on one line;
+     the amount and the breakdown then sit side by side under it. */
+  .pay-calculator__controls {
+    display: contents;
+  }
+  .pay-calculator .salary-period {
+    grid-column: 1 / -1;
+  }
+  .pay-calculator__fields {
+    align-content: start;
+  }
+}
 @media (max-width: 560px) {
   .pay-calculator {
     padding: var(--ds-space-4);
   }
-  .pay-calculator .salary-period button {
-    padding-inline: 12px;
+  .pay-calculator__summary {
+    padding: var(--ds-space-3) var(--ds-space-4);
+  }
+  .pay-guide {
+    margin-top: var(--ds-space-6, 32px);
   }
 }
