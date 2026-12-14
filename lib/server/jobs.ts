@@ -498,7 +498,11 @@ export async function adminJobs(
   // The source parameter is numbered differently in the page and count queries, so the
   // predicate is built once and given the placeholder each one uses.
   const where = (sourceParam: string, idParam: string) => `j.status<>'merged'
-    AND ($1='all' OR ($1='review' AND j.needs_review=true)
+    -- Employer submissions are reviewed in their own tab; the catalogue's review and
+    -- imported views list only source records, matching their counters.
+    AND ($1='all' OR ($1 IN ('review','pending')
+        AND ($1<>'review' OR j.needs_review=true) AND ($1<>'pending' OR j.status='pending')
+        AND NOT EXISTS (SELECT 1 FROM job_submissions sub WHERE sub.job_id=j.id))
       OR ($1 IN ('submissions','submissions-published','submissions-closed','submissions-all','submissions-test')
         -- A test submission shows only in its own view; every other view is real employers.
         AND EXISTS (SELECT 1 FROM job_submissions sub WHERE sub.job_id=j.id AND sub.is_test=($1='submissions-test'))
@@ -510,7 +514,7 @@ export async function adminJobs(
       OR ($1='manual' AND NOT j.automation_managed AND j.status<>'rejected')
       OR ($1='blocked' AND j.status='pending' AND j.automation_reason IS NOT NULL
         AND j.automation_reason<>'employer_submission')
-      OR j.status=$1)
+      OR ($1<>'pending' AND j.status=$1))
     AND ($2='' OR strpos(lower(concat_ws(' ',j.draft->>'title',j.draft->>'company')),lower($2))>0)
     AND (${idParam}::uuid IS NULL OR j.id=${idParam}::uuid)
     AND (${sourceParam}='' OR EXISTS (SELECT 1 FROM source_items f WHERE f.job_id=j.id AND f.source_id=${sourceParam}))`;
@@ -530,7 +534,7 @@ export async function adminJobs(
     await db().query(
       `SELECT count(*) FILTER(WHERE status='pending')::int pending,
       count(*) FILTER(WHERE status='published')::int published,
-      count(*) FILTER(WHERE needs_review AND status<>'merged')::int review,
+      count(*) FILTER(WHERE needs_review AND status<>'merged' AND NOT EXISTS (SELECT 1 FROM job_submissions sub WHERE sub.job_id=jobs.id))::int review,
       count(*) FILTER(WHERE status='archived')::int archived,
       count(*) FILTER(WHERE automation_paused AND status NOT IN ('merged','rejected'))::int paused,
       count(*) FILTER(WHERE NOT automation_managed AND status NOT IN ('merged','rejected'))::int manual,

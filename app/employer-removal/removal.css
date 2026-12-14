@@ -22,3 +22,18 @@
   padding: 14px 18px;
   line-height: 1.6;
 }
+.employer-removal__actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px;
+  margin: 28px 0;
+}
+.employer-removal__actions form {
+  margin: 0;
+}
+.employer-removal__actions a {
+  height: auto;
+  padding: 14px 18px;
+  line-height: 1.6;
+}

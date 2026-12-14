@@ -116,10 +116,11 @@ void test(
         (await publicJobs(new URLSearchParams({ ids: ids[0] }))).total,
         0,
       );
-      const reviewed = await adminJobs('review', key, 1, 'jobx');
-      assert.equal(reviewed.jobs.length, 1);
-      assert.equal(reviewed.jobs[0].requested_placement, 'vip');
+      // Employer submissions belong to their own review tab, not the import catalogue.
+      assert.equal((await adminJobs('review', key, 1, 'jobx')).total, 0);
+      assert.equal((await adminJobs('pending', key, 1, 'jobx')).total, 0);
       const queued = await adminJobs('submissions', key);
+      assert.equal(queued.jobs[0].requested_placement, 'vip');
       assert.deepEqual(
         queued.jobs.map((j) => j.id),
         [ids[0]],
