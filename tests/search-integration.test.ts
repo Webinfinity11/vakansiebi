@@ -112,7 +112,7 @@ void test(
       {
         title: 'დისტანციური მხარდაჭერა',
         company: 'Listing fixture',
-        city: 'მარნეული',
+        city: 'აბაშა',
         salary: '',
         salaryMin: null,
         currency: '',

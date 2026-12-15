@@ -176,7 +176,7 @@ void test(
           id: ids[0],
           version: row.version,
           action: 'publish',
-          placement: 'vip',
+          placement: 'standard',
           draft: { ...row.draft, logoUrl: missingLogo },
         }),
         /ლოგო ვერ მოიძებნა/,
