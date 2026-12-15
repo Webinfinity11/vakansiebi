@@ -10,6 +10,8 @@ import {
 } from 'react';
 import { ChevronDown } from 'lucide-react';
 import './analytics.css';
+import { adminFetch } from '@/lib/admin-request';
+import { useUrlState } from './url-state';
 import { SwipeAnalytics } from './swipe-analytics';
 import {
   buildFunnel,
@@ -111,7 +113,13 @@ const ofHighest = (rows: Ranked[]) => {
 
 /* Loads only when the tab is opened, so the vacancy list never waits on these counts. */
 export function AnalyticsPanel({ part }: { part: AnalyticsPart }) {
-  const [period, setPeriod] = useState<Window>(7);
+  const [asked, ask] = useUrlState(
+    'period',
+    '7',
+    windows.map((w) => String(w.period)),
+  );
+  const period: Window =
+    windows.find((w) => String(w.period) === asked)?.period ?? 7;
   const [revision, setRevision] = useState(0);
   const [state, setState] = useState<{
     period: Window;
@@ -123,14 +131,9 @@ export function AnalyticsPanel({ part }: { part: AnalyticsPart }) {
     const controller = new AbortController();
     const query =
       typeof period === 'number' ? `days=${period}` : `period=${period}`;
-    void fetch(`/api/admin/analytics?${query}`, {
+    void adminFetch<AnalyticsSummary>(`/api/admin/analytics?${query}`, {
       signal: controller.signal,
     })
-      .then(async (response) => {
-        const body = await response.json();
-        if (!response.ok) throw Error(body.error || 'ანალიტიკა ვერ ჩაიტვირთა');
-        return body as AnalyticsSummary;
-      })
       .then((data) => {
         if (!controller.signal.aborted) setState({ period, revision, data });
       })
@@ -154,7 +157,7 @@ export function AnalyticsPanel({ part }: { part: AnalyticsPart }) {
               type="button"
               className="ds-chip"
               aria-pressed={period === w.period}
-              onClick={() => setPeriod(w.period)}
+              onClick={() => ask(String(w.period))}
             >
               {w.label}
             </button>

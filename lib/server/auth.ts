@@ -91,6 +91,51 @@ export async function setSession(token: string) {
 export async function clearSession() {
   (await cookies()).delete(cookieName);
 }
+const fieldLabels: Record<string, string> = {
+  title: 'პოზიცია',
+  company: 'კომპანია',
+  companyName: 'კომპანია',
+  name: 'სახელი',
+  city: 'ქალაქი',
+  category: 'მიმართულება',
+  description: 'აღწერა',
+  salary: 'ხელფასი',
+  salaryMin: 'მინიმალური თანხა',
+  currency: 'ვალუტა',
+  deadline: 'ბოლო ვადა',
+  employmentType: 'განაკვეთი',
+  facts: 'დამატებითი პირობები',
+  applicationLinks: 'განცხადების ბმულები',
+  logoUrl: 'ლოგოს მისამართი',
+  coverUrl: 'გარეკანი',
+  website: 'ვებსაიტი',
+  email: 'ელფოსტა',
+  billingEmail: 'ელფოსტა',
+  notificationEmail: 'ელფოსტა შეტყობინებისთვის',
+  phone: 'ტელეფონი',
+  payerName: 'გადამხდელი კომპანია',
+  payerTaxId: 'საიდენტიფიკაციო კოდი',
+  vacancyTitle: 'ვაკანსია / მომსახურება',
+  amountGel: 'თანხა',
+  serviceDays: 'პერიოდი',
+  note: 'შენიშვნა',
+  reason: 'მიზეზი',
+};
+/** A rejected form says which field to fix: the schema's own Georgian words when it has them,
+    the field's label otherwise. */
+export function invalidFormMessage(e: Error) {
+  const issue = (e as { issues?: { message: string; path: PropertyKey[] }[] })
+    .issues?.[0];
+  const label = issue?.path
+    .map((key) => fieldLabels[String(key)])
+    .filter(Boolean)
+    .at(-1);
+  const own = issue && /[ა-ჰ]/.test(issue.message) ? issue.message : '';
+  if (own) return own;
+  return label
+    ? `შეამოწმე ველი „${label}“: ცარიელია ან არასწორად არის შევსებული.`
+    : 'ფორმაში შეყვანილი მონაცემები არასწორია.';
+}
 export function apiError(e: unknown) {
   if (e instanceof ApiError)
     return Response.json(
@@ -105,7 +150,7 @@ export function apiError(e: unknown) {
     );
   if (e instanceof Error && e.name === 'ZodError')
     return Response.json(
-      { error: 'ფორმაში შეყვანილი მონაცემები არასწორია.' },
+      { error: invalidFormMessage(e) },
       { status: 400 },
     );
   console.error(e instanceof Error ? e.message : 'Server error');

@@ -19,14 +19,20 @@ export async function GET(req: Request) {
         Math.floor(Number(new URL(req.url).searchParams.get('page'))) || 1,
       ),
     );
+    const asked = new URL(req.url).searchParams.get('status');
+    const status =
+      asked === 'pending' || asked === 'refund_required' ? asked : null;
     const invoices = (
       await db().query(
-        'SELECT id,job_id,number,token,payer_name,payer_tax_id,vacancy_title,service_description,amount_gel,placement_tier,service_days,status,created_at,activated_at,xmin::text AS revision FROM job_invoices ORDER BY created_at DESC LIMIT 30 OFFSET $1',
-        [(page - 1) * 30],
+        'SELECT id,job_id,number,token,payer_name,payer_tax_id,vacancy_title,service_description,amount_gel,placement_tier,service_days,status,created_at,activated_at,xmin::text AS revision FROM job_invoices WHERE ($2::text IS NULL OR status=$2) ORDER BY created_at DESC LIMIT 30 OFFSET $1',
+        [(page - 1) * 30, status],
       )
     ).rows;
     const total = (
-      await db().query('SELECT count(*)::int total FROM job_invoices')
+      await db().query(
+        'SELECT count(*)::int total FROM job_invoices WHERE ($1::text IS NULL OR status=$1)',
+        [status],
+      )
     ).rows[0].total;
     return Response.json(
       {

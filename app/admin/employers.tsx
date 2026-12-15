@@ -18,6 +18,11 @@ export function EmployersPanel() {
   const [busy, setBusy] = useState('');
   const [query, setQuery] = useState('');
   const [message, setMessage] = useState('');
+  // The latest answer, kept so one wrong click can be turned around.
+  const [last, setLast] = useState<{
+    row: EmployerCandidate;
+    decision: 'merge' | 'separate';
+  } | null>(null);
   useEffect(() => {
     const controller = new AbortController();
     void fetch('/api/admin/employers', { signal: controller.signal })
@@ -85,6 +90,7 @@ export function EmployersPanel() {
   ) => {
     const key = `${row.a}\n${row.b}`;
     setBusy(key);
+    setMessage('');
     try {
       const r = await fetch('/api/admin/employers', {
         method: 'POST',
@@ -96,6 +102,7 @@ export function EmployersPanel() {
       setState((s) => ({
         rows: s?.rows?.filter((x) => `${x.a}\n${x.b}` !== key),
       }));
+      setLast({ row, decision });
     } catch (e) {
       setState((s) => ({
         ...s,
@@ -117,6 +124,30 @@ export function EmployersPanel() {
         </p>
       )}
       {message && <output>{message}</output>}
+      {last && !message && (
+        <output className="admin-employer-last">
+          {last.row.left[0]?.name ?? last.row.a} და{' '}
+          {last.row.right[0]?.name ?? last.row.b}:{' '}
+          {last.decision === 'merge'
+            ? 'ახლა ერთი კომპანიაა.'
+            : 'სხვადასხვა კომპანიად დარჩა.'}{' '}
+          <button
+            type="button"
+            className="ds-btn ds-btn--secondary ds-btn--sm"
+            disabled={Boolean(busy)}
+            onClick={() =>
+              void decide(
+                last.row,
+                last.decision === 'merge' ? 'separate' : 'merge',
+              )
+            }
+          >
+            {last.decision === 'merge'
+              ? 'გაერთიანების გაუქმება'
+              : 'მაინც ერთი კომპანიაა'}
+          </button>
+        </output>
+      )}
       {!!pages.length && (
         <details className="raw-details">
           <summary>

@@ -37,3 +37,18 @@ void test('a message part that is not known is kept as written', () => {
     'Something new happened; 2 ვაკანსიის გვერდი ვერ ჩაიტვირთა',
   );
 });
+
+void test('a refusal with the server answer attached stays short and Georgian', () => {
+  assert.equal(
+    runMessage('Source returned HTTP 403 {"status":403,"body":"Just a moment; wait"}'),
+    'წყარომ წვდომა დაბლოკა (HTTP 403)',
+  );
+  assert.equal(
+    runMessage('Listing page: Source returned HTTP 503 {"a":"b; c"}'),
+    'სიის გვერდი: წყარომ დააბრუნა HTTP 503',
+  );
+  assert.equal(
+    runMessage('2 invalid new snapshots skipped'),
+    '2 არასრული ვაკანსია გამოტოვდა',
+  );
+});

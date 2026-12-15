@@ -1,5 +1,7 @@
 'use client';
-import { useEffect, useState } from 'react';
+import { adminFetch } from '@/lib/admin-request';
+import { useUnsaved } from './unsaved';
+import { useEffect, useRef, useState } from 'react';
 import { Mail, Phone, RefreshCw } from 'lucide-react';
 import { adminTime } from '@/lib/admin-format';
 import {
@@ -9,8 +11,11 @@ import {
 import './employer-contacts.css';
 
 export function EmployerContacts({
+  refresh,
   onReview,
 }: {
+  /** Grows when a vacancy was decided elsewhere; the list reloads, typed notes stay. */
+  refresh: number;
   onReview: (id: string) => void;
 }) {
   const [employers, setEmployers] = useState<EmployerContact[]>([]);
@@ -22,13 +27,11 @@ export function EmployerContacts({
   const [revision, setRevision] = useState(0);
   useEffect(() => {
     const controller = new AbortController();
-    void fetch('/api/admin/employer-contacts', {
-      cache: 'no-store',
-      signal: controller.signal,
-    })
-      .then(async (r) => {
-        const data = await r.json();
-        if (!r.ok) throw Error(data.error || 'სია ვერ ჩაიტვირთა');
+    void adminFetch<{ employers: EmployerContact[]; emailEnabled: boolean }>(
+      '/api/admin/employer-contacts',
+      { cache: 'no-store', signal: controller.signal },
+    )
+      .then((data) => {
         setEmployers(data.employers);
         setEmailEnabled(data.emailEnabled);
         setError('');
@@ -38,7 +41,7 @@ export function EmployerContacts({
         if (!controller.signal.aborted) setError(e.message);
       });
     return () => controller.abort();
-  }, [revision]);
+  }, [revision, refresh]);
   const needle = query.trim().toLowerCase();
   const visible = employers.filter(
     (e) =>
@@ -79,7 +82,7 @@ export function EmployerContacts({
       </div>
       {error && <p role="alert">{error}</p>}
       {ready && !emailEnabled && (
-        <p className="notice" role="alert">
+        <p className="notice">
           ელფოსტის ავტომატური გაგზავნა გამორთულია. წერილები რიგში შეინახება,
           სანამ გაგზავნა ჩაირთვება.
         </p>
@@ -94,7 +97,7 @@ export function EmployerContacts({
       {ready && !visible.length && <p>დამსაქმებელი ვერ მოიძებნა.</p>}
       {visible.map((employer) => (
         <EmployerCard
-          key={`${revision}:${employer.key}`}
+          key={employer.key}
           employer={employer}
           onReview={onReview}
           onSaved={(data) =>
@@ -121,11 +124,25 @@ function EmployerCard({
   const [notes, setNotes] = useState(employer.notes);
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState('');
+  const [failed, setFailed] = useState(false);
+  const working = useRef(false);
+  /* A reload brings a newer note only into a field nobody is editing. */
+  const [stored, setStored] = useState(employer.notes);
+  if (stored !== employer.notes) {
+    setStored(employer.notes);
+    if (notes === stored) setNotes(employer.notes);
+  }
+  useUnsaved(notes !== employer.notes);
   async function save(contacted: boolean) {
+    if (working.current) return;
+    working.current = true;
     setBusy(true);
     setMessage('');
+    setFailed(false);
     try {
-      const r = await fetch('/api/admin/employer-contacts', {
+      const data = await adminFetch<
+        Pick<EmployerContact, 'notes' | 'version' | 'lastContactedAt'>
+      >('/api/admin/employer-contacts', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
@@ -135,14 +152,14 @@ function EmployerCard({
           contacted,
         }),
       });
-      const data = await r.json();
-      if (!r.ok) throw Error(data.error || 'შენახვა ვერ მოხერხდა');
       onSaved(data);
       setNotes(data.notes);
       setMessage(contacted ? 'დაკავშირების თარიღი შენახულია.' : 'შენახულია.');
     } catch (e) {
+      setFailed(true);
       setMessage((e as Error).message);
     } finally {
+      working.current = false;
       setBusy(false);
     }
   }
@@ -203,7 +220,8 @@ function EmployerCard({
             დღეს დავუკავშირდი
           </button>
         </div>
-        {message && <output>{message}</output>}
+        {message &&
+          (failed ? <p role="alert">{message}</p> : <output>{message}</output>)}
         <h3>ვაკანსიების ისტორია</h3>
         <ul className="customer-jobs">
           {employer.jobs.map((j) => (

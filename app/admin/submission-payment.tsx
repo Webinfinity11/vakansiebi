@@ -11,6 +11,14 @@ import { placementLabels, type PlacementTier } from '@/lib/placement';
 import { adminUntil } from '@/lib/admin-format';
 import { SelectField } from '../select-field';
 
+/** What a submission is published as unless the admin chooses otherwise. The list and the
+    editor both read it here: when they differed, the list gave a paid VIP place up. */
+export function defaultPlacement(j: AdminJob): PlacementTier {
+  if (j.placement_expires_at) return j.placement_tier;
+  if (j.invoice) return j.invoice.placement_tier ?? 'premium';
+  return 'standard';
+}
+
 export function placementIsReady(job: AdminJob, tier: PlacementTier) {
   if (tier === 'standard') return true;
   // Mirrors approvePlacement: an unpaid or cancelled renewal must not block
@@ -60,7 +68,7 @@ export function SubmissionPayment({
           განთავსება და გადახდა
         </h3>
         <span
-          className={`ds-badge${invoice?.status === 'paid' ? ' ds-badge--success' : invoice?.status === 'pending' || invoice?.status === 'refund_required' ? ' ds-badge--warning' : ''}`}
+          className={`ds-badge${invoice?.status === 'paid' ? ' ds-badge--success' : invoice?.status === 'refund_required' ? ' ds-badge--warning' : ''}`}
         >
           {invoice ? invoiceStatuses[invoice.status] : 'უფასო განთავსება'}
         </span>
@@ -155,7 +163,7 @@ export function SubmissionPayment({
             onClick={onPublish}
           >
             <Check size={16} aria-hidden="true" />
-            ვაკანსიის გამოქვეყნება
+            გამოქვეყნება
           </button>
         )}
       </div>

@@ -49,7 +49,10 @@ export async function GET() {
       (SELECT jsonb_build_object(
         'pending',count(*) FILTER(WHERE status='pending'),
         'published',count(*) FILTER(WHERE status='published'),
-        'review',count(*) FILTER(WHERE needs_review AND status<>'merged'),
+        -- The catalogue's queue holds imported records; employer submissions have their own.
+        'review',count(*) FILTER(WHERE needs_review AND status<>'merged' AND sub.job_id IS NULL),
+        'all',count(*) FILTER(WHERE status<>'merged'),
+        'rejected',count(*) FILTER(WHERE status='rejected'),
         'archived',count(*) FILTER(WHERE status='archived'),
         'manual',count(*) FILTER(WHERE NOT automation_managed AND status NOT IN ('merged','rejected')),
         'paused',count(*) FILTER(WHERE automation_paused AND status NOT IN ('merged','rejected')),
@@ -60,7 +63,8 @@ export async function GET() {
         'submissions-closed',count(*) FILTER(WHERE status IN ('archived','rejected') AND NOT sub.is_test),
         'submissions-all',count(*) FILTER(WHERE status<>'merged' AND NOT sub.is_test),
         'submissions-test',count(*) FILTER(WHERE status<>'merged' AND sub.is_test),
-        'reports',(SELECT count(*) FROM job_reports WHERE resolved_at IS NULL)
+        'reports',(SELECT count(*) FROM job_reports WHERE resolved_at IS NULL),
+        'removals',(SELECT count(*) FROM employer_removal_requests WHERE status='review')
       ) FROM jobs LEFT JOIN job_submissions sub ON sub.job_id=jobs.id) counts,
       count(*)::int completed_runs,
       COALESCE(sum(r.imported),0)::int imported,

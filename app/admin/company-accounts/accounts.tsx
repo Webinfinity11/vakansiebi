@@ -1,5 +1,5 @@
 'use client';
-import { useEffect, useState, type SubmitEvent } from 'react';
+import { useEffect, useRef, useState, type SubmitEvent } from 'react';
 import { Plus, Search, Copy, RefreshCw, X, Mail } from 'lucide-react';
 import {
   Dialog,
@@ -138,6 +138,8 @@ export function CompanyAccounts() {
   const [create, setCreate] = useState(false);
   const [current, setCurrent] = useState<CompanyAccount | null>(null);
   const [secret, setSecret] = useState<Secret | null>(null);
+  const [secretCopied, setSecretCopied] = useState(false);
+  const working = useRef(false);
   const [aliases, setAliases] = useState<Suggestion[]>([]);
   const [username, setUsername] = useState('');
   const [usernameEdited, setUsernameEdited] = useState(false);
@@ -249,6 +251,8 @@ export function CompanyAccounts() {
     };
   }, []);
   async function act(work: () => Promise<void>) {
+    if (working.current) return;
+    working.current = true;
     setBusy(true);
     setError('');
     setNotice('');
@@ -257,6 +261,7 @@ export function CompanyAccounts() {
     } catch (e) {
       setError(e instanceof Error ? e.message : 'შეცდომა');
     } finally {
+      working.current = false;
       setBusy(false);
     }
   }
@@ -1044,7 +1049,17 @@ export function CompanyAccounts() {
       <Dialog
         open={!!secret}
         onOpenChange={(open) => {
-          if (!open) setSecret(null);
+          if (open) return;
+          // Shown once and stored nowhere: a stray Escape must not lose it.
+          if (
+            !secretCopied &&
+            !window.confirm(
+              'მონაცემები ჯერ არ დაგიკოპირებია და მეორედ აღარ გამოჩნდება. დაიხუროს?',
+            )
+          )
+            return;
+          setSecret(null);
+          setSecretCopied(false);
         }}
       >
         <DialogContent>
@@ -1063,6 +1078,7 @@ export function CompanyAccounts() {
                   onClick={() =>
                     void act(async () => {
                       const sent = await request({ action: 'send-setup', id: secret.accountId });
+                      setSecretCopied(true);
                       setNotice(`ბმული გაიგზავნა: ${sent.email}`);
                     })
                   }
@@ -1077,7 +1093,8 @@ export function CompanyAccounts() {
                       await navigator.clipboard.writeText(
                         `JOBX-ზე კომპანიის სივრცე მზადაა. პაროლის შესაქმნელად და შესასვლელად გახსენით ბმული:\n${secret.setupLink}`,
                       );
-                      setNotice('ბმული დაკოპირებულია — გაუგზავნეთ WhatsApp-ით ან ფოსტით.');
+                      setSecretCopied(true);
+                      setNotice('ბმული დაკოპირებულია — გაუგზავნე WhatsApp-ით ან ფოსტით.');
                     })
                   }
                 >
@@ -1107,6 +1124,7 @@ export function CompanyAccounts() {
                       await navigator.clipboard.writeText(
                         `${location.origin}/company\nელფოსტა: ${secret?.email}\nმომხმარებელი: ${secret?.username}\nპაროლი: ${secret?.password}`,
                       );
+                      setSecretCopied(true);
                       setNotice('მონაცემები დაკოპირებულია.');
                     })
                   }
@@ -1138,6 +1156,7 @@ export function CompanyAccounts() {
                   await navigator.clipboard.writeText(
                     `${location.origin}/company\nელფოსტა: ${secret?.email}\nმომხმარებელი: ${secret?.username}\nპაროლი: ${secret?.password}`,
                   );
+                  setSecretCopied(true);
                   setNotice('მონაცემები დაკოპირებულია.');
                 })
               }

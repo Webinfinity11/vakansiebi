@@ -25,6 +25,8 @@ export type AuditEntry = {
   tier: string | null;
   days: string | null;
   amount: string | null;
+  invoiceNumber: string | null;
+  payer: string | null;
   fields: string[];
 };
 
@@ -65,14 +67,20 @@ export async function auditHistory({
        a.before_data->>'status' "beforeStatus", a.after_data->>'status' "afterStatus",
        a.after_data->>'reason' reason, a.after_data->>'tier' tier, a.after_data->>'days' days,
        coalesce(a.after_data->>'price', a.after_data->>'amount') amount,
-       ARRAY(SELECT k FROM jsonb_object_keys(CASE
-         WHEN jsonb_typeof(a.before_data->'published')='object' AND jsonb_typeof(a.after_data->'published')='object' THEN a.after_data->'published'
-         WHEN jsonb_typeof(a.before_data->'draft')='object' AND jsonb_typeof(a.after_data->'draft')='object' THEN a.after_data->'draft'
-         WHEN jsonb_typeof(a.before_data)='object' AND jsonb_typeof(a.after_data)='object' THEN a.after_data
-         ELSE '{}'::jsonb END) k
-         WHERE k NOT IN ('status','published','draft','reason','tier','days','price','amount','invoiceId')
+       coalesce(a.after_data->>'invoiceNumber', a.before_data->>'invoiceNumber') "invoiceNumber",
+       coalesce(a.after_data->>'payerName', a.after_data->>'payer_name') payer,
+       ARRAY(SELECT k FROM jsonb_object_keys(CASE WHEN jsonb_typeof(d.old)='object' AND jsonb_typeof(d.new)='object'
+           THEN d.new ELSE '{}'::jsonb END) k
+         WHERE d.old->k IS DISTINCT FROM d.new->k
+         AND k NOT IN ('status','published','draft','reason','tier','days','price','amount','invoiceId','invoiceNumber')
          ORDER BY k) fields
      FROM audit_log a LEFT JOIN jobs j ON j.id=a.job_id
+     CROSS JOIN LATERAL (SELECT
+       CASE WHEN x.part IS NULL THEN a.before_data ELSE a.before_data->x.part END old,
+       CASE WHEN x.part IS NULL THEN a.after_data ELSE a.after_data->x.part END new
+       FROM (SELECT CASE
+         WHEN jsonb_typeof(a.before_data->'published')='object' AND jsonb_typeof(a.after_data->'published')='object' THEN 'published'
+         WHEN jsonb_typeof(a.before_data->'draft')='object' AND jsonb_typeof(a.after_data->'draft')='object' THEN 'draft' END part) x) d
      WHERE ${where.join(' AND ')}
      ORDER BY a.id DESC LIMIT ${pageSize + 1}`,
     args,

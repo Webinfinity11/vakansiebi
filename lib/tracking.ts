@@ -21,17 +21,17 @@ export const trackingSchema = z
     customEnabled: z.boolean(),
   })
   .superRefine((v, ctx) => {
-    for (const [enabled, value, field] of [
-      [v.googleEnabled, v.googleId, 'googleId'],
-      [v.yandexEnabled, v.yandexId, 'yandexId'],
-      [v.topGeEnabled, v.topGeId, 'topGeId'],
-      [v.customEnabled, v.customHtml.trim(), 'customHtml'],
+    for (const [enabled, value, field, name] of [
+      [v.googleEnabled, v.googleId, 'googleId', 'Google Analytics'],
+      [v.yandexEnabled, v.yandexId, 'yandexId', 'Yandex Metrika'],
+      [v.topGeEnabled, v.topGeId, 'topGeId', 'Top.ge'],
+      [v.customEnabled, v.customHtml.trim(), 'customHtml', 'Custom code'],
     ] as const) {
       if (enabled && !value)
         ctx.addIssue({
           code: 'custom',
           path: [field],
-          message: 'ჩართვისთვის შეავსე ველი',
+          message: `${name}: ჩართვისთვის შეავსე ველი`,
         });
     }
   });

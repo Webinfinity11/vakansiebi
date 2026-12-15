@@ -54,7 +54,7 @@ export function providerUnsubscribe(subject: string, text: string) {
   return lines.every((line) => providerBoilerplate.some((re) => re.test(line)));
 }
 export function negatedRemoval(text: string) {
-  return /\b(?:do not|don't)\s+(?:remove|delete|unsubscribe)|არ\s+(?:წაშალოთ|ამოიღოთ|გააუქმოთ)/u.test(
+  return /\b(?:do not|don't)\s+(?:remove|delete|unsubscribe)|არ\s+(?:წაშალოთ|ამოიღოთ|გააუქმოთ|წაიშალოს|ამოიღონ)|(?:წაშლა|ამოღება)\s+არ\s/u.test(
     authoredReply(text).normalize('NFKC').toLowerCase(),
   );
 }
@@ -127,6 +127,22 @@ export function authoredReply(text: string) {
     .trim()
     .slice(0, 4000);
 }
+/**
+ * "Please ensure that every vacancy … is fully deleted", the way HR departments write it.
+ * Correcting one detail of a vacancy, or asking how deletion works, is not such a request.
+ */
+function removalNoun(own: string) {
+  const request =
+    /(?:გთხოვთ|ვითხოვთ|მოვითხოვთ).{0,200}?(?:ვაკანსი|განცხადებ)(.{0,160}?)(?:წაშლა|ამოღება|მოხსნა)ს?(?![ა-ჰ])/u.exec(
+      own.replace(/\s+/g, ' '),
+    );
+  return (
+    !!request &&
+    !/როგორ|შეიძლება თუ არა|ნომრ|ნომერ|ტელეფონ|მეილ|ფოსტ|ხელფას|ანაზღაურებ|ლოგო|ფოტო|სურათ|სახელ|მისამართ|ტექსტ|ბმულ/u.test(
+      request[0],
+    )
+  );
+}
 export function explicitRemoval(text: string) {
   const own = authoredReply(text).normalize('NFKC').toLowerCase();
   if (negatedRemoval(text)) return false;
@@ -141,10 +157,21 @@ export function explicitRemoval(text: string) {
       own,
     ) ||
     /გთხოვთ.{0,120}(?:წაშალოთ|ამოიღოთ)/u.test(own) ||
+    removalNoun(own) ||
     /\b(?:remove|delete|take down|stop publishing)\b.{0,100}\b(?:vacanc\w*|jobs?|listings?|advert\w*|posting\w*)\b/iu.test(
       own,
     )
   );
+}
+const mailProviders =
+  /^(?:gmail|googlemail|yahoo|ymail|outlook|hotmail|live|msn|icloud|me|mac|aol|proton|protonmail|mail|inbox|list|bk|yandex|ya|rambler|gmx|zoho)\./;
+/** The employer's own mail domain and the name in it; null for public mail providers. */
+export function employerDomain(email: string) {
+  const domain = email.toLowerCase().split('@')[1] ?? '';
+  if (!domain || mailProviders.test(domain)) return null;
+  // Only the endings a company here would own: evolution.xyz proves nothing about Evolution.
+  const label = domain.match(/(?:^|\.)([a-z0-9-]{4,})\.(?:com\.ge|ge|com)$/)?.[1];
+  return { domain, label: label ?? null };
 }
 export function verifyRemovalWebhook(
   body: string,

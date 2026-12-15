@@ -1,6 +1,7 @@
 'use client';
 
 import { useCallback, useEffect, useRef, useState, useSyncExternalStore, type SyntheticEvent } from 'react';
+import { useUrlState } from '../url-state';
 import { adminDate, adminTime } from '@/lib/admin-format';
 import {
   emailRowMatchesQuery,
@@ -119,7 +120,7 @@ function LeadRow({ lead, operators, busy, mutate }: { lead: CallLeadItem; operat
       <span className={`ac-badge ${lead.phones.length ? 'ac-blue' : 'ac-violet'}`}>{lead.phones.length ? 'ტელეფონით' : lead.contactChannel === 'email_only' ? 'მხოლოდ ელფოსტა' : 'უკონტაქტო'}</span>
       {lead.entityType !== 'company' && <span className="ac-badge ac-violet">{entityNames[lead.entityType]}</span>}
       <span className={`ac-badge ${outcomeClass(lead.work?.outcome)}`}>{lead.work?.outcome ?? 'შედეგი ჯერ არ არის'}</span>
-      <span className={`ac-badge ${lead.work?.emailOutreachSentAt ? 'ac-success' : 'ac-warning'}`}>{lead.work?.emailOutreachSentAt ? 'ელფოსტა გაგზავნილია' : 'ელფოსტა გაუგზავნელია'}</span>
+      <span className={`ac-badge ${lead.work?.emailOutreachSentAt ? 'ac-success' : ''}`}>{lead.work?.emailOutreachSentAt ? 'ელფოსტა გაგზავნილია' : 'ელფოსტა გაუგზავნელია'}</span>
     </div>
     {lead.duplicatePhoneCompanies.length > 0 && <div className="ac-feedback ac-warning">
       <strong>{lead.duplicatePhoneContacted ? 'ამ ნომერზე ზარი უკვე დაფიქსირებულია' : 'ნომერი სხვა ჩანაწერშიც არის'}</strong>
@@ -172,7 +173,7 @@ function Settings({ settings, busy, mutate }: { settings: CallQueueSettings; bus
 
 export function AdminCalls() {
   const [data, setData] = useState<AdminCallsOverviewResponse | null>(null);
-  const [tab, setTab] = useState('operators');
+  const [tab, setTab] = useUrlState('tab', 'operators', ['operators', 'leads', 'settings', 'emails']);
   const [emailSegment, setEmailSegment] = useState<CallEmailSegment>('all_eligible');
   const [emailsData, setEmailsData] = useState<AdminCallEmailsResponse | null>(null);
   const [emailSearch, setEmailSearch] = useState('');
@@ -350,14 +351,14 @@ export function AdminCalls() {
     <output className="ac-live">{message}</output>
     {data && <>
       <dl className="ac-stats">
-        <div className="ac-blue"><dt>დასარეკები</dt><dd>{data.stats.new}</dd><small>ტელეფონით</small></div>
-        <div className="ac-violet"><dt>მუშაობაში</dt><dd>{data.stats.working}</dd></div>
-        <div className="ac-warning"><dt>გადასარეკები დღეს / ხვალ</dt><dd>{data.stats.today}</dd><small>ხვალ: {data.stats.tomorrow}</small>{data.stats.overdue > 0 && <span className="ac-badge ac-danger">ვადაგადაცილებული: {data.stats.overdue}</span>}</div>
-        <div className="ac-blue"><dt>დაფიქსირებული ზარები დღეს</dt><dd>{data.stats.callsToday}</dd><small>უპასუხა {data.stats.answeredToday} · დაინტერესდა {data.stats.interestedToday}</small></div>
-        <div className="ac-violet"><dt>გაუგზავნელი ელფოსტები</dt><dd>{data.stats.emailsUnsent}</dd></div>
-        <div className="ac-success"><dt>შეკვეთა</dt><dd>{data.stats.won}</dd></div>
+        <div><dt>დასარეკები</dt><dd>{data.stats.new}</dd><small>ტელეფონით</small></div>
+        <div><dt>მუშაობაში</dt><dd>{data.stats.working}</dd></div>
+        <div><dt>გადასარეკები დღეს / ხვალ</dt><dd>{data.stats.today}</dd><small>ხვალ: {data.stats.tomorrow}</small>{data.stats.overdue > 0 && <span className="ac-badge ac-danger">ვადაგადაცილებული: {data.stats.overdue}</span>}</div>
+        <div><dt>დაფიქსირებული ზარები დღეს</dt><dd>{data.stats.callsToday}</dd><small>უპასუხა {data.stats.answeredToday} · დაინტერესდა {data.stats.interestedToday}</small></div>
+        <div><dt>გაუგზავნელი ელფოსტები</dt><dd>{data.stats.emailsUnsent}</dd></div>
+        <div><dt>შეკვეთა</dt><dd>{data.stats.won}</dd></div>
       </dl>
-      <div className="ac-tabs" aria-label="მართვის განყოფილებები">{[['operators', 'ოპერატორები'], ['leads', 'ლიდები და გადანაწილება'], ['settings', 'პარამეტრები და ისტორია'], ['emails', 'ელფოსტები და ექსპორტი']].map(([value, label]) => <button type="button" key={value} aria-pressed={tab === value} onClick={() => { if (value !== tab) { setEmailsData(null); setEmailError(''); setCopied(''); setTab(value); } }}>{label}</button>)}</div>
+      <div className="ac-tabs" aria-label="მართვის განყოფილებები">{([['operators', 'ოპერატორები'], ['leads', 'ლიდები და გადანაწილება'], ['settings', 'პარამეტრები და ისტორია'], ['emails', 'ელფოსტები და ექსპორტი']] as const).map(([value, label]) => <button type="button" key={value} aria-pressed={tab === value} onClick={() => { if (value !== tab) { setEmailsData(null); setEmailError(''); setCopied(''); setTab(value); } }}>{label}</button>)}</div>
       <section hidden={tab !== 'operators'} className="ac-stack" aria-label="ოპერატორები">
         <section className="ac-card ac-stack" aria-label="თანამშრომლების დღის შეჯამება">
           <h2>თანამშრომლების დღის შეჯამება</h2>
@@ -439,7 +440,7 @@ export function AdminCalls() {
         <ul className="ac-email-list">{emailRows.slice(safeEmailPage * PAGE_SIZE, (safeEmailPage + 1) * PAGE_SIZE).map(row => <li className="ac-card ac-email-row" key={row.email}>
           <div className="ac-stack">
             <div className="ac-inline"><span className={`ac-badge ${tierClass(row.tier)}`}>{row.tier}</span><span className="ac-badge ac-violet">{entityNames[row.entityType]}</span></div>
-            <span className={`ac-badge ${row.emailOutreachSentAt ? 'ac-success' : 'ac-warning'}`}>{row.emailOutreachSentAt ? `გაგზავნილია · ${adminTime(row.emailOutreachSentAt)} · ${row.emailOutreachSentBy}` : 'გაუგზავნელი'}</span>
+            <span className={`ac-badge ${row.emailOutreachSentAt ? 'ac-success' : ''}`}>{row.emailOutreachSentAt ? `გაგზავნილია · ${adminTime(row.emailOutreachSentAt)} · ${row.emailOutreachSentBy}` : 'გაუგზავნელი'}</span>
             <strong className="ac-email-address">{row.email}</strong><p>{row.company}</p></div>
           <div className="ac-lead-meta ac-muted">
             {(row.contactName || row.contactRole) && <p>საკონტაქტო: {[row.contactName, row.contactRole].filter(Boolean).join(' · ')}</p>}

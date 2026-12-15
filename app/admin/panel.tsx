@@ -4,8 +4,12 @@ import { RejectMenu, QuickModeration } from './reject-menu';
 import { rejectionText, type JobRejection } from '@/lib/job-rejection';
 import { TrackingSettings } from './tracking-settings';
 import { BillingSettings } from './billing-settings';
-import { SubmissionPayment, placementIsReady } from './submission-payment';
-import { invoiceNumber } from '@/lib/billing';
+import {
+  SubmissionPayment,
+  defaultPlacement,
+  placementIsReady,
+} from './submission-payment';
+import { invoiceNumber, invoiceStatuses } from '@/lib/billing';
 import { placementLabels, type PlacementTier } from '@/lib/placement';
 import Link from 'next/link';
 import { useRouter, useSearchParams } from 'next/navigation';
@@ -18,7 +22,16 @@ import {
   analyticsPartHref,
   analyticsParts,
 } from '@/lib/admin-navigation';
-import { useCallback, useEffect, useState, type ReactNode } from 'react';
+import { adminFetch } from '@/lib/admin-request';
+import { pageParam, writeUrl } from './url-state';
+import { useUnsaved } from './unsaved';
+import {
+  useCallback,
+  useEffect,
+  useRef,
+  useState,
+  type ReactNode,
+} from 'react';
 import {
   Check,
   ChevronDown,
@@ -125,17 +138,32 @@ const time = (v: string | null) =>
       : '—';
 /* The marks a row carries beside its status, most telling first; the row shows one and a count. */
 function jobFlags(j: AdminJob) {
-  const flags: { label: string; tone?: 'warning' | 'violet' }[] = [];
+  const flags: { label: string; tone?: 'warning' | 'violet' | 'success' }[] =
+    [];
+  // Money first: whether a submission is paid decides what may be done with it.
+  if (j.submitted_at && j.invoice && j.invoice.status !== 'cancelled')
+    flags.push({
+      label: `${placementLabels[j.invoice.placement_tier ?? 'premium']} · ${j.invoice.status === 'refund_required' ? 'დასაბრუნებელია' : invoiceStatuses[j.invoice.status]}`,
+      tone:
+        j.invoice.status === 'paid'
+          ? 'success'
+          : j.invoice.status === 'refund_required'
+            ? 'warning'
+            : 'violet',
+    });
   if (j.duplicates.length > 0)
     flags.push({ label: 'შესაძლო დუბლიკატი', tone: 'warning' });
   if (j.needs_review && !['pending', 'rejected'].includes(j.status))
-    flags.push({ label: 'ცვლილება შესამოწმებელია', tone: 'warning' });
+    flags.push({ label: 'შესამოწმებელია' });
   if (!j.submitted_at && j.automation_reason && j.status !== 'published')
     flags.push({
       label: automationReasons[j.automation_reason] || j.automation_reason,
-      tone: 'warning',
     });
-  if (j.requested_placement && j.requested_placement !== 'standard')
+  if (
+    j.requested_placement &&
+    j.requested_placement !== 'standard' &&
+    !j.invoice
+  )
     flags.push({
       label: placementLabels[j.requested_placement],
       tone: 'violet',
@@ -145,8 +173,9 @@ function jobFlags(j: AdminJob) {
     flags.push({ label: 'ხელით მართული' });
   return flags;
 }
-async function request(url: string, body?: unknown) {
-  const r = await fetch(
+/* eslint-disable-next-line @typescript-eslint/no-explicit-any */
+const request = (url: string, body?: unknown): Promise<any> =>
+  adminFetch(
     url,
     body
       ? {
@@ -156,19 +185,6 @@ async function request(url: string, body?: unknown) {
         }
       : undefined,
   );
-  const d = await r.json();
-  if (r.status === 401) {
-    window.location.assign('/admin');
-    throw Error('სესია დასრულდა');
-  }
-  if (!r.ok) throw Error(d.error || 'ოპერაცია ვერ შესრულდა');
-  return d;
-}
-function defaultPlacement(j: AdminJob): PlacementTier {
-  if (j.placement_expires_at) return j.placement_tier;
-  if (j.invoice) return j.invoice.placement_tier ?? 'premium';
-  return 'standard';
-}
 /* JOBX's own vacancies, sent through the posting form, kept apart from the imported catalogue. */
 const submissionViews = [
   ['submissions', 'დადასტურებას ელოდება'],
@@ -178,6 +194,24 @@ const submissionViews = [
   ['submissions-test', 'ტესტები'],
 ] as const;
 type SubmissionView = (typeof submissionViews)[number][0];
+/* What the admin did, in its own words: "saved" said nothing about where the vacancy went. */
+const doneMessages: Record<string, string> = {
+  save: 'რედაქცია შენახულია. საიტზე გამოქვეყნებამდე არ გამოჩნდება.',
+  archive: 'ვაკანსია საიტიდან მოიხსნა და არქივშია.',
+  restore:
+    'ვაკანსია არქივიდან დაბრუნდა და განხილვას ელოდება. საიტზე გამოქვეყნების შემდეგ გამოჩნდება.',
+  'apply-source': 'წყაროს ვერსია ჩაისვა რედაქციაში.',
+  'dismiss-update': 'დარჩა არსებული ვერსია.',
+  merge: 'ვაკანსიები გაერთიანდა.',
+  'resume-automation': 'ვაკანსია ავტომატურ მართვას დაუბრუნდა.',
+  'confirm-payment':
+    'ჩარიცხვა დადასტურებულია. ვაკანსია მზადაა გამოსაქვეყნებლად.',
+  'confirm-refund': 'თანხის დაბრუნება დადასტურებულია.',
+};
+/* Two versions of a vacancy are the same when only empty fields differ: the editor writes ''
+   where the record simply has no such field. */
+const contentOf = (value: unknown) =>
+  JSON.stringify(value, (_, v) => (v === '' || v === null ? undefined : v));
 /* Every section opens the same way: what it is and what the admin does there. */
 function SectionHeading({
   title,
@@ -196,9 +230,11 @@ function SectionHeading({
 /* A submission is read first and edited only if needed, so its editor starts folded away. */
 function EditorWrap({
   submission,
+  pending,
   children,
 }: {
   submission: boolean;
+  pending: boolean;
   children: ReactNode;
 }) {
   if (!submission) return <>{children}</>;
@@ -206,7 +242,7 @@ function EditorWrap({
     <details className="raw-details submission-edit">
       <summary>
         <ChevronDown className="admin-summary-mark" aria-hidden="true" />
-        რედაქტირება დადასტურებამდე
+        {pending ? 'რედაქტირება გამოქვეყნებამდე' : 'რედაქტირება'}
       </summary>
       {children}
     </details>
@@ -284,12 +320,23 @@ export default function AdminPanel() {
     (id: string) => router.push(adminHref(id), { scroll: false }),
     [router],
   );
-  const [submissionView, setSubmissionView] =
-      useState<SubmissionView>('submissions'),
-    [status, setStatus] = useState('review'),
-    [sourceFilter, setSourceFilter] = useState(''),
-    [query, setQuery] = useState(''),
-    [page, setPage] = useState(1),
+  /* The list's filters start from the address, so a refresh or a link keeps them. */
+  const [submissionView, setSubmissionView] = useState<SubmissionView>(
+      () =>
+        submissionViews.find(([id]) => id === params.get('list'))?.[0] ??
+        'submissions',
+    ),
+    [status, setStatus] = useState(() => {
+      const asked = params.get('status') ?? '';
+      return asked === 'all' || asked in statusFilters ? asked : 'review';
+    }),
+    [sourceFilter, setSourceFilter] = useState(() => {
+      const asked = params.get('source') ?? '';
+      return asked in listingSourceNames ? asked : '';
+    }),
+    [query, setQuery] = useState(() => (params.get('q') ?? '').slice(0, 200)),
+    [page, setPage] = useState(() => pageParam(params.get('page'))),
+    [listTab, setListTab] = useState(tab),
     [picked, setPicked] = useState<Set<string>>(() => new Set()),
     [jobs, setJobs] = useState<AdminJob[]>([]),
     [total, setTotal] = useState(0),
@@ -319,6 +366,11 @@ export default function AdminPanel() {
     [draft, setDraft] = useState<Vacancy | null>(null),
     /* A vacancy being taken off the site straight from its list row. */
     [removing, setRemoving] = useState<AdminJob | null>(null),
+    /* A submission being published straight from its list row. */
+    [approving, setApproving] = useState<AdminJob | null>(null),
+    /* What to do once unsaved edits are given up. */
+    [leaving, setLeaving] = useState<(() => void) | null>(null),
+    [openedEmail, setOpenedEmail] = useState(''),
     [confirm, setConfirm] = useState<{
       action: string;
       itemId?: string;
@@ -330,7 +382,17 @@ export default function AdminPanel() {
     const timer = setTimeout(() => setMessage(''), 6000);
     return () => clearTimeout(timer);
   }, [message]);
+  // Another section's list starts from its first page.
+  if (listTab !== tab) {
+    setListTab(tab);
+    setPage(1);
+  }
+  /* Only the newest request may fill the list: an earlier, slower search used to land after
+     a later one and leave rows that did not match the words in the field. */
+  const latest = useRef(0);
   const load = useCallback(async () => {
+    const run = ++latest.current;
+    let moved = false;
     setLoading(true);
     setPicked(new Set());
     try {
@@ -344,6 +406,14 @@ export default function AdminPanel() {
             : Promise.resolve(null),
         request('/api/admin/sources'),
       ]);
+      if (run !== latest.current) return a?.jobs as AdminJob[] | undefined;
+      const pages = a ? Math.max(1, Math.ceil(a.total / 30)) : 1;
+      // The last row of the last page was just decided: show the page before it.
+      if (a && page > pages) {
+        moved = true;
+        setPage(pages);
+        return a.jobs as AdminJob[];
+      }
       if (a) {
         setJobs(a.jobs);
         setTotal(a.total);
@@ -358,32 +428,82 @@ export default function AdminPanel() {
       setError('');
       return a?.jobs as AdminJob[] | undefined;
     } catch (e) {
-      setError((e as Error).message);
+      if (run === latest.current) setError((e as Error).message);
     } finally {
-      setLoading(false);
+      if (run === latest.current && !moved) setLoading(false);
     }
   }, [status, query, page, sourceFilter, tab, submissionView]);
   useEffect(() => {
-    const t = setTimeout(() => void load(), 250);
+    const t = setTimeout(() => {
+      if (tab === 'vacancies')
+        writeUrl({
+          status: status === 'review' ? null : status,
+          source: sourceFilter,
+          q: query.trim(),
+          page: page > 1 ? page : null,
+        });
+      if (tab === 'submissions')
+        writeUrl({
+          list: submissionView === 'submissions' ? null : submissionView,
+          page: page > 1 ? page : null,
+        });
+      void load();
+    }, 250);
     return () => clearTimeout(t);
-  }, [load]);
+  }, [load, tab, status, sourceFilter, query, page, submissionView]);
   /* The list is not reloaded on a timer. A full editorial snapshot is the most
      expensive query this application runs and it is never cached, so a tab left
      open all day paid for a few hundred of them; worse, the list moved under
      whoever was reading it. Every action already reloads, and the refresh
      button is beside the search field. */
-  const moderateRow = async (job: AdminJob, action: 'publish' | 'reject', extras: Record<string, unknown> = {}) => {
-    await request('/api/admin/jobs', {
-      id: job.id, version: job.version, action,
-      ...(action === 'publish' ? { draft: job.draft,
-        ...(job.requested_placement && job.status === 'pending' ? { placement: job.requested_placement } : {}),
-      } : {}),
-      ...extras,
+  /* One decision at a time, even when two clicks land before the buttons go grey. */
+  const working = useRef(false);
+  const approveRow = async (job: AdminJob) => {
+    if (working.current) return;
+    working.current = true;
+    setBusy(true);
+    setError('');
+    try {
+      const result = await request('/api/admin/jobs', {
+        id: job.id,
+        version: job.version,
+        action: 'publish',
+        draft: job.draft,
+        // The paid package, exactly as the editor reads it. The form's own choice may be
+        // older than the invoice, and publishing with it gave the paid place up.
+        placement: defaultPlacement(job),
+      });
+      setMessage(
+        `„${job.draft.title}“ გამოქვეყნდა.${result.publicationEmailQueued ? ' წერილი დაემატა გაგზავნის რიგს.' : ''}`,
+      );
+      await load();
+    } catch (e) {
+      setError((e as Error).message);
+    } finally {
+      setApproving(null);
+      setBusy(false);
+      working.current = false;
+    }
+  };
+  const rejectRow = async (job: AdminJob, value: Record<string, unknown>) => {
+    const result = await request('/api/admin/jobs', {
+      id: job.id,
+      version: job.version,
+      action: 'reject',
+      ...value,
     });
+    setMessage(
+      `„${job.draft.title}“ უარყოფილია.${result.rejectionEmailQueued ? ' წერილი დაემატა გაგზავნის რიგს.' : ''}`,
+    );
     await load();
   };
-  const act = async (action: string, extras: Record<string, unknown> = {}) => {
-    if (!selected) return;
+  /* Answers with the failure, so a form that started the action can keep what was typed. */
+  const act = async (
+    action: string,
+    extras: Record<string, unknown> = {},
+  ): Promise<string | undefined> => {
+    if (!selected || working.current) return;
+    working.current = true;
     const selectedIndex = jobs.findIndex((job) => job.id === selected.id);
     const nextJob =
       ['publish', 'reject', 'archive'].includes(action) &&
@@ -416,9 +536,12 @@ export default function AdminPanel() {
           : {}),
         ...extras,
       });
-      const keepEditor = ['confirm-payment', 'confirm-refund', 'save'].includes(
-        action,
-      );
+      const keepEditor = [
+        'confirm-payment',
+        'confirm-refund',
+        'save',
+        'apply-source',
+      ].includes(action);
       if (!nextJob && !keepEditor) setSelected(null);
       setBillingVersion((v) => v + 1);
       setConfirm(null);
@@ -429,9 +552,7 @@ export default function AdminPanel() {
             : 'ვაკანსია გამოქვეყნდა.'
           : action === 'reject'
             ? result.rejectionEmailQueued ? 'განცხადება უარყოფილია. წერილი დაემატა გაგზავნის რიგს.' : 'განცხადება უარყოფილია.'
-            : action === 'confirm-payment'
-              ? 'ჩარიცხვა დადასტურებულია. ვაკანსია მზადაა გამოსაქვეყნებლად.'
-              : 'ცვლილება შენახულია.',
+            : (doneMessages[action] ?? 'ცვლილება შენახულია.'),
       );
       const refreshedJobs = await load();
       if (keepEditor) {
@@ -439,11 +560,17 @@ export default function AdminPanel() {
           refreshedJobs?.find((job) => job.id === selected.id) ??
           (await request(`/api/admin/jobs?status=all&id=${selected.id}`))
             .jobs[0];
-        if (refreshed)
+        if (refreshed) {
           setSelected({
             ...refreshed,
             notification_email: selected.notification_email,
           });
+          // What was saved is now the starting point; a payment leaves the edits alone.
+          if (['save', 'apply-source'].includes(action)) {
+            setDraft(refreshed.draft);
+            setOpenedEmail(selected.notification_email || '');
+          }
+        }
       }
       if (nextJob) {
         const next = refreshedJobs?.find((job) => job.id === nextJob.id);
@@ -453,9 +580,15 @@ export default function AdminPanel() {
     } catch (e) {
       setError((e as Error).message);
       setConfirm(null);
+      return (e as Error).message;
     } finally {
       setBusy(false);
+      working.current = false;
     }
+  };
+  const rejectSelected = async (value: Record<string, unknown>) => {
+    const failed = await act('reject', value);
+    if (failed) throw Error(failed);
   };
   const publishAll = async () => {
     setBusy(true);
@@ -478,7 +611,7 @@ export default function AdminPanel() {
         setMessage(`გამოქვეყნდა ${published} / ${items.length}. მიმდინარეობს…`);
       }
       setMessage(
-        `გამოქვეყნდა ${published} ვაკანსია. გამოტოვებულია ${skipped}, საჭიროებს შემოწმებას. შეტყობინებები არ გაგზავნილა.`,
+        `გამოქვეყნდა ${published} ვაკანსია.${skipped ? ` გამოტოვდა ${skipped}: ვადაგასულია ან შესასწორებელია.` : ''}`,
       );
     } catch (e) {
       setMessage(`გამოქვეყნდა ${published} ვაკანსია.`);
@@ -533,19 +666,32 @@ export default function AdminPanel() {
   const openJob = (j: AdminJob) => {
     setSelected(j);
     setDraft(j.draft);
+    setOpenedEmail(j.notification_email || '');
     setPlacement(defaultPlacement(j));
     setError('');
   };
-  /* Opens the editor over whichever tab is showing; a caller that wants the list behind it
-     switches tabs in `onFound`. */
-  const openJobById = async (id: string, onFound?: () => void) => {
+  const dirty =
+    !!selected &&
+    !!draft &&
+    (contentOf(draft) !== contentOf(selected.draft) ||
+      (selected.notification_email || '') !== openedEmail);
+  useUnsaved(dirty);
+  const leaveEditor = (next: () => void) =>
+    dirty ? setLeaving(() => next) : next();
+  /* Each record is read from its beginning, not from where the last one was left. */
+  const editor = useRef<HTMLDivElement>(null);
+  const selectedId = selected?.id;
+  useEffect(() => {
+    editor.current?.scrollTo({ top: 0 });
+  }, [selectedId]);
+  /* Opens the editor over whichever section is showing; closing it leaves the admin there. */
+  const openJobById = async (id: string) => {
     try {
       const data = await request(
         `/api/admin/jobs?status=all&id=${encodeURIComponent(id)}`,
       );
       const job = data.jobs[0] as AdminJob | undefined;
       if (!job) throw Error('ვაკანსია ვერ მოიძებნა');
-      onFound?.();
       openJob(job);
     } catch (e) {
       setError(e instanceof Error ? e.message : 'ჩატვირთვა ვერ მოხერხდა');
@@ -583,6 +729,8 @@ export default function AdminPanel() {
   /* Imported vacancies can be decided a page at a time; employer submissions are always
      read one by one. The selection belongs to the rows on screen and ends with them. */
   const selectable = tab === 'vacancies' && !loading && jobs.length > 0;
+  // A company's own submission may be paid for, so it is decided one at a time.
+  const pickable = jobs.filter((j) => !j.submitted_at);
   const pickedJobs = jobs.filter((j) => picked.has(j.id));
   const bulkSelected = async (action: 'publish' | 'archive' | 'reject') => {
     setBusy(true);
@@ -613,7 +761,7 @@ export default function AdminPanel() {
             failed.push((e as Error).message);
           }
       setMessage(
-        `${action === 'publish' ? 'გამოქვეყნდა' : action === 'archive' ? 'არქივში გადავიდა' : 'უარყოფილია'} ${done} ვაკანსია${failed.length ? `, გამოტოვდა ${failed.length}` : ''}. შეტყობინებები არ გაგზავნილა.`,
+        `${action === 'publish' ? 'გამოქვეყნდა' : action === 'archive' ? 'არქივში გადავიდა' : 'უარყოფილია'} ${done} ვაკანსია${failed.length ? `. ვერ შესრულდა ${failed.length}: ${[...new Set(failed)].slice(0, 2).join('; ')}` : ''}.`,
       );
     } catch (e) {
       setError((e as Error).message);
@@ -628,11 +776,15 @@ export default function AdminPanel() {
      touching it, so the scraper does not bring it back, and it can be restored from
      the archive. A hard delete would let the next import create it again. */
   const removeRow = async (job: AdminJob) => {
+    if (working.current) return;
+    working.current = true;
     setBusy(true);
     setError('');
     try {
       await request('/api/admin/jobs', { id: job.id, version: job.version, action: 'archive' });
-      setMessage(`„${job.draft.title}“ საიტიდან წაიშალა. აღდგენა „არქივიდან“ შეგიძლია.`);
+      setMessage(
+        `„${job.draft.title}“ საიტიდან წაიშალა. დასაბრუნებლად გახსენი არქივში.`,
+      );
       if (selected?.id === job.id) setSelected(null);
       setRemoving(null);
       await load();
@@ -640,6 +792,7 @@ export default function AdminPanel() {
       setError((e as Error).message);
       setRemoving(null);
     } finally {
+      working.current = false;
       setBusy(false);
     }
   };
@@ -662,10 +815,30 @@ export default function AdminPanel() {
             </>
           ) : (
             <>
-              <h3>ამ სიაში ვაკანსიები ჯერ არ არის</h3>
-              <p>
-                წყაროების ჩანართიდან გაუშვი შემოწმება ან აირჩიე სხვა სტატუსი.
-              </p>
+              <h3>
+                {query.trim() || sourceFilter
+                  ? 'ამ ძებნით ვაკანსია ვერ მოიძებნა'
+                  : status === 'review'
+                    ? 'შესამოწმებელი არაფერია'
+                    : 'ამ სიაში ვაკანსია არ არის'}
+              </h3>
+              {(query.trim() || sourceFilter || status !== 'all') && (
+                <button
+                  type="button"
+                  className="ds-btn ds-btn--secondary ds-btn--sm"
+                  onClick={() => {
+                    setPage(1);
+                    if (query.trim() || sourceFilter) {
+                      setQuery('');
+                      setSourceFilter('');
+                    } else setStatus('all');
+                  }}
+                >
+                  {query.trim() || sourceFilter
+                    ? 'ძებნის გასუფთავება'
+                    : 'ყველა ვაკანსიის ნახვა'}
+                </button>
+              )}
             </>
           )}
         </div>
@@ -676,10 +849,15 @@ export default function AdminPanel() {
           <div className="admin-table-head" aria-hidden="true">
             {selectable && (
               <Checkbox
-                checked={picked.size > 0 && picked.size === jobs.length}
-                indeterminate={picked.size > 0 && picked.size < jobs.length}
+                checked={picked.size > 0 && picked.size === pickable.length}
+                indeterminate={
+                  picked.size > 0 && picked.size < pickable.length
+                }
+                disabled={!pickable.length}
                 onCheckedChange={(on) =>
-                  setPicked(on ? new Set(jobs.map((j) => j.id)) : new Set())
+                  setPicked(
+                    on ? new Set(pickable.map((j) => j.id)) : new Set(),
+                  )
                 }
                 aria-label="ყველას მონიშვნა"
               />
@@ -703,6 +881,12 @@ export default function AdminPanel() {
                 {selectable && (
                   <Checkbox
                     checked={picked.has(j.id)}
+                    disabled={!!j.submitted_at}
+                    title={
+                      j.submitted_at
+                        ? 'კომპანიის გამოგზავნილი ვაკანსია ცალკე განიხილება'
+                        : undefined
+                    }
                     onCheckedChange={(on) =>
                       setPicked((current) => {
                         const next = new Set(current);
@@ -728,7 +912,7 @@ export default function AdminPanel() {
                   </span>
                   <span className="admin-row-meta">
                     {j.submitted_at ? time(j.submitted_at) : j.draft.source}
-                    {tab === 'submissions' && (
+                    {tab === 'submissions' && j.status !== 'pending' && (
                       <small
                         title={
                           vacancyStats?.error ||
@@ -739,10 +923,10 @@ export default function AdminPanel() {
                       </small>
                     )}
                   </span>
-                  <span className="admin-row-meta">
+                  <span className="admin-row-meta" title={j.draft.city}>
                     {j.draft.city || <em>დასაზუსტებელია</em>}
                   </span>
-                  <span className="admin-row-meta num">
+                  <span className="admin-row-meta num" title={j.draft.salary}>
                     {j.draft.salary || <em>—</em>}
                   </span>
                   <span className="admin-row-status">
@@ -800,7 +984,14 @@ export default function AdminPanel() {
                   )}
                 </span>
                 {tab === 'submissions' && submissionView === 'submissions-published' && <AutoPublishMark key={j.id} id={j.id} value={(j as AdminJob & AutoPublishedJob).autoPublished} />}
-                {tab === 'submissions' && submissionView === 'submissions' && <QuickModeration disabled={busy} onPublish={() => moderateRow(j, 'publish')} onReject={value => moderateRow(j, 'reject', value)} />}
+                {tab === 'submissions' && submissionView === 'submissions' && (
+                  <QuickModeration
+                    disabled={busy}
+                    unpaid={!placementIsReady(j, defaultPlacement(j))}
+                    onPublish={() => setApproving(j)}
+                    onReject={(value) => rejectRow(j, value)}
+                  />
+                )}
               </div>
             );
           })}
@@ -873,10 +1064,6 @@ export default function AdminPanel() {
       </div>
     </>
   );
-  const go = (id: string) => {
-    setPage(1);
-    setTab(id);
-  };
   return (
     <div className="admin-page admin-shell">
       <AdminNavigation
@@ -886,11 +1073,11 @@ export default function AdminPanel() {
           submissions: counts.submissions,
           reports: counts.reports,
           vacancies: counts.review,
+          removals: counts.removals,
         }}
-        onNavigate={() => setPage(1)}
       />
       <main className="admin-main">
-        {error && (
+        {error && !selected && (
           <div role="alert" className="notice">
             {error}
           </div>
@@ -918,7 +1105,7 @@ export default function AdminPanel() {
               now={observedAt}
               busy={busy}
               counts={counts}
-              go={go}
+              go={setTab}
               onReview={(source) => {
                 setStatus('review');
                 setSourceFilter(source);
@@ -934,7 +1121,7 @@ export default function AdminPanel() {
         )}
         {tab === 'submissions' && (
           <section className="admin-panel">
-            <SectionHeading title="განაცხადების განხილვა">
+            <SectionHeading title="განაცხადები">
               JOBX-ზე ფორმით გაგზავნილი; საიტზე მხოლოდ შენი დადასტურებით ჩნდება.
             </SectionHeading>
             <fieldset
@@ -1050,7 +1237,7 @@ export default function AdminPanel() {
               >
                 {busy
                   ? 'მიმდინარეობს…'
-                  : `შემოტანილის დადასტურება (${counts.pending - counts.submissions})`}
+                  : `შემოტანილის გამოქვეყნება (${counts.pending - counts.submissions})`}
               </button>
             </div>
             {jobList()}
@@ -1058,18 +1245,13 @@ export default function AdminPanel() {
         )}
         {tab === 'reports' && (
           <section className="admin-panel">
-            <SectionHeading title="დარღვევის შეტყობინებები">
+            <SectionHeading title="დარღვევები">
               მომხმარებლების შეტყობინებები: ვადაგასული, არასწორი ან დუბლიკატი.
             </SectionHeading>
             {tab === 'reports' && (
               <ReportsSection
                 onChange={() => void load()}
-                onOpenJob={(id) =>
-                  void openJobById(id, () => {
-                    setPage(1);
-                    setTab('vacancies');
-                  })
-                }
+                onOpenJob={(id) => void openJobById(id)}
               />
             )}
           </section>
@@ -1084,24 +1266,24 @@ export default function AdminPanel() {
         )}
         {tab === 'customers' && (
           <section className="admin-panel">
-            <SectionHeading title="დამსაქმებლების კონტაქტები">
+            <SectionHeading title="კონტაქტები">
               JOBX-ზე განცხადების განმთავსებლები, კონტაქტები და ვაკანსიების
               ისტორია.
             </SectionHeading>
             <EmployerContacts
-              key={billingVersion}
+              refresh={billingVersion}
               onReview={(id) => void openJobById(id)}
             />
           </section>
         )}
         {tab === 'billing' && (
           <section className="admin-panel">
-            <SectionHeading title="ინვოისები">
+            <SectionHeading title="ინვოისები და გადახდები">
               ფასიანი განთავსებები, ინვოისები და შემოსავალი.
             </SectionHeading>
             {tab === 'billing' && (
               <BillingSettings
-                key={billingVersion}
+                refresh={billingVersion}
                 onReview={(id) => void openJobById(id)}
               />
             )}
@@ -1109,8 +1291,9 @@ export default function AdminPanel() {
         )}
         {tab === 'sources' && (
           <section className="admin-panel">
-            <SectionHeading title="წყაროების მონიტორინგი">
-              თითო წყაროს მდგომარეობა. დეტალები და პარამეტრები რიგის ღილაკითაა.
+            <SectionHeading title="სკრაპერები">
+              თითოეული წყაროს მდგომარეობა. პარამეტრების სანახავად დააჭირე წყაროს
+              სახელს.
             </SectionHeading>
             <div className="ops-toolbar" aria-label="სკრაპერის მართვა">
               <p className="ops-toolbar-meta">
@@ -1242,9 +1425,6 @@ export default function AdminPanel() {
                       <th scope="col">ბოლო წარმატება</th>
                       <th scope="col">შემდეგი შემოწმება</th>
                       <th scope="col" className="ops-num">
-                        აღმოჩენილი
-                      </th>
-                      <th scope="col" className="ops-num">
                         რიგში
                       </th>
                       <th scope="col" className="ops-num">
@@ -1299,9 +1479,6 @@ export default function AdminPanel() {
                             title={next}
                           >
                             {next}
-                          </td>
-                          <td className="ops-num" data-label="აღმოჩენილი">
-                            {s.discovered ?? s.imported}
                           </td>
                           <td
                             className="ops-num"
@@ -1476,7 +1653,7 @@ export default function AdminPanel() {
                             </dd>
                           </div>
                           <div>
-                            <dt>დამუშავებული · ლაივზე</dt>
+                            <dt>დამუშავებული · საიტზე</dt>
                             <dd>
                               {s.imported} · {s.published_count ?? '—'}
                             </dd>
@@ -1706,8 +1883,8 @@ export default function AdminPanel() {
         )}
         {tab === 'removals' && (
           <section>
-            <SectionHeading title="ამოღების მოთხოვნები">
-              დამსაქმებლების მოთხოვნები და განთავსების ბლოკირება.
+            <SectionHeading title="ამოღება და ბლოკირება">
+              მოძებნე ვაკანსიები, ამოიღე საიტიდან და აკრძალე მათი ხელახლა დამატება.
             </SectionHeading>
             <RemovalsPanel />
           </section>
@@ -1852,10 +2029,10 @@ export default function AdminPanel() {
       <Sheet
         open={!!selected}
         onOpenChange={(open) => {
-          if (!open && !busy) setSelected(null);
+          if (!open && !busy) leaveEditor(() => setSelected(null));
         }}
       >
-        <SheetContent className="edit-sheet">
+        <SheetContent className="edit-sheet" ref={editor}>
           <SheetHeader>
             <SheetDescription>
               {[
@@ -1887,7 +2064,9 @@ export default function AdminPanel() {
                   aria-label="წინა ვაკანსია"
                   title="წინა ვაკანსია"
                   disabled={busy || selectedPosition <= 0}
-                  onClick={() => openJob(jobs[selectedPosition - 1])}
+                  onClick={() =>
+                    leaveEditor(() => openJob(jobs[selectedPosition - 1]))
+                  }
                 >
                   <ChevronUp size={16} aria-hidden="true" />
                 </button>
@@ -1897,7 +2076,9 @@ export default function AdminPanel() {
                   aria-label="შემდეგი ვაკანსია"
                   title="შემდეგი ვაკანსია"
                   disabled={busy || selectedPosition >= jobs.length - 1}
-                  onClick={() => openJob(jobs[selectedPosition + 1])}
+                  onClick={() =>
+                    leaveEditor(() => openJob(jobs[selectedPosition + 1]))
+                  }
                 >
                   <ChevronDown size={16} aria-hidden="true" />
                 </button>
@@ -1906,12 +2087,6 @@ export default function AdminPanel() {
           </SheetHeader>
           {selected && draft && (
             <div className="edit-body">
-              {error && (
-                <p role="alert" className="notice">
-                  {error}
-                </p>
-              )}
-
               {(submission || selected.invoice) && (
                 <SubmissionPayment
                   job={selected}
@@ -1977,7 +2152,10 @@ export default function AdminPanel() {
                   <p>პირადი საკონტაქტო მისამართი. საჯარო ვაკანსიაში არ ჩანს.</p>
                 </section>
               )}
-              <EditorWrap submission={submission}>
+              <EditorWrap
+                submission={submission}
+                pending={selected.status === 'pending'}
+              >
                 <div className="editor-logo-row">
                   <CompanyLogo company={draft.company} url={draft.logoUrl} />
                   <div>
@@ -2441,18 +2619,20 @@ export default function AdminPanel() {
               )}
               {submission && selected.status === 'pending' ? (
                 <div className="editor-actions submission-actions">
+                  {error && (
+                    <p role="alert" className="notice editor-error">
+                      {error}
+                    </p>
+                  )}
                   <button
                     className="ds-btn ds-btn--primary"
                     disabled={busy || !placementIsReady(selected, placement)}
                     onClick={() => setConfirm({ action: 'publish' })}
                   >
                     <Check size={16} aria-hidden="true" />
-                    დადასტურება და გამოქვეყნება
+                    გამოქვეყნება
                   </button>
-                  {submission ? <RejectMenu key={selected.id} disabled={busy} onReject={async value => {
-                    await request('/api/admin/jobs', { id: selected.id, version: selected.version, action: 'reject', ...value });
-                    setSelected(null); setMessage('განცხადება უარყოფილია.'); await load();
-                  }} /> : <button className="ds-btn ds-btn--ghost admin-ghost-danger" disabled={busy} onClick={() => setConfirm({ action: 'reject' })}>უარყოფა</button>}
+                  {submission ? <RejectMenu key={selected.id} disabled={busy} onReject={rejectSelected} /> : <button className="ds-btn ds-btn--ghost admin-ghost-danger" disabled={busy} onClick={() => setConfirm({ action: 'reject' })}>უარყოფა</button>}
                   <button
                     className="ds-btn ds-btn--secondary"
                     disabled={busy}
@@ -2463,6 +2643,11 @@ export default function AdminPanel() {
                 </div>
               ) : (
                 <div className="editor-actions">
+                  {error && (
+                    <p role="alert" className="notice editor-error">
+                      {error}
+                    </p>
+                  )}
                   {/* On a live vacancy the same action publishes the edits; a
                       check mark and "გამოქვეყნება" read as if it were not live. */}
                   <button
@@ -2493,17 +2678,14 @@ export default function AdminPanel() {
                   >
                     არქივში გადატანა
                   </button>
-                  {submission ? <RejectMenu key={selected.id} disabled={busy} onReject={async value => {
-                    await request('/api/admin/jobs', { id: selected.id, version: selected.version, action: 'reject', ...value });
-                    setSelected(null); setMessage('განცხადება უარყოფილია.'); await load();
-                  }} /> : <button className="ds-btn ds-btn--ghost admin-ghost-danger" disabled={busy} onClick={() => setConfirm({ action: 'reject' })}>უარყოფა</button>}
+                  {submission ? <RejectMenu key={selected.id} disabled={busy} onReject={rejectSelected} /> : <button className="ds-btn ds-btn--ghost admin-ghost-danger" disabled={busy} onClick={() => setConfirm({ action: 'reject' })}>უარყოფა</button>}
                   {['archived', 'rejected'].includes(selected.status) && (
                     <button
                       className="ds-btn ds-btn--ghost"
                       disabled={busy}
                       onClick={() => void act('restore')}
                     >
-                      შემოტანილებში დაბრუნება
+                      არქივიდან დაბრუნება
                     </button>
                   )}
                   {selected.needs_review && selected.status === 'published' && (
@@ -2538,12 +2720,12 @@ export default function AdminPanel() {
               {confirm?.action === 'pause-all-sources'
                 ? 'ყველა წყაროზე ავტომატური ძებნა შევაჩეროთ?'
                 : confirm?.action === 'bulk-publish'
-                  ? 'ყველა შემოტანილი ვაკანსია გამოვაქვეყნოთ?'
+                  ? `შემოტანილი ვაკანსიები გამოვაქვეყნოთ (${counts.pending - counts.submissions})?`
                   : confirm?.action.startsWith('bulk-selected-')
                     ? `${picked.size} მონიშნული ვაკანსია ${confirm.action.endsWith('publish') ? 'გამოვაქვეყნოთ' : confirm.action.endsWith('archive') ? 'არქივში გადავიტანოთ' : 'უარვყოთ'}?`
                     : confirm?.action === 'publish'
                       ? submission
-                        ? 'დავადასტუროთ და გამოვაქვეყნოთ?'
+                        ? 'გამოვაქვეყნოთ ვაკანსია?'
                         : 'გამოვაქვეყნოთ ეს ვერსია?'
                       : confirm?.action === 'reject' && submission
                         ? 'უარვყოფთ განცხადებას?'
@@ -2590,7 +2772,7 @@ export default function AdminPanel() {
               გაუქმება
             </button>
             <button
-              className="ds-btn ds-btn--primary"
+              className={`ds-btn ds-btn--primary${/archive|reject|merge/.test(confirm?.action ?? '') ? ' admin-danger-btn' : ''}`}
               disabled={busy}
               onClick={() =>
                 confirm &&
@@ -2615,6 +2797,70 @@ export default function AdminPanel() {
               }
             >
               დადასტურება
+            </button>
+          </div>
+        </DialogContent>
+      </Dialog>
+      <Dialog
+        open={!!approving}
+        onOpenChange={(open) => {
+          if (!open && !busy) setApproving(null);
+        }}
+      >
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>გამოვაქვეყნოთ ვაკანსია?</DialogTitle>
+            <DialogDescription>
+              {approving &&
+                `„${approving.draft.title}“ (${approving.draft.company}) საიტზე გამოჩნდება. განთავსება: ${placementLabels[defaultPlacement(approving)]}.${approving.is_test ? '' : ' დამსაქმებელს წერილი გაეგზავნება.'}`}
+            </DialogDescription>
+          </DialogHeader>
+          <div className="confirm-actions">
+            <button
+              className="ds-btn ds-btn--secondary"
+              disabled={busy}
+              onClick={() => setApproving(null)}
+            >
+              გაუქმება
+            </button>
+            <button
+              className="ds-btn ds-btn--primary"
+              disabled={busy}
+              onClick={() => approving && void approveRow(approving)}
+            >
+              გამოქვეყნება
+            </button>
+          </div>
+        </DialogContent>
+      </Dialog>
+      <Dialog
+        open={!!leaving}
+        onOpenChange={(open) => {
+          if (!open) setLeaving(null);
+        }}
+      >
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>შეუნახავი ცვლილებებია</DialogTitle>
+            <DialogDescription>
+              თუ ახლა გახვალ, ამ ვაკანსიაში შეტანილი ცვლილებები დაიკარგება.
+            </DialogDescription>
+          </DialogHeader>
+          <div className="confirm-actions">
+            <button
+              className="ds-btn ds-btn--secondary"
+              onClick={() => setLeaving(null)}
+            >
+              რედაქტირების გაგრძელება
+            </button>
+            <button
+              className="ds-btn ds-btn--primary admin-danger-btn"
+              onClick={() => {
+                leaving?.();
+                setLeaving(null);
+              }}
+            >
+              ცვლილებების გარეშე გასვლა
             </button>
           </div>
         </DialogContent>

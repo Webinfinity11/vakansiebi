@@ -39,18 +39,19 @@ export function RejectMenu({ disabled, onReject }: {
   </div>;
 }
 
-export function QuickModeration({ onPublish, onReject, disabled }: {
-  onPublish: () => Promise<void>;
+export function QuickModeration({ onPublish, onReject, disabled, unpaid }: {
+  /** Opens the confirmation; nothing is published by this click alone. */
+  onPublish: () => void;
   onReject: (value: { reason: RejectionReason; note: string }) => Promise<void>;
   disabled?: boolean;
+  /** Its paid package is not settled yet, so publishing waits for the payment. */
+  unpaid?: boolean;
 }) {
-  const [busy, setBusy] = useState(false);
-  const [error, setError] = useState('');
   return <div className="admin-quick-moderation">
-    <div className="admin-quick-buttons"><button type="button" className="ds-btn ds-btn--primary ds-btn--sm" disabled={disabled || busy} onClick={async () => {
-      setBusy(true); setError('');
-      try { await onPublish(); } catch (e) { setError(e instanceof Error ? e.message : 'დამტკიცება ვერ მოხერხდა.'); } finally { setBusy(false); }
-    }}>დამტკიცება</button><RejectMenu disabled={disabled || busy} onReject={onReject} /></div>
-    {error && <p role="alert">{error}</p>}
+    <div className="admin-quick-buttons">
+      <button type="button" className="ds-btn ds-btn--primary ds-btn--sm" disabled={disabled || unpaid} onClick={onPublish}>გამოქვეყნება</button>
+      <RejectMenu disabled={disabled} onReject={onReject} />
+      {unpaid && <small className="admin-quick-note">ჯერ ინვოისის გადახდა დაადასტურე ან პაკეტი შეცვალე: გახსენი განაცხადი.</small>}
+    </div>
   </div>;
 }

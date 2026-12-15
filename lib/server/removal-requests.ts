@@ -4,6 +4,7 @@ import { z } from 'zod';
 import { safeEmail } from '../application-contact';
 import {
   authoredReply,
+  employerDomain,
   explicitRemoval,
   fromOurDomain,
   negatedRemoval,
@@ -11,6 +12,8 @@ import {
   removalSender,
   removalTokenIn,
 } from '../employer-opt-out';
+import { removalMailSubject, removalMailText } from '../employer-removal-input';
+import { employerKey } from '../employer-identity';
 import { emailLayout } from '../email-layout';
 import { db, transaction } from './db';
 import { ApiError } from './auth';
@@ -34,6 +37,42 @@ export async function employerNamesForEmail(email: string) {
   ].slice(0, 20);
 }
 
+/**
+ * A colleague writes from the company's domain but from an address no vacancy lists.
+ * The domain has to point at exactly one employer: an agency's address sits in many
+ * clients' vacancies and must not take all of them down.
+ */
+export async function employerNamesForDomain(email: string) {
+  const own = employerDomain(email);
+  if (!own) return [];
+  if (own.label) {
+    const label = employerKey(own.label);
+    const named = (
+      await db().query(
+        `SELECT DISTINCT draft->>'company' name FROM jobs
+        WHERE employer_removal_key(draft->>'company') LIKE '%'||$1||'%'`,
+        [own.label.replaceAll('-', '')],
+      )
+    ).rows.map((row: { name: string }) => row.name);
+    const exact = named.filter((name) =>
+      [label, label + 'georgia', label + 'საქართველო'].includes(
+        employerKey(name),
+      ),
+    );
+    if (exact.length) return exact.slice(0, 20);
+  }
+  const contacts = (
+    await db().query(
+      `SELECT DISTINCT draft->>'company' name FROM jobs WHERE coalesce(draft->>'company','')<>''
+        AND lower(draft::text) ~ $1`,
+      [`@${own.domain.replace(/[.]/g, '\\.')}($|[^a-z0-9.-])`],
+    )
+  ).rows as { name: string }[];
+  return new Set(contacts.map((row) => employerKey(row.name))).size === 1
+    ? contacts.map((row) => row.name).slice(0, 20)
+    : [];
+}
+
 // The company of the vacancy our signed e-mail was about; the click may come from any address.
 export async function companyNamesForClaim(claim: { job: string; email: string }) {
   const job = (
@@ -53,14 +92,12 @@ export async function companyNamesForClaim(claim: { job: string; email: string }
 }
 
 function confirmationEmail(email: string, messageId: string | null) {
-  const text =
-    'გამარჯობა,\n\nთქვენი მოთხოვნა შესრულებულია: თქვენი კომპანიის ვაკანსიები JOBX-დან ამოღებულია. ისინი აღარ გამოჩნდება ძიებაში და მათზე განაცხადების გაგზავნა შეჩერებულია.\n\nთქვენი კომპანიის ახალი ვაკანსიებიც აღარ განთავსდება ჩვენს პლატფორმაზე. ბლოკირებას მხოლოდ თქვენი თანხმობის შემდეგ მოვხსნით.\n\nპატივისცემით,\nJOBX-ის გუნდი';
   return {
     from: 'JOBX <hr@jobx.ge>',
     to: [email],
     reply_to: 'hr@jobx.ge',
-    subject: 'JOBX — თქვენი ვაკანსიები ამოღებულია',
-    text,
+    subject: removalMailSubject,
+    text: removalMailText,
     html: emailLayout(
       process.env.APP_URL || 'https://jobx.ge',
       'თქვენი მოთხოვნა შესრულებულია',
@@ -71,6 +108,31 @@ function confirmationEmail(email: string, messageId: string | null) {
       ? { headers: { 'In-Reply-To': messageId, References: messageId } }
       : {}),
   };
+}
+
+/** The admin ticked "tell the employer": queue the standard letter for an existing block. */
+export async function queueRemovalNotice(
+  ruleId: string,
+  email: string,
+  companyNames: string[],
+) {
+  const row = (
+    await db().query(
+      `INSERT INTO employer_removal_requests(id,source_id,sender,source,excerpt,company_names,status,note,
+        suppression_id,processed_at,confirmation,confirmation_status)
+      VALUES($1,$2,$3,'admin','',$4,'removed','ვაკანსიები ამოღებულია; მომავალი იმპორტი დაბლოკილია',$5,now(),$6,'pending')
+      ON CONFLICT(source_id) DO NOTHING RETURNING id`,
+      [
+        randomUUID(),
+        `admin-notice:${ruleId}:${email}`,
+        email,
+        companyNames,
+        ruleId,
+        confirmationEmail(email, null),
+      ],
+    )
+  ).rows[0];
+  return (row?.id as string | undefined) ?? null;
 }
 
 export async function approveRemovalRequest(
@@ -145,6 +207,11 @@ export async function recordRemovalRequest(input: {
     input.source !== 'email' ||
     !!input.token?.explicit ||
     explicitRemoval(input.text) ||
+    // A bare subject such as "ვაკანსიების წაშლის მოთხოვნა" is the request itself.
+    (/(?:ვაკანსი|განცხადებ).{0,60}(?:წაშლ|ამოღებ|მოხსნ)[ა-ჰ]*\s+(?:თაობაზე\s+)?მოთხოვნ/u.test(
+      input.subject || '',
+    ) &&
+      !negatedRemoval(input.text)) ||
     providerUnsubscribe(input.subject || '', input.text) ||
     (unsubscribeSubject && !authoredReply(input.text));
   const review =
@@ -153,9 +220,11 @@ export async function recordRemovalRequest(input: {
     /წაშ|ამოიღ|თანხმობ|unsubscribe|remove|delete|permission|consent/iu.test(
       excerpt,
     );
-  const names = review
+  let names = review
     ? input.companyNames || (await employerNamesForEmail(sender))
     : [];
+  if (review && !names.length && input.authenticated)
+    names = await employerNamesForDomain(sender);
   const created = (
     await db().query(
       `INSERT INTO employer_removal_requests(id,source_id,message_id,sender,source,subject,excerpt,company_names,status,note)
@@ -232,9 +301,11 @@ export async function processReceivedRemoval(
   const sender = removalSender(String(mail.from || ''));
   if (!sender || fromOurDomain(sender)) return { ignored: true };
   // Authentication comes from the provider's receiving server, not a forgeable message header.
+  // A failed DMARC check outweighs DKIM: the passing signature belongs to some other domain.
   const authenticated =
     mail.authentication?.dmarc === 'pass' ||
-    mail.authentication?.dkim === 'pass';
+    (mail.authentication?.dmarc !== 'fail' &&
+      mail.authentication?.dkim === 'pass');
   const text =
     typeof mail.text === 'string'
       ? mail.text

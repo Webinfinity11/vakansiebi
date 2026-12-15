@@ -46,8 +46,8 @@
   margin: 0;
   padding: var(--ds-space-2) var(--ds-space-3);
   border-radius: var(--ds-radius-md);
-  background: var(--ds-warning-soft);
-  color: var(--ds-warning);
+  background: var(--ds-accent-soft);
+  color: var(--ds-ink);
   font-size: var(--ds-text-sm);
 }
 .ops-stats {
@@ -170,9 +170,13 @@
 }
 .ops-sources .ops-state,
 .ops-sources td.ops-time[title] {
-  max-width: 280px;
+  max-width: 200px;
   overflow: hidden;
   text-overflow: ellipsis;
+}
+/* Nine columns fit a 1280px screen when the cells stand a little closer. */
+.ops-sources :is(th, td) {
+  padding-inline: var(--ds-space-2);
 }
 .ops-table .ops-actions {
   width: 1%;

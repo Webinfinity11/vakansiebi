@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useState, type SubmitEvent } from 'react';
+import { useEffect, useRef, useState, type SubmitEvent } from 'react';
 import { Check, Copy, ExternalLink, Search, X } from 'lucide-react';
 import {
   invoiceNumber,
@@ -53,8 +53,10 @@ export function ManualInvoiceForm({
   const [sendEmail, setSendEmail] = useState(false);
 
   const [busy, setBusy] = useState(false);
+  const working = useRef(false);
   const [error, setError] = useState('');
   const [created, setCreated] = useState<CreatedResult | null>(null);
+  const [createdService, setCreatedService] = useState('');
   const [copied, setCopied] = useState(false);
 
   useEffect(() => {
@@ -135,6 +137,8 @@ export function ManualInvoiceForm({
       setError('ჯერ აირჩიე ვაკანსია სიიდან');
       return;
     }
+    if (working.current) return;
+    working.current = true;
     setBusy(true);
     setError('');
     setCreated(null);
@@ -173,13 +177,34 @@ export function ManualInvoiceForm({
       const d = await r.json();
       if (!r.ok) throw Error(d.error || 'ინვოისის შექმნა ვერ მოხერხდა');
       setCreated(d as CreatedResult);
+      setCreatedService(
+        invoiceServiceLabel({
+          placement_tier: (d as CreatedResult).invoice.placementTier,
+          service_description:
+            mode === 'standalone' && preset === 'custom'
+              ? serviceDescription.trim()
+              : undefined,
+        }),
+      );
       setCopied(false);
+      // An emptied form, so a second press cannot issue the same invoice again.
+      setSelected(null);
+      setPayerName('');
+      setPayerTaxId('');
+      setVacancyTitle('');
+      setServiceDescription('');
+      setBillingEmail('');
+      setSendEmail(false);
+      setPreset('premium');
+      setCustomAmount(String(premiumPriceGEL));
+      setCustomDays(String(premiumDays));
       onCreated();
     } catch (e) {
       setError(
         e instanceof Error ? e.message : 'ინვოისის შექმნა ვერ მოხერხდა',
       );
     } finally {
+      working.current = false;
       setBusy(false);
     }
   }
@@ -516,13 +541,7 @@ export function ManualInvoiceForm({
           <div>
             <strong>
               ინვოისი #{created.invoice.number} შექმნილია —{' '}
-              {invoiceServiceLabel({
-                placement_tier: created.invoice.placementTier,
-                service_description:
-                  mode === 'standalone' && preset === 'custom'
-                    ? serviceDescription.trim()
-                    : undefined,
-              })}{' '}
+              {createdService}{' '}
               ({created.invoice.amountGel} ₾ / {created.invoice.serviceDays}{' '}
               დღე)
             </strong>

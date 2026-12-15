@@ -1,6 +1,9 @@
 'use client';
 import { adminUntil } from '@/lib/admin-format';
-import { useEffect, useState, type SubmitEvent } from 'react';
+import { adminFetch } from '@/lib/admin-request';
+import { useUnsaved } from './unsaved';
+import { useUrlPage, useUrlState } from './url-state';
+import { useEffect, useRef, useState, type SubmitEvent } from 'react';
 import {
   Check,
   ChevronDown,
@@ -24,6 +27,7 @@ import {
   invoiceStatuses,
   invoiceServiceLabel,
   premiumDays,
+  vipDays,
   premiumPriceGEL,
   vipPriceGEL,
 } from '@/lib/billing';
@@ -45,9 +49,10 @@ type Totals = {
   refunds_due_count: number;
 };
 const day = 86400000;
+const blankPayee = { payee_name: '', payee_tax_id: '', bank_name: '', iban: '' };
 /* Each invoice state in the colour of its meaning, the same badges as every other status. */
 const invoiceTone: Record<keyof typeof invoiceStatuses, string> = {
-  pending: 'ds-badge ds-badge--warning',
+  pending: 'ds-badge ds-badge--accent',
   paid: 'ds-badge ds-badge--success',
   cancelled: 'ds-badge',
   refund_required: 'ds-badge ds-badge--danger',
@@ -58,27 +63,37 @@ function daysLeft(expires: string, now: number) {
   return Math.max(1, Math.ceil((Date.parse(expires) - now) / day));
 }
 export function BillingSettings({
+  refresh,
   onReview,
 }: {
+  /** Grows when a vacancy's payment was decided in the editor. */
+  refresh: number;
   onReview: (id: string) => void;
 }) {
   const [invoices, setInvoices] = useState<EditableInvoice[]>([]);
   const [editingInvoice, setEditingInvoice] = useState<EditableInvoice | null>(
     null,
   );
-  const [page, setPage] = useState(1);
+  const [page, setPage] = useUrlPage();
+  const [filter, setFilter] = useUrlState('status', 'all', [
+    'all',
+    'pending',
+    'refund_required',
+  ]);
+  const working = useRef(false);
   const [total, setTotal] = useState(0);
   const [placements, setPlacements] = useState<Placement[]>([]);
   const [totals, setTotals] = useState<Totals | null>(null);
   const [loadedAt, setLoadedAt] = useState(0);
-  const [values, setValues] = useState({
-    payee_name: '',
-    payee_tax_id: '',
-    bank_name: '',
-    iban: '',
-  });
+  const [values, setValues] = useState(blankPayee);
   const [saved, setSaved] = useState(values);
   const [editing, setEditing] = useState(false);
+  // What the reload may overwrite: never a form someone is filling in.
+  const typing = useRef(false);
+  useEffect(() => {
+    typing.current = editing;
+  }, [editing]);
+  useUnsaved(editing && JSON.stringify(values) !== JSON.stringify(saved));
   const [busy, setBusy] = useState(false);
   const [ready, setReady] = useState(false);
   const [message, setMessage] = useState('');
@@ -95,13 +110,18 @@ export function BillingSettings({
   const [copiedToken, setCopiedToken] = useState('');
   useEffect(() => {
     const controller = new AbortController();
-    void fetch(`/api/admin/billing?page=${page}`, {
+    void adminFetch<{
+      settings: Record<keyof typeof blankPayee, string | null> | null;
+      emailEnabled: boolean;
+      invoices: EditableInvoice[];
+      total: number;
+      placements: Placement[];
+      totals: Totals | null;
+    }>(`/api/admin/billing?page=${page}&status=${filter}`, {
       signal: controller.signal,
       cache: 'no-store',
     })
-      .then(async (r) => {
-        const d = await r.json();
-        if (!r.ok) throw Error(d.error || 'ინვოისები ვერ ჩაიტვირთა');
+      .then((d) => {
         if (d.settings) {
           const next = {
             payee_name: d.settings.payee_name || '',
@@ -109,7 +129,7 @@ export function BillingSettings({
             bank_name: d.settings.bank_name || '',
             iban: d.settings.iban || '',
           };
-          setValues(next);
+          if (!typing.current) setValues(next);
           setSaved(next);
         }
         setEmailEnabled(Boolean(d.emailEnabled));
@@ -125,22 +145,22 @@ export function BillingSettings({
         if (!controller.signal.aborted) setLoadError(e.message);
       });
     return () => controller.abort();
-  }, [page, version]);
+  }, [page, version, refresh, filter]);
 
   async function runInvoiceAction(
     invoiceId: string,
     action: 'confirm-payment' | 'cancel',
   ) {
+    if (working.current) return;
+    working.current = true;
     setActionBusyId(invoiceId);
     setInvoiceMessage('');
     try {
-      const r = await fetch('/api/admin/billing/invoices', {
+      const d = await adminFetch<{ activated?: boolean }>('/api/admin/billing/invoices', {
         method: 'PATCH',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ invoiceId, action }),
       });
-      const d = await r.json();
-      if (!r.ok) throw Error(d.error || 'მოქმედება ვერ შესრულდა');
       setPendingConfirm(null);
       setInvoiceMessage(
         action === 'cancel'
@@ -155,6 +175,7 @@ export function BillingSettings({
         e instanceof Error ? e.message : 'მოქმედება ვერ შესრულდა',
       );
     } finally {
+      working.current = false;
       setActionBusyId('');
     }
   }
@@ -182,13 +203,11 @@ export function BillingSettings({
     setBusy(true);
     setMessage('');
     try {
-      const r = await fetch('/api/admin/billing', {
+      await adminFetch('/api/admin/billing', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(parsed.data),
       });
-      const d = await r.json();
-      if (!r.ok) throw Error(d.error);
       setSaved(parsed.data);
       setEditing(false);
       setMessage(
@@ -200,8 +219,16 @@ export function BillingSettings({
       setBusy(false);
     }
   }
+  const showOnly = (status: typeof filter) => {
+    setPage(1);
+    setFilter(status);
+    requestAnimationFrame(() =>
+      document.getElementById('bl-inv')?.scrollIntoView({ block: 'start' }),
+    );
+  };
+  const noPayee = ready && !saved.iban;
   const payee = [
-    ['payee_name', 'მიმღები (მაგ: ი/მ ლუკა კაპანაძე)'],
+    ['payee_name', 'მიმღები'],
     ['payee_tax_id', 'პ/ნ · ს/კ (არასავალდებულო)'],
     ['bank_name', 'ბანკი'],
     ['iban', 'ანგარიში (IBAN)'],
@@ -241,12 +268,22 @@ export function BillingSettings({
             <dd>
               {totals.awaiting} ₾ <small>({totals.awaiting_count})</small>
             </dd>
+            {totals.awaiting_count > 0 && (
+              <button type="button" onClick={() => showOnly('pending')}>
+                ინვოისების ნახვა
+              </button>
+            )}
           </div>
           <div data-alert={totals.refunds_due_count > 0 || undefined}>
             <dt>დასაბრუნებელი</dt>
             <dd>
               {totals.refunds_due} ₾ <small>({totals.refunds_due_count})</small>
             </dd>
+            {totals.refunds_due_count > 0 && (
+              <button type="button" onClick={() => showOnly('refund_required')}>
+                ინვოისების ნახვა
+              </button>
+            )}
           </div>
         </dl>
       )}
@@ -296,7 +333,7 @@ export function BillingSettings({
                           className="ds-btn ds-btn--secondary ds-btn--sm"
                           onClick={() => onReview(p.id)}
                         >
-                          განცხადების მართვა
+                          ვაკანსიის გახსნა
                         </button>
                       </span>
                     </li>
@@ -343,6 +380,7 @@ export function BillingSettings({
                 <button
                   type="button"
                   className="ds-btn ds-btn--primary ds-btn--sm"
+                  disabled={noPayee}
                   onClick={() => {
                     setInvoiceMessage('');
                     setCreating(true);
@@ -353,6 +391,33 @@ export function BillingSettings({
                 </button>
               )}
             </header>
+            {noPayee && (
+              <p className="records-hint">
+                ინვოისის შესაქმნელად ჯერ ქვემოთ შეავსე მიმღების რეკვიზიტები.
+              </p>
+            )}
+            <fieldset className="admin-chips" aria-label="ინვოისების სტატუსი">
+              {(
+                [
+                  ['all', 'ყველა'],
+                  ['pending', 'გადახდის მოლოდინში'],
+                  ['refund_required', 'დასაბრუნებელი'],
+                ] as const
+              ).map(([key, label]) => (
+                <button
+                  key={key}
+                  type="button"
+                  className="ds-chip"
+                  aria-pressed={filter === key}
+                  onClick={() => {
+                    setPage(1);
+                    setFilter(key);
+                  }}
+                >
+                  {label}
+                </button>
+              ))}
+            </fieldset>
             {invoiceMessage && (
               <output className="records-message">{invoiceMessage}</output>
             )}
@@ -392,18 +457,6 @@ export function BillingSettings({
                         </span>
                       </span>
                       <span className="records-actions">
-                        <button
-                          type="button"
-                          className="ds-btn ds-btn--secondary ds-btn--sm"
-                          disabled={rowBusy || !!editingInvoice}
-                          onClick={() => {
-                            setInvoiceMessage('');
-                            setEditingInvoice(inv);
-                          }}
-                        >
-                          <Pencil size={15} aria-hidden="true" />
-                          გადამხდელის რედაქტირება
-                        </button>
                         {inv.status === 'pending' && inv.id && !isConfirming && (
                           <>
                             <button
@@ -417,7 +470,7 @@ export function BillingSettings({
                                 })
                               }
                             >
-                              ჩარიცხვის დადასტურება
+                              ჩაირიცხა
                             </button>
                             <button
                               type="button"
@@ -436,6 +489,11 @@ export function BillingSettings({
                         )}
                         {isConfirming && pendingConfirm && (
                           <>
+                            <small className="records-warn">
+                              {pendingConfirm.action === 'confirm-payment'
+                                ? `${inv.amount_gel} ₾ ნამდვილად ჩაირიცხა? გადახდილს ვეღარ დააბრუნებ მოლოდინში.`
+                                : 'გაუქმებული ინვოისი ვეღარ აღდგება.'}
+                            </small>
                             <button
                               type="button"
                               className="ds-btn ds-btn--primary ds-btn--sm"
@@ -463,43 +521,66 @@ export function BillingSettings({
                             </button>
                           </>
                         )}
-                        <button
-                          type="button"
-                          className="ds-btn ds-btn--secondary ds-btn--sm"
-                          onClick={() => void copyLink(inv.token)}
-                        >
-                          {copiedToken === inv.token ? (
-                            <Check size={15} aria-hidden="true" />
-                          ) : (
-                            <Copy size={15} aria-hidden="true" />
-                          )}
-                          {copiedToken === inv.token ? 'დაკოპირდა' : 'ბმული'}
-                        </button>
-                        <a
-                          className="ds-btn ds-btn--secondary ds-btn--sm"
-                          href={`/invoices/${inv.token}`}
-                          target="_blank"
-                          rel="noopener noreferrer"
-                        >
-                          <ExternalLink size={16} aria-hidden="true" />
-                          ინვოისი
-                        </a>
                         {inv.job_id && (
                           <button
                             type="button"
                             className="ds-btn ds-btn--ghost ds-btn--sm"
                             onClick={() => onReview(inv.job_id!)}
                           >
-                            განცხადება
+                            ვაკანსია
                           </button>
                         )}
+                        <button
+                          type="button"
+                          className="ds-btn ds-btn--ghost ds-btn--icon ds-btn--sm"
+                          disabled={rowBusy || !!editingInvoice}
+                          aria-label={`ინვოისი ${invoiceNumber(inv.number)}: გადამხდელის რედაქტირება`}
+                          title="გადამხდელის რედაქტირება"
+                          onClick={() => {
+                            setInvoiceMessage('');
+                            setEditingInvoice(inv);
+                          }}
+                        >
+                          <Pencil size={16} aria-hidden="true" />
+                        </button>
+                        <button
+                          type="button"
+                          className="ds-btn ds-btn--ghost ds-btn--icon ds-btn--sm"
+                          aria-label={`ინვოისი ${invoiceNumber(inv.number)}: ბმულის კოპირება`}
+                          title={
+                            copiedToken === inv.token
+                              ? 'დაკოპირდა'
+                              : 'ბმულის კოპირება'
+                          }
+                          onClick={() => void copyLink(inv.token)}
+                        >
+                          {copiedToken === inv.token ? (
+                            <Check size={16} aria-hidden="true" />
+                          ) : (
+                            <Copy size={16} aria-hidden="true" />
+                          )}
+                        </button>
+                        <a
+                          className="ds-btn ds-btn--ghost ds-btn--icon ds-btn--sm"
+                          href={`/invoices/${inv.token}`}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          aria-label={`ინვოისი ${invoiceNumber(inv.number)}: გახსნა`}
+                          title="ინვოისის გახსნა"
+                        >
+                          <ExternalLink size={16} aria-hidden="true" />
+                        </a>
                       </span>
                     </li>
                   );
                 })}
               </ul>
             ) : (
-              <p className="records-empty">ინვოისები ჯერ არ არის.</p>
+              <p className="records-empty">
+                {filter === 'all'
+                  ? 'ინვოისები ჯერ არ არის.'
+                  : 'ასეთი ინვოისი არ არის.'}
+              </p>
             )}
             {(page > 1 || page * 30 < total) && (
               <div className="records-pages">
@@ -530,7 +611,7 @@ export function BillingSettings({
               <div>
                 <h2 id="bl-payee">ინვოისის რეკვიზიტები</h2>
                 <p>
-                  VIP — {vipPriceGEL} ₾ / {premiumDays} დღე; სუპერ VIP —{' '}
+                  VIP — {vipPriceGEL} ₾ / {vipDays} დღე; სუპერ VIP —{' '}
                   {premiumPriceGEL} ₾ / {premiumDays} დღე. თანხა ირიცხება ამ
                   ანგარიშზე; ჩარიცხვას ადმინისტრატორი ადასტურებს.
                 </p>

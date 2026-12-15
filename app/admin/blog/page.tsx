@@ -15,7 +15,7 @@ export default async function AdminBlog() {
     <AdminWorkspace
       active="blog"
       title="ბლოგი"
-      description="ახალი სტატიის დამატება, არსებული სტატიების რედაქტირება და გამოქვეყნება."
+      description="დაწერე, შეცვალე და გამოაქვეყნე სტატიები."
     >
       <BlogEditor />
     </AdminWorkspace>

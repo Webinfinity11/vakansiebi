@@ -1,12 +1,38 @@
-.admin-shell .admin-side {
+.admin-page.admin-shell .admin-side {
   gap: 18px;
   padding: 20px 12px 12px;
 }
-.admin-shell .admin-side nav {
-  gap: 12px;
+.admin-page.admin-shell .admin-side nav {
+  gap: 8px;
 }
-.admin-shell .admin-nav-group {
-  gap: 3px;
+.admin-page.admin-shell .admin-nav-group {
+  gap: 1px;
+}
+/* The sections scroll by themselves, so the site link and "გასვლა" never leave the screen. */
+@media (min-width: 901px) {
+  .admin-page.admin-shell .admin-side {
+    overflow: hidden;
+  }
+  .admin-page.admin-shell .admin-side nav {
+    flex: 1;
+    min-height: 0;
+    align-content: start;
+    overflow-y: auto;
+    scrollbar-width: thin;
+  }
+  .admin-page.admin-shell .admin-nav-group a {
+    min-height: 30px;
+    padding-block: 4px;
+  }
+  .admin-page.admin-shell .admin-nav-group h2 {
+    margin-bottom: 0;
+  }
+  .admin-page.admin-shell .admin-side {
+    gap: 14px;
+  }
+  .admin-page.admin-shell .admin-side-foot {
+    grid-template-columns: 1fr auto;
+  }
 }
 .admin-nav-group a {
   display: flex;
@@ -63,6 +89,7 @@
   font-size: 12px;
 }
 .admin-menu-search:focus-within {
+  box-shadow: 0 0 0 3px var(--ds-focus);
   border-color: var(--ds-accent);
 }
 .admin-menu-empty {

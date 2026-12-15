@@ -99,15 +99,15 @@ export function validateEditableArticle(
       draft.title.trim().length < 8 ||
       !draft.category.trim() ||
       draft.description.trim().length < 20 ||
-      draft.takeaway.trim().length < 20 ||
+      // Only the opening may go without a subheading.
       draft.sections.some(
-        (section) =>
-          !section.title.trim() ||
+        (section, index) =>
+          (index > 0 && !section.title.trim()) ||
           !section.paragraphs.some((p) => p.text.trim().length >= 20),
       )
     )
       throw new Error(
-        'გამოქვეყნებამდე შეავსე სათაური, თემა, აღწერა, მთავარი რჩევა და ქვეთავების ტექსტი.',
+        'გამოქვეყნებამდე შეავსე სათაური, თემა და ყველა ქვეთავის ტექსტი.',
       );
     const body = [
       articleText(draft),

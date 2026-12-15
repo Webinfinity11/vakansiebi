@@ -17,6 +17,7 @@ export function BlogArticleView({
   preview?: boolean;
   views?: number;
 }) {
+  const headings = post.sections.filter((section) => section.title);
   const viewsLabel = preview ? null : blogViewsLabel(views);
   return (
     <main className="blog-article-main">
@@ -88,24 +89,28 @@ export function BlogArticleView({
           </header>
         </div>
         <div className="blog-article-layout">
-          <nav className="blog-contents" aria-labelledby="blog-contents-title">
-            <h2 id="blog-contents-title">
-              <UiText>სარჩევი</UiText>
-            </h2>
-            <ol>
-              {post.sections.map((section) => (
-                <li key={section.id}>
-                  <a href={`#${section.id}`}>{section.title}</a>
-                </li>
-              ))}
-            </ol>
-          </nav>
+          {headings.length > 0 && (
+            <nav className="blog-contents" aria-labelledby="blog-contents-title">
+              <h2 id="blog-contents-title">
+                <UiText>სარჩევი</UiText>
+              </h2>
+              <ol>
+                {headings.map((section) => (
+                  <li key={section.id}>
+                    <a href={`#${section.id}`}>{section.title}</a>
+                  </li>
+                ))}
+              </ol>
+            </nav>
+          )}
           <div className="blog-reading-column">
-            <p className="blog-takeaway">{post.takeaway}</p>
+            {post.takeaway && (
+              <p className="blog-takeaway">{post.takeaway}</p>
+            )}
             <div className="blog-article-body">
               {post.sections.map((section) => (
                 <section key={section.id} id={section.id}>
-                  <h2>{section.title}</h2>
+                  {section.title && <h2>{section.title}</h2>}
                   {section.paragraphs.map(({ text }) => (
                     <p key={text}>{text}</p>
                   ))}
@@ -136,7 +141,7 @@ export function BlogArticleView({
                       <p>{section.table.note}</p>
                     </div>
                   )}
-                  {section.checklist && (
+                  {!!section.checklist?.length && (
                     <ol className="blog-checklist">
                       {section.checklist.map((question) => (
                         <li key={question}>{question}</li>

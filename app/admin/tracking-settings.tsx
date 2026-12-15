@@ -1,6 +1,7 @@
 'use client';
 import { useEffect, useState, type SubmitEvent } from 'react';
 import { trackingSchema, type TrackingRecord } from '@/lib/tracking';
+import { useUnsaved } from './unsaved';
 import './tracking-settings.css';
 
 export function TrackingSettings() {
@@ -29,14 +30,7 @@ export function TrackingSettings() {
     return () => controller.abort();
   }, [reload]);
   const dirty = JSON.stringify(record) !== JSON.stringify(saved);
-  useEffect(() => {
-    if (!dirty) return;
-    const warn = (event: BeforeUnloadEvent) => {
-      event.preventDefault();
-    };
-    window.addEventListener('beforeunload', warn);
-    return () => window.removeEventListener('beforeunload', warn);
-  }, [dirty]);
+  useUnsaved(dirty);
   async function save(event: SubmitEvent<HTMLFormElement>) {
     event.preventDefault();
     if (!record) return;
@@ -87,10 +81,6 @@ export function TrackingSettings() {
         !error && <output>პარამეტრები იტვირთება…</output>
       ) : (
         <form onSubmit={save}>
-          <p>
-            არსებული ანალიტიკა და პიქსელები ერთ სივრცეში. შენახვის შემდეგ საიტის
-            ხელახლა გამოქვეყნება საჭირო არ არის.
-          </p>
           <fieldset disabled={busy}>
             {(
               [
@@ -99,16 +89,16 @@ export function TrackingSettings() {
                   'googleEnabled',
                   'Google Analytics',
                   'Measurement ID',
-                  'G-9S8J0W7QXM',
+                  'მაგ. G-XXXXXXXXXX',
                 ],
                 [
                   'yandexId',
                   'yandexEnabled',
                   'Yandex Metrika',
                   'Counter ID',
-                  '112737833',
+                  'მაგ. 12345678',
                 ],
-                ['topGeId', 'topGeEnabled', 'Top.ge', 'Site ID', '118973'],
+                ['topGeId', 'topGeEnabled', 'Top.ge', 'Site ID', 'მაგ. 123456'],
               ] as const
             ).map(([id, enabled, title, label, placeholder]) => (
               <section className="tracking-card ds-card" key={id}>
@@ -145,7 +135,13 @@ export function TrackingSettings() {
                     onChange={(e) => {
                       setRecord({
                         ...record,
-                        settings: { ...record.settings, [id]: e.target.value },
+                        settings: {
+                          ...record.settings,
+                          [id]:
+                            id === 'googleId'
+                              ? e.target.value.toUpperCase()
+                              : e.target.value,
+                        },
                       });
                       setMessage('');
                     }}
@@ -232,7 +228,7 @@ export function TrackingSettings() {
             </button>
             <output>
               {dirty
-                ? 'შეუნახავი ცვლილებები'
+                ? error || 'შეუნახავი ცვლილებები'
                 : message || 'ყველა ცვლილება შენახულია'}
             </output>
           </div>

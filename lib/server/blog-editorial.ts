@@ -220,7 +220,8 @@ export async function updateEditorialArticle(
           : 'შეამოწმე ტექსტი, ქვეთავები და სათაურის უნიკალურობა.',
       );
     }
-    if (content.slug !== current.slug)
+    // The address follows the title until the article has been public once.
+    if (content.slug !== current.slug && current.published_at)
       throw new ApiError('სტატიის მისამართის შეცვლა დაუშვებელია');
     if (action === 'publish' && content.coverKey === 'none')
       throw new ApiError('გამოქვეყნებამდე შეარჩიე თემის შესაბამისი ბანერი.');
@@ -244,8 +245,8 @@ export async function updateEditorialArticle(
             ? 'draft'
             : current.status;
     const saved = await c.query<EditorialArticle>(
-      `UPDATE blog_articles SET content=$2,title=$3,status=$4,revision=revision+1,updated_at=now(),published_at=CASE WHEN $4='published' THEN coalesce(published_at,now()) ELSE published_at END,human_reviewed_at=CASE WHEN $4='published' THEN now() ELSE human_reviewed_at END WHERE id=$1 RETURNING *`,
-      [id, content, content.title, status],
+      `UPDATE blog_articles SET content=$2,title=$3,status=$4,slug=$5,revision=revision+1,updated_at=now(),published_at=CASE WHEN $4='published' THEN coalesce(published_at,now()) ELSE published_at END,human_reviewed_at=CASE WHEN $4='published' THEN now() ELSE human_reviewed_at END WHERE id=$1 RETURNING *`,
+      [id, content, content.title, status, content.slug],
     );
     return saved.rows[0];
   });

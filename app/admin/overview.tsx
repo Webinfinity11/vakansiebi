@@ -1,5 +1,7 @@
 'use client';
 import { SkeletonNumber, SkeletonRows } from '../skeleton';
+import { adminFetch } from '@/lib/admin-request';
+import { useUrlState } from './url-state';
 import { useEffect, useState } from 'react';
 import {
   CircleAlert,
@@ -221,18 +223,17 @@ export function OverviewPanel({
   onAct: (source: string, body: Record<string, unknown>) => void;
   onReview: (source: string) => void;
 }) {
-  const [days, setDays] = useState<OverviewPeriod>(1);
+  const [asked, ask] = useUrlState('days', '1', ['1', '7', '30']);
+  const days = Number(asked) as OverviewPeriod;
   const [data, setData] = useState<Overview | null>(null);
   const [error, setError] = useState('');
   useEffect(() => {
     const controller = new AbortController();
-    void fetch(`/api/admin/overview?days=${days}`, {
+    void adminFetch<Overview>(`/api/admin/overview?days=${days}`, {
       signal: controller.signal,
       cache: 'no-store',
     })
-      .then(async (response) => {
-        const body = await response.json();
-        if (!response.ok) throw Error(body.error || 'მონაცემები ვერ ჩაიტვირთა');
+      .then((body) => {
         setData(body);
         setError('');
       })
@@ -262,7 +263,7 @@ export function OverviewPanel({
               type="button"
               className="ds-chip"
               aria-pressed={days === value}
-              onClick={() => setDays(value)}
+              onClick={() => ask(String(value) as '1' | '7' | '30')}
             >
               {label}
             </button>

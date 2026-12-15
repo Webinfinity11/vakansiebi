@@ -12,6 +12,7 @@ import {
   createEditorialArticle,
   staticEditorialArticles,
 } from '@/lib/server/blog-editorial';
+import { blogViewCounts } from '@/lib/server/blog-views';
 export const dynamic = 'force-dynamic';
 function configured() {
   if (process.env.BLOG_STORAGE_ENABLED !== 'true')
@@ -24,11 +25,13 @@ export async function GET() {
   try {
     await requireAdmin();
     const storageEnabled = process.env.BLOG_STORAGE_ENABLED === 'true';
+    const articles = storageEnabled
+      ? await editorialArticles()
+      : staticEditorialArticles();
     return Response.json(
       {
-        articles: storageEnabled
-          ? await editorialArticles()
-          : staticEditorialArticles(),
+        articles,
+        views: await blogViewCounts(articles.map((article) => article.slug)),
         storageEnabled,
       },
       {

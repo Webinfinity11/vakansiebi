@@ -1,6 +1,9 @@
 'use client';
 import { SkeletonRows } from '../skeleton';
 import { adminClock, adminDay } from '@/lib/admin-format';
+import { adminFetch } from '@/lib/admin-request';
+import { invoiceNumber } from '@/lib/billing';
+import { useUrlState } from './url-state';
 import { useEffect, useState } from 'react';
 import { ChevronDown, ChevronRight, ChevronUp, RefreshCw } from 'lucide-react';
 import './admin-records.css';
@@ -23,7 +26,36 @@ const actions: Record<string, string> = {
   'billing.settings.updated': 'ბილინგის პარამეტრები',
   'company.save': 'კომპანიის გვერდი',
   'employer.decide': 'კომპანიის სახელები',
-  'scraper.dispatch': 'სკრეიპერის გაშვება',
+  'invoice.created.manual': 'ინვოისის შექმნა',
+  'invoice.cancelled.manual': 'ინვოისის გაუქმება',
+  'invoice.payer.updated': 'გადამხდელის რეკვიზიტების შეცვლა',
+  'placement.duration-corrected': 'განთავსების ვადის შესწორება',
+  'placement.renewal_requested': 'განთავსების გაგრძელების მოთხოვნა',
+  'placement.renewal_cancelled': 'გაგრძელების მოთხოვნის გაუქმება',
+  'company.account_created': 'კომპანიის ანგარიშის შექმნა',
+  'company.account_enable': 'კომპანიის ანგარიშის ჩართვა',
+  'company.account_disable': 'კომპანიის ანგარიშის გათიშვა',
+  'company.account_reset-password': 'კომპანიის პაროლის განახლება',
+  'company.password_changed': 'კომპანიამ პაროლი შეცვალა',
+  'company.password_set_by_link': 'კომპანიამ პაროლი დააყენა',
+  'company.google_linked': 'Google-ით შესვლის დაკავშირება',
+  'company.cv_base': 'CV ბაზის წვდომის შეცვლა',
+  'company.trusted_mode': 'ავტომატური გამოქვეყნების უფლება',
+  'company.placement_requested': 'განთავსების მოთხოვნა',
+  'company.deleted': 'კომპანიის ანგარიშის წაშლა',
+  'call_operator.created': 'ოპერატორის დამატება',
+  'call_operator.updated': 'ოპერატორის შეცვლა',
+  'call_operator.password_reset': 'ოპერატორის პაროლის განახლება',
+  'call_operator.password_changed': 'ოპერატორმა პაროლი შეცვალა',
+  'employer.automation': 'კომპანიის ავტომატიზაცია',
+  'employer.suppressed': 'კომპანიის დაბლოკვა',
+  'employer.unsuppressed': 'კომპანიის განბლოკვა',
+  'employer.rule_updated': 'ბლოკირების პირობების შეცვლა',
+  'resume.deleted': 'რეზიუმეს წაშლა',
+  'source.retired': 'წყაროს გათიშვა',
+  'resume-automation': 'ავტომატურ მართვას დაბრუნება',
+  merge: 'გაერთიანება',
+  'scraper.dispatch': 'სკრაპერის გაშვება',
   'submission.received': 'დამსაქმებლის განცხადება',
   'submission.test': 'ტესტის ნიშანი შეიცვალა',
   'automation.published': 'ავტომატურად გამოქვეყნდა',
@@ -95,6 +127,37 @@ const fieldNames: Record<string, string> = {
   payee_name: 'მიმღები',
   bank_name: 'ბანკი',
   iban: 'IBAN',
+  payee_tax_id: 'საიდენტიფიკაციო კოდი',
+  payer_name: 'გადამხდელი',
+  payer_tax_id: 'ს/კ',
+  payerName: 'გადამხდელი',
+  payerTaxId: 'ს/კ',
+  salaryMax: 'ხელფასი',
+  companyDescription: 'კომპანიის აღწერა',
+  coverUrl: 'გარეკანი',
+  cover_url: 'გარეკანი',
+  logo_url: 'ლოგო',
+  benefits: 'ბენეფიტები',
+  whyUs: 'რატომ ჩვენთან',
+  why_us: 'რატომ ჩვენთან',
+  cvBoxEnabled: 'CV-ის მიღება',
+  enabled: 'წვდომა',
+  login: 'მომხმარებელი',
+  username: 'მომხმარებელი',
+  notificationEmail: 'ელფოსტა',
+  email: 'ელფოსტა',
+  phone: 'ტელეფონი',
+  phones: 'ტელეფონები',
+  names: 'სახელები',
+  domains: 'დომენები',
+  googleId: 'Google Analytics',
+  googleEnabled: 'Google Analytics',
+  yandexId: 'Yandex Metrika',
+  yandexEnabled: 'Yandex Metrika',
+  topGeId: 'Top.ge',
+  topGeEnabled: 'Top.ge',
+  customEnabled: 'დამატებითი კოდი',
+  customHtml: 'დამატებითი კოდი',
 };
 /* Internal bookkeeping fields say nothing to a person reading the history. */
 const quietFields = new Set(['version', 'warnings', 'source', 'url']);
@@ -124,7 +187,8 @@ function Change({ e }: { e: AuditEntry }) {
     ...new Set(
       e.fields
         .filter((f) => !quietFields.has(f))
-        .map((f) => fieldNames[f] ?? f),
+        // A field without a name here is an internal one; its raw key helps nobody.
+        .map((f) => fieldNames[f] ?? 'სხვა დეტალები'),
     ),
   ];
   const tier = e.tier
@@ -133,7 +197,15 @@ function Change({ e }: { e: AuditEntry }) {
       ? `${e.amount} ₾`
       : '';
   const status = e.afterStatus && e.afterStatus !== e.beforeStatus;
-  if (!fields.length && !tier && !e.reason && !status) return null;
+  const invoice = [
+    e.invoiceNumber && /^\d+$/.test(e.invoiceNumber)
+      ? `№ ${invoiceNumber(Number(e.invoiceNumber))}`
+      : e.invoiceNumber && `№ ${e.invoiceNumber}`,
+    e.payer,
+  ]
+    .filter(Boolean)
+    .join(' · ');
+  if (!fields.length && !tier && !e.reason && !status && !invoice) return null;
   return (
     <span className="history-diff">
       {status && (
@@ -147,6 +219,7 @@ function Change({ e }: { e: AuditEntry }) {
           <ins>{statuses[e.afterStatus!] ?? e.afterStatus}</ins>
         </span>
       )}
+      {invoice && <span>{invoice}</span>}
       {e.reason && <span>{reasons[e.reason] ?? e.reason}</span>}
       {tier && <ins>{tier}</ins>}
       {!!fields.length && (
@@ -171,13 +244,11 @@ function useHistory(scope: string, job?: string) {
     const params = new URLSearchParams({ scope });
     if (job) params.set('job', job);
     if (before) params.set('before', before);
-    void fetch(`/api/admin/history?${params}`, {
-      signal: controller.signal,
-      cache: 'no-store',
-    })
-      .then(async (response) => {
-        const data = await response.json();
-        if (!response.ok) throw Error(data.error || 'ისტორია ვერ ჩაიტვირთა');
+    void adminFetch<{ entries: AuditEntry[]; more: boolean }>(
+      `/api/admin/history?${params}`,
+      { signal: controller.signal, cache: 'no-store' },
+    )
+      .then((data) => {
         setEntries((old) =>
           before ? [...old, ...data.entries] : data.entries,
         );
@@ -496,7 +567,11 @@ export function HistoryPanel({
 }: {
   onOpenJob: (id: string) => void;
 }) {
-  const [scope, setScope] = useState<string>('people');
+  const [scope, setScope] = useUrlState(
+    'scope',
+    'people',
+    scopes.map(([key]) => key),
+  );
   return (
     <section
       className="reports-section history-panel"

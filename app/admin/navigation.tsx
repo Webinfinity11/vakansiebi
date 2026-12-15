@@ -15,12 +15,14 @@ import {
   LayoutDashboard,
   ListChecks,
   LogOut,
+  ContactRound,
+  KeyRound,
+  Newspaper,
   PhoneCall,
   ReceiptText,
   ScrollText,
   Search,
   SlidersHorizontal,
-  Users,
   type LucideIcon,
 } from 'lucide-react';
 import { Brand } from '../brand';
@@ -34,10 +36,10 @@ const icons: Record<string, LucideIcon> = {
   reports: Flag,
   employers: Building2,
   resumes: FileText,
-  blog: FileText,
-  customers: Users,
+  blog: Newspaper,
+  customers: ContactRound,
   calls: PhoneCall,
-  'company-accounts': Users,
+  'company-accounts': KeyRound,
   billing: ReceiptText,
   removals: Ban,
   sources: Activity,
@@ -48,11 +50,9 @@ const icons: Record<string, LucideIcon> = {
 export function AdminNavigation({
   active,
   counts = {},
-  onNavigate,
 }: {
   active: string;
   counts?: Record<string, number>;
-  onNavigate?: () => void;
 }) {
   const [open, setOpen] = useState(false);
   const [query, setQuery] = useState('');
@@ -65,6 +65,7 @@ export function AdminNavigation({
       .toLocaleLowerCase()
       .includes(query.trim().toLocaleLowerCase()),
   );
+  const groups = [...new Set(items.map((item) => item.group))];
   useEffect(() => {
     if (!open) return;
     const close = (event: KeyboardEvent) => {
@@ -112,29 +113,31 @@ export function AdminNavigation({
           />
         </label>
         <nav aria-label="ადმინის განყოფილებები">
-          <div className="admin-nav-group">
-            {items.map((item) => {
-              const Icon = icons[item.id];
-              const count = counts[item.id];
-              return (
-                <Link
-                  prefetch={false}
-                  key={item.id}
-                  href={'href' in item ? item.href : adminHref(item.id)}
-                  aria-current={selected === item.id ? 'page' : undefined}
-                  title={item.description}
-                  onClick={() => {
-                    setOpen(false);
-                    onNavigate?.();
-                  }}
-                >
-                  <Icon size={17} />
-                  <span>{item.label}</span>
-                  {!!count && <b>{count}</b>}
-                </Link>
-              );
-            })}
-          </div>
+          {groups.map((group) => (
+            <div className="admin-nav-group" key={group}>
+              {group !== 'მთავარი' && <h2>{group}</h2>}
+              {items
+                .filter((item) => item.group === group)
+                .map((item) => {
+                  const Icon = icons[item.id];
+                  const count = counts[item.id];
+                  return (
+                    <Link
+                      prefetch={false}
+                      key={item.id}
+                      href={'href' in item ? item.href : adminHref(item.id)}
+                      aria-current={selected === item.id ? 'page' : undefined}
+                      title={item.description}
+                      onClick={() => setOpen(false)}
+                    >
+                      <Icon size={17} />
+                      <span>{item.label}</span>
+                      {!!count && <b>{count}</b>}
+                    </Link>
+                  );
+                })}
+            </div>
+          ))}
           {!items.length && (
             <p className="admin-menu-empty">განყოფილება ვერ მოიძებნა</p>
           )}
@@ -170,9 +173,22 @@ export function AdminWorkspace({
   description: string;
   children: ReactNode;
 }) {
+  // These sections do not load the catalogue, so they ask only for the menu's counts.
+  const [counts, setCounts] = useState<Record<string, number>>({});
+  useEffect(() => {
+    const controller = new AbortController();
+    void fetch('/api/admin/counts', {
+      cache: 'no-store',
+      signal: controller.signal,
+    })
+      .then((response) => (response.ok ? response.json() : {}))
+      .then(setCounts)
+      .catch(() => {});
+    return () => controller.abort();
+  }, [active]);
   return (
     <div className="admin-page admin-shell">
-      <AdminNavigation active={active} />
+      <AdminNavigation active={active} counts={counts} />
       <main className="admin-main">
         <section className="admin-panel">
           <header className="admin-page-head">

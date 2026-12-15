@@ -121,7 +121,7 @@ export function ReportsSection({
                   {report.title}
                 </a>
                 <div className="reports-meta">
-                  <span className="ds-badge ds-badge--warning">
+                  <span className="ds-badge">
                     {reasons[report.reason]}
                   </span>
                   <time dateTime={report.created_at}>

@@ -342,14 +342,28 @@
   white-space: nowrap;
 }
 .records-cell[data-soon] {
-  color: var(--ds-warning);
+  color: var(--ds-danger);
   font-weight: var(--ds-weight-strong);
 }
 .records-actions {
   display: flex;
   flex-wrap: wrap;
+  align-items: center;
   justify-content: flex-end;
-  gap: var(--ds-space-2);
+  gap: var(--ds-space-1);
+}
+@media (min-width: 1100px) {
+  .records-rows--invoices .records-actions:not(:has(.records-warn)) {
+    flex-wrap: nowrap;
+  }
+}
+.records-actions > .ds-btn {
+  flex-shrink: 0;
+}
+.records-warn {
+  flex: 1 1 100%;
+  color: var(--ds-ink-2);
+  text-align: end;
 }
 .records-pages {
   display: flex;
@@ -532,8 +546,11 @@
     flex: 1 1 100%;
     justify-content: flex-start;
   }
-  .records-actions > .ds-btn {
+  .records-actions > .ds-btn:not(.ds-btn--icon) {
     flex: 1 1 0;
+  }
+  .records-warn {
+    text-align: start;
   }
   .records .ds-input {
     min-height: var(--ds-control-touch);

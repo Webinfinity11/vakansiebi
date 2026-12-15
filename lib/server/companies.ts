@@ -5,17 +5,22 @@ import { ApiError } from './auth';
 import { companyKey } from '../company-key';
 import { isLocalLogoUrl, safeExternalUrl } from '../vacancy-media';
 
-const external = z
-  .string()
-  .max(2000)
-  .refine((v) => !v || safeExternalUrl(v) === v);
+/* Saved as the browser writes it: "https://example.com" and "https://example.com/" are one
+   address, and refusing the first rejected every site typed without the final slash. */
+const address = (problem: string, ready: (v: string) => boolean = () => false) =>
+  z
+    .string()
+    .trim()
+    .max(2000)
+    .refine((v) => !v || ready(v) || !!safeExternalUrl(v), problem)
+    .transform((v) => (!v || ready(v) ? v : safeExternalUrl(v)));
 export const companySchema = z.object({
   name: z.string().trim().min(2).max(300),
-  logoUrl: z
-    .string()
-    .max(2000)
-    .refine((v) => !v || isLocalLogoUrl(v) || safeExternalUrl(v) === v),
-  website: external,
+  logoUrl: address(
+    'ლოგოს ბმული არ გამოდგება: უნდა იწყებოდეს https://-ით',
+    isLocalLogoUrl,
+  ),
+  website: address('ვებსაიტის ბმული არ გამოდგება: უნდა იწყებოდეს https://-ით'),
   description: z.string().trim().max(3000),
   coverUrl: z
     .string()

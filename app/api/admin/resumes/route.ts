@@ -110,7 +110,12 @@ export async function DELETE(request: Request) {
     await requireAdmin();
     checkOrigin(request);
     const { id } = z.object({ id: z.uuid() }).parse(await readBody(request));
-    await db().query('DELETE FROM resumes WHERE id=$1', [id]);
+    // The journal records that a résumé was deleted, never whose: that is what was deleted.
+    await db().query(
+      `WITH gone AS (DELETE FROM resumes WHERE id=$1 RETURNING id)
+       INSERT INTO audit_log(action,actor) SELECT 'resume.deleted','admin' FROM gone`,
+      [id],
+    );
     return Response.json({ ok: true }, { headers });
   } catch (e) {
     return apiError(e);

@@ -50,7 +50,27 @@ const patterns: [RegExp, (...m: string[]) => string][] = [
     () => 'გაშვება შეწყდა; შემდეგი გაშვება დარჩენილ ვაკანსიებს გაიმეორებს',
   ],
   [/^Listing page: ([^;]+)$/, (rest) => `სიის გვერდი: ${runMessage(rest)}`],
-  [/^Source returned HTTP (\d+)$/, (code) => `წყარომ დააბრუნა HTTP ${code}`],
+  // A refusal carries the server's whole answer after the code; the code is what matters.
+  [
+    /^Source returned HTTP (\d+)(?:\s[\s\S]*)?$/,
+    (code) =>
+      code === '403'
+        ? 'წყარომ წვდომა დაბლოკა (HTTP 403)'
+        : `წყარომ დააბრუნა HTTP ${code}`,
+  ],
+  [
+    /^(\d+) invalid new snapshots? skipped$/,
+    (n) => `${n} არასრული ვაკანსია გამოტოვდა`,
+  ],
+  [/^This operation was aborted$/, () => 'გაშვება დროის ლიმიტით შეწყდა'],
+  [
+    /^(\S+) vacancy listing missing$/,
+    (name) => `${name}: ვაკანსიების სია ვერ მოიძებნა`,
+  ],
+  [
+    /^Source request failed: (?:EAI_AGAIN|ENOTFOUND)$/,
+    () => 'წყაროს მისამართი ვერ მოიძებნა',
+  ],
   [
     /^Employer returned HTTP (\d+)$/,
     (code) => `დამსაქმებლის საიტმა დააბრუნა HTTP ${code}`,
@@ -60,8 +80,8 @@ const patterns: [RegExp, (...m: string[]) => string][] = [
     () => 'წყარო კავშირზე არ გამოვიდა',
   ],
   [
-    /^Source request failed: (?:UND_ERR_CONNECT_TIMEOUT|.*[Tt]imeout.*)$/,
-    () => 'წყარო დროულად არ უპასუხა',
+    /^Source request failed: (?:UND_ERR_CONNECT_TIMEOUT|ETIMEDOUT|.*[Tt]imeout.*)$/,
+    () => 'წყარომ დროულად არ უპასუხა',
   ],
   [
     /^Source request failed: ([^;]+)$/,
@@ -84,6 +104,11 @@ function part(text: string): string {
 
 export function runMessage(text: string): string {
   const trimmed = text.trim();
+  // The answer's body may itself contain "; ", so it goes before the parts are split.
+  const refusal = trimmed.match(
+    /^((?:Listing page: )?Source returned HTTP \d+)\s*\{[\s\S]*$/,
+  );
+  if (refusal) return runMessage(refusal[1]);
   const pieces: string[] = [];
   const parts = trimmed.split('; ');
   for (let i = 0; i < parts.length; i++) {

@@ -77,12 +77,17 @@ void test('only explicit new instructions opt out; quoted footers and negated re
     'არ მსურს ვაკანსიის განთავსება',
     'unsubscribe',
     'Please remove our job listing',
+    'გთხოვთ, უზრუნველყოთ ჩვენი კომპანიის ყველა\nაქტიური ვაკანსიის თქვენი პლატფორმიდან სრულად წაშლა.',
+    'მოვითხოვთ ჩვენი განცხადებების ამოღებას',
   ])
     assert.equal(explicitRemoval(text), true, text);
   for (const text of [
     'გმადლობთ',
     'არ წაშალოთ ჩვენი ვაკანსია',
     'Please do not remove our listing',
+    'გთხოვთ, ვაკანსიაში ტელეფონის ნომრის წაშლა',
+    'გთხოვთ მითხრათ, როგორ ხდება ვაკანსიის წაშლა',
+    'გთხოვთ, ვაკანსია არ წაიშალოს',
     'Thanks\nOn Thu, Company wrote:\nunsubscribe',
     'გამარჯობა\n> წაშალეთ',
     'სხვა კითხვა მაქვს\n---------- Forwarded message ---------\nწაშალეთ',

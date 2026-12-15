@@ -10,6 +10,8 @@ import {
 import { SwipeApplications } from './swipe-applications';
 import { SkeletonRows } from '../skeleton';
 import { adminTime } from '@/lib/admin-format';
+import { useUrlState, writeUrl, pageParam } from './url-state';
+import { useSearchParams } from 'next/navigation';
 import { useEffect, useRef, useState } from 'react';
 import { type Cv } from '@/lib/cv';
 import { CvDialog } from './cv-dialog';
@@ -46,11 +48,15 @@ const actionNames: Record<Activity['kind'], string> = {
 };
 /** The CV tab: saved resumes and CVs sent through Swipe, one at a time, with one search. */
 export function ResumesPanel() {
-  const [view, setView] = useState<'saved' | 'swipe'>('saved');
-  const [input, setInput] = useState('');
-  const [q, setQ] = useState('');
+  const params = useSearchParams();
+  const [view, setView] = useUrlState('cv', 'saved', ['saved', 'swipe']);
+  const [input, setInput] = useState(() => params.get('q') ?? '');
+  const [q, setQ] = useState(input);
   useEffect(() => {
-    const timer = setTimeout(() => setQ(input.trim()), 300);
+    const timer = setTimeout(() => {
+      setQ(input.trim());
+      writeUrl({ q: input.trim() });
+    }, 300);
     return () => clearTimeout(timer);
   }, [input]);
   return (
@@ -99,7 +105,8 @@ export function ResumesPanel() {
 function SavedResumes({ q }: { q: string }) {
   const [rows, setRows] = useState<Resume[]>([]);
   const [summary, setSummary] = useState<CvSummary | null>(null);
-  const [page, setPage] = useState(0);
+  const params = useSearchParams();
+  const [page, setPage] = useState(() => pageParam(params.get('page')) - 1);
   const [more, setMore] = useState(false);
   const [version, setVersion] = useState(0);
   const [selected, setSelected] = useState<{
@@ -123,6 +130,12 @@ function SavedResumes({ q }: { q: string }) {
       .then(async (response) => {
         const data = await response.json().catch(() => ({}));
         if (!response.ok) throw Error(data.error || 'რეზიუმეები ვერ ჩაიტვირთა');
+        // The page's last résumé was just deleted: show the page before it.
+        if (!data.resumes.length && page) {
+          setPage(page - 1);
+          return;
+        }
+        writeUrl({ page: page ? page + 1 : null });
         setRows(data.resumes);
         setMore(data.more);
         if (data.summary) setSummary(data.summary);
@@ -161,7 +174,7 @@ function SavedResumes({ q }: { q: string }) {
   async function remove(row: Resume) {
     if (
       !window.confirm(
-        `წაიშალოს ${row.fullName || 'ეს'} რეზიუმე და მისი ფოტო? ამას ვეღარ დააბრუნებ.`,
+        `წაიშალოს ${[row.fullName || 'უსახელო რეზიუმე', row.title, adminTime(row.createdAt)].filter(Boolean).join(' · ')}? ფოტოც წაიშლება და ვეღარ დააბრუნებ.`,
       )
     )
       return;

@@ -737,9 +737,19 @@
   border-radius: var(--ds-radius-lg);
   background: var(--ds-surface);
 }
-.billing-totals > div[data-alert] {
-  border-color: var(--ds-warning);
-  background: var(--ds-warning-soft);
+.billing-totals > div[data-alert] dd {
+  color: var(--ds-danger);
+}
+.billing-totals button {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--ds-accent);
+  font: inherit;
+  font-size: var(--ds-text-sm);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  cursor: pointer;
 }
 .billing-totals dt {
   font-size: var(--ds-text-sm);
@@ -3104,14 +3114,14 @@ body:has(.admin-shell) .job-choice-options {
   max-width: min(340px, calc(100vw - 32px));
 }
 
-/* Notices: amber for "look at this", red for a failure; both from the semantic tokens. */
+/* Notices: the brand's soft blue for information, red for a failure. */
 :is(.admin-shell, .edit-sheet) .notice {
   margin: 0;
   padding: var(--ds-space-3) var(--ds-space-4);
-  border: 1px solid color-mix(in srgb, var(--ds-warning) 22%, transparent);
+  border: 1px solid var(--ds-line);
   border-radius: var(--ds-radius-md);
-  background: var(--ds-warning-soft);
-  color: var(--ds-warning);
+  background: var(--ds-accent-soft);
+  color: var(--ds-ink);
   font-size: var(--ds-text-sm);
   line-height: 1.6;
 }
@@ -3487,8 +3497,8 @@ body:has(.admin-shell) .job-choice-options {
 /* Queue as a table: one bordered container, dense aligned rows, a status column that never
    moves. The whole row still opens the editor; the checkbox sits outside that button. */
 .admin-shell .admin-table {
-  --admin-cols: minmax(0, 2.2fr) minmax(0, 0.9fr) minmax(0, 0.8fr)
-    minmax(0, 0.7fr) minmax(0, 2fr);
+  --admin-cols: minmax(0, 2.1fr) minmax(0, 0.8fr) minmax(0, 1.15fr)
+    minmax(0, 1.1fr) minmax(0, 1.6fr);
   display: grid;
   overflow: hidden;
   border: 1px solid var(--ds-line);
@@ -3619,9 +3629,19 @@ body:has(.admin-shell) .job-choice-options {
   color: var(--ds-ink-3);
   font-size: var(--ds-text-sm);
 }
+/* A pay range or two cities wrap onto a second line: cut short they said nothing. */
 .admin-shell .admin-row-meta {
   display: grid;
   font-variant-numeric: tabular-nums;
+  white-space: normal;
+  overflow-wrap: break-word;
+  line-height: 1.4;
+}
+/* Two lines hold a range; a source's whole paragraph about pay stays in the title. */
+.admin-shell .admin-row-meta:not(:has(small)) {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
 }
 .admin-shell .admin-row-meta small {
   font-size: var(--ds-text-xs);
@@ -3640,14 +3660,16 @@ body:has(.admin-shell) .job-choice-options {
   gap: var(--ds-space-1);
   min-width: 0;
 }
-/* One line per row: a long mark shortens rather than stacking the row taller. */
+/* A mark that does not fit beside the status goes under it: half a badge told nothing. */
 .admin-shell .admin-row-status {
+  flex-wrap: wrap;
   overflow: hidden;
 }
 .admin-shell .admin-row-status > * {
   display: block;
   flex: 0 1 auto;
   min-width: 0;
+  max-width: 100%;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -3958,3 +3980,33 @@ body:has(.admin-shell) .job-choice-options {
 .admin-auto-publish { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding: 10px 14px; color: var(--ds-ink); }
 .admin-auto-publish > span { font-size: 12px; line-height: 1.6; }
 .admin-auto-publish > small { flex-basis: 100%; color: #b42318; }
+
+/* The editor's failure stands beside the button that caused it. */
+.editor-actions > .editor-error {
+  flex: 1 1 100%;
+  grid-column: 1 / -1;
+}
+/* The reasons open inside the sticky bar; they scroll there instead of covering the vacancy. */
+.editor-actions .admin-reject-menu {
+  max-height: 42vh;
+  overflow-y: auto;
+}
+.editor-actions .admin-reject-menu textarea {
+  min-height: 56px;
+}
+.admin-quick-note {
+  align-self: center;
+  color: var(--ds-ink-3);
+  font-size: var(--ds-text-sm);
+}
+.admin-employer-last {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--ds-space-2);
+}
+/* The overview's numbers lead somewhere; the arrow says so. */
+.overview-kpis button > span::after {
+  content: ' →';
+  color: var(--ds-accent);
+}
