@@ -30,7 +30,7 @@ void test(
     const before = await analyticsSummary(90);
     assert.deepEqual(
       before.searchPerformance.find((r) => r.value === 'ფლებოტომისტი'),
-      { value: 'ფლებოტომისტი', searches: 1, empty: 1 },
+      { value: 'ფლებოტომისტი', searches: 1, empty: 1, filtered: 0 },
     );
     assert.equal(before.searches[0].value, 'მოლარე');
     assert.equal(

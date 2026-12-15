@@ -41,6 +41,8 @@ void test(
           fullName: 'ნინო ტესტი',
           phone: '555 12 34 56',
           email: 'nino@example.com',
+          // Only a finished CV is stored.
+          summary: 'სამი წელი ვმუშაობდი მოლარედ სუპერმარკეტში.',
         },
       });
       await recordResumeContact({ ...resume, job: ours, kind: 'cv' });

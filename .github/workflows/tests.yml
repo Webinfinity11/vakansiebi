@@ -1,0 +1,57 @@
+name: Tests
+
+# Called by deploy.yml before every release, and run on pull requests.
+# Uses only a throwaway database on the runner: no secrets, nothing of production.
+on:
+  workflow_call:
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_HOST_AUTH_METHOD: trust
+          POSTGRES_DB: ertad_test
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 20
+    env:
+      PGUSER: postgres
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: '22'
+          cache: npm
+      - run: npm ci --ignore-scripts --no-audit --no-fund
+      - name: Typecheck
+        run: npx tsc --noEmit
+      - name: Create the test databases
+        run: |
+          DATABASE_URL=postgresql://postgres@localhost:5432/ertad_test npm run db:migrate
+          psql -h localhost -d ertad_test -c 'CREATE DATABASE jobx_company_local TEMPLATE ertad_test'
+      - name: Tests
+        env:
+          DATABASE_URL: postgresql://postgres@localhost:5432/ertad_test
+          RUN_DB_TESTS: '1'
+        run: npm test
+      - name: Company account tests
+        if: ${{ !cancelled() }}
+        env:
+          DATABASE_URL: postgresql://postgres@localhost:5432/jobx_company_local
+          RUN_COMPANY_DB_TESTS: '1'
+        run: npx tsx --test --test-concurrency=1 $(grep -lE "RUN_COMPANY_DB_TESTS|jobx_company_local" tests/*.test.ts)
