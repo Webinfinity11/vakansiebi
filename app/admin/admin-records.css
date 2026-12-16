@@ -352,7 +352,7 @@
   justify-content: flex-end;
   gap: var(--ds-space-1);
 }
-@media (min-width: 1100px) {
+@media (min-width: 1280px) {
   .records-rows--invoices .records-actions:not(:has(.records-warn)) {
     flex-wrap: nowrap;
   }
@@ -841,4 +841,24 @@
 .manual-invoice-created p {
   margin: var(--ds-space-1) 0 0;
   color: var(--ds-ink-2);
+}
+
+/* What a live vacancy would change to: the old text struck out, the new one under it. */
+.waiting-change { display: grid; gap: 10px; margin-bottom: 16px; padding: 16px; border: 1px solid var(--ds-accent); border-radius: 12px; background: var(--ds-surface); }
+.waiting-change h3 { margin: 0; font-size: 15px; }
+.waiting-change p { margin: 0; }
+.waiting-change dl { display: grid; gap: 12px; margin: 0; }
+.waiting-change dt { margin-bottom: 2px; color: var(--ds-ink-3); font-size: 13px; }
+.waiting-change dd { display: grid; gap: 4px; margin: 0; overflow-wrap: anywhere; white-space: pre-line; line-height: 1.55; }
+.waiting-change del { color: var(--ds-danger); }
+.waiting-change ins { color: var(--ds-success); font-weight: 600; text-decoration: none; }
+.edit-sheet .editor-notice > .ds-input { width: 100%; max-width: 420px; }
+.edit-sheet:focus { outline: none; }
+@media (max-width: 760px) {
+  .edit-sheet .editor-logo-row { flex-wrap: wrap; }
+}
+/* With a vacancy open, its decision buttons sit at the bottom: the message moves to the top. */
+body:has(.edit-sheet[data-open]) .admin-toast { top: 24px; right: 72px; bottom: auto; }
+@media (max-width: 760px) {
+  body:has(.edit-sheet[data-open]) .admin-toast { top: 16px; right: 64px; }
 }

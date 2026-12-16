@@ -61,7 +61,10 @@ const send = <T,>(body: Record<string, unknown>, signal?: AbortSignal) =>
 const failure = (e: unknown) =>
   e instanceof Error ? e.message : 'მოქმედება ვერ შესრულდა';
 
-export function RemovalsPanel() {
+export function RemovalsPanel({ onChange }: {
+  /** The menu's count of waiting requests follows a decision. */
+  onChange?: () => void;
+}) {
   const [data, setData] = useState<Data | null>(null),
     [version, setVersion] = useState(0),
     [error, setError] = useState(''),
@@ -94,6 +97,7 @@ export function RemovalsPanel() {
               : 'ვაკანსიები ამოღებულია და ბლოკი მოქმედებს.',
       );
       setVersion((v) => v + 1);
+      onChange?.();
       return true;
     } catch (e) {
       setError(failure(e));

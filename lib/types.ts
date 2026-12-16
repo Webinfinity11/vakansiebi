@@ -120,6 +120,8 @@ export type AdminJob = {
   published: Vacancy | null;
   status: string;
   needs_review: boolean;
+  /** A live vacancy whose waiting change came from its employer, not from a source. */
+  employer_edit?: boolean;
   version: number;
   created_at: string;
   updated_at: string;

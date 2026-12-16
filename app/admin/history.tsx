@@ -16,7 +16,7 @@ const actions: Record<string, string> = {
   archive: 'არქივში გადატანა',
   reject: 'უარყოფა',
   restore: 'აღდგენა',
-  'dismiss-update': 'წყაროს ცვლილების გამოტოვება',
+  'dismiss-update': 'ცვლილების უარყოფა',
   'apply-source': 'წყაროს ვერსიის ჩასმა',
   'merge.received': 'გაერთიანება',
   'confirm-payment': 'გადახდის დადასტურება',
@@ -36,6 +36,11 @@ const actions: Record<string, string> = {
   'company.account_enable': 'კომპანიის ანგარიშის ჩართვა',
   'company.account_disable': 'კომპანიის ანგარიშის გათიშვა',
   'company.account_reset-password': 'კომპანიის პაროლის განახლება',
+  'company.account_set-login': 'კომპანიის შესვლის ელფოსტის შეცვლა',
+  'company.account_approve': 'კომპანიის დადასტურება',
+  'company.account_reject': 'კომპანიის უარყოფა',
+  'company.account_assign-job': 'ვაკანსიის მიბმა კომპანიაზე',
+  'company.vacancy_claimed': 'დამსაქმებელმა ვაკანსიის მართვა დაიწყო',
   'company.password_changed': 'კომპანიამ პაროლი შეცვალა',
   'company.password_set_by_link': 'კომპანიამ პაროლი დააყენა',
   'company.google_linked': 'Google-ით შესვლის დაკავშირება',
@@ -53,6 +58,8 @@ const actions: Record<string, string> = {
   'employer.rule_updated': 'ბლოკირების პირობების შეცვლა',
   'resume.deleted': 'რეზიუმეს წაშლა',
   'source.retired': 'წყაროს გათიშვა',
+  'source.enable': 'წყაროს ჩართვა',
+  'source.configure': 'წყაროს პარამეტრების შეცვლა',
   'resume-automation': 'ავტომატურ მართვას დაბრუნება',
   merge: 'გაერთიანება',
   'scraper.dispatch': 'სკრაპერის გაშვება',
@@ -97,8 +104,8 @@ const scopes = [
 /* Who made a change decides its colour: people first, then the machines. */
 function actor(value: string) {
   if (value === 'admin') return { name: 'ადმინი', tone: 'admin' };
-  if (value === 'employer') return { name: 'დამსაქმებელი', tone: 'employer' };
-  if (value === 'automation' || value.startsWith('requested:'))
+  if (value === 'employer' || value === 'employer-link' || value.startsWith('company:')) return { name: 'დამსაქმებელი', tone: 'employer' };
+  if (value === 'automation' || value === 'worker' || value.startsWith('requested:'))
     return { name: 'ავტომატიზაცია', tone: 'auto' };
   return { name: value.replace(/^(crawler|parser):/, ''), tone: 'source' };
 }

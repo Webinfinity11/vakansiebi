@@ -1,3 +1,4 @@
+import { submissionWaits } from '@/lib/server/submission-queue';
 import { z } from 'zod';
 import { nextRunAt } from '@/worker/next-run';
 import { pendingNewItemsWhere } from '@/worker/new-only';
@@ -48,6 +49,7 @@ export async function GET() {
       await db().query(`SELECT
       (SELECT jsonb_build_object(
         'pending',count(*) FILTER(WHERE status='pending'),
+        'imported',count(*) FILTER(WHERE status='pending' AND sub.job_id IS NULL),
         'published',count(*) FILTER(WHERE status='published'),
         -- The catalogue's queue holds imported records; employer submissions have their own.
         'review',count(*) FILTER(WHERE needs_review AND status<>'merged' AND sub.job_id IS NULL),
@@ -58,7 +60,7 @@ export async function GET() {
         'paused',count(*) FILTER(WHERE automation_paused AND status NOT IN ('merged','rejected')),
         -- The same records the "blocked" list shows; the archive's expired ones are not blocked.
         'blocked',count(*) FILTER(WHERE status='pending' AND automation_reason IS NOT NULL AND automation_reason<>'employer_submission'),
-        'submissions',count(*) FILTER(WHERE status='pending' AND NOT sub.is_test),
+        'submissions',count(*) FILTER(WHERE ${submissionWaits('jobs')} AND NOT sub.is_test),
         'submissions-published',count(*) FILTER(WHERE status='published' AND NOT sub.is_test),
         'submissions-closed',count(*) FILTER(WHERE status IN ('archived','rejected') AND NOT sub.is_test),
         'submissions-all',count(*) FILTER(WHERE status<>'merged' AND NOT sub.is_test),

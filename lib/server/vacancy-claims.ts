@@ -177,7 +177,9 @@ export async function claimVacancy(body: unknown, network: string) {
   return { session: opened ? await createCompanySession(opened) : null };
 }
 async function audit(c: PoolClient, action: string, accountId: string, jobId: string) {
-  await c.query('INSERT INTO audit_log(action,actor,after_data) VALUES($1,$2,$3)', [
+  await c.query('INSERT INTO audit_log(job_id,action,actor,after_data) VALUES($1,$2,$3,$4)', [
+    // Shown in the vacancy's own history; a password belongs to the account.
+    action === 'company.vacancy_claimed' ? jobId : null,
     action,
     'company:' + accountId,
     { accountId, jobId },

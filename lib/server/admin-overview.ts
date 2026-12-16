@@ -1,4 +1,5 @@
 import { db } from './db';
+import { submissionWaits } from './submission-queue';
 
 export const overviewPeriods = [1, 7, 30] as const;
 export type OverviewPeriod = (typeof overviewPeriods)[number];
@@ -37,7 +38,7 @@ export async function adminOverview(days: OverviewPeriod) {
          count(*) FILTER (WHERE s.created_at > now() - $1::interval)::int now,
          count(*) FILTER (WHERE s.created_at <= now() - $1::interval
            AND s.created_at > now() - 2 * $1::interval)::int before,
-         count(*) FILTER (WHERE j.status = 'pending')::int waiting
+         count(*) FILTER (WHERE ${submissionWaits('j')})::int waiting
        FROM job_submissions s JOIN jobs j ON j.id = s.job_id
        WHERE NOT s.is_test`,
       [window],

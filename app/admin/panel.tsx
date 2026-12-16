@@ -87,6 +87,7 @@ import { HistoryPanel, JobHistory } from './history';
 import type { githubScraperStatus } from '@/lib/server/scraper-github';
 import { runMessage } from '@/lib/run-messages';
 import { adminTime } from '@/lib/admin-format';
+import { changedLines, vacancyChanges } from '@/lib/vacancy-changes';
 import { ScraperMetricsPanel } from './scraper-metrics';
 import { ScraperLimits } from './scraper-limits';
 import { SelectField } from '../select-field';
@@ -154,7 +155,9 @@ function jobFlags(j: AdminJob) {
   if (j.duplicates.length > 0)
     flags.push({ label: 'შესაძლო დუბლიკატი', tone: 'warning' });
   if (j.needs_review && !['pending', 'rejected'].includes(j.status))
-    flags.push({ label: 'შესამოწმებელია' });
+    flags.push({
+      label: j.employer_edit ? 'დამსაქმებელმა შეცვალა' : 'შესამოწმებელია',
+    });
   if (!j.submitted_at && j.automation_reason && j.status !== 'published')
     flags.push({
       label: automationReasons[j.automation_reason] || j.automation_reason,
@@ -249,6 +252,46 @@ function EditorWrap({
   );
 }
 /* What the employer sent through the posting form, laid out the way it will read on the site. */
+/* A live vacancy waiting for a decision: what visitors read now and what would replace it. */
+function WaitingChange({ job }: { job: AdminJob }) {
+  const changes = job.published
+    ? vacancyChanges(job.published, job.draft)
+    : [];
+  return (
+    <section className="waiting-change" aria-label="რა შეიცვალა">
+      <h3>
+        {job.employer_edit
+          ? 'დამსაქმებელმა ვაკანსია შეცვალა'
+          : 'საიტზე სხვა ვერსია ჩანს'}
+      </h3>
+      {changes.length ? (
+        <>
+          <p>საიტზე ჯერ ძველი ტექსტია. ახალი მხოლოდ გამოქვეყნების შემდეგ გამოჩნდება.</p>
+          <dl>
+            {changes.map((change) => {
+              const { removed, added } = changedLines(change);
+              return (
+                <div key={change.label}>
+                  <dt>{change.label}</dt>
+                  <dd>
+                    {removed.length > 0 && <del>{removed.join('\n')}</del>}
+                    {added.length > 0 ? (
+                      <ins>{added.join('\n')}</ins>
+                    ) : (
+                      <em>წაშლილია</em>
+                    )}
+                  </dd>
+                </div>
+              );
+            })}
+          </dl>
+        </>
+      ) : (
+        <p>ტექსტი არ შეცვლილა. შეამოწმე განთავსება და წყაროს მდგომარეობა.</p>
+      )}
+    </section>
+  );
+}
 function SubmissionSummary({ job, draft }: { job: AdminJob; draft: Vacancy }) {
   const rows: [string, string][] = [
     ['მიმართულება', draft.category],
@@ -334,7 +377,17 @@ export default function AdminPanel() {
       const asked = params.get('source') ?? '';
       return asked in listingSourceNames ? asked : '';
     }),
-    [query, setQuery] = useState(() => (params.get('q') ?? '').slice(0, 200)),
+    [query, setQuery] = useState(() =>
+      params.get('view') === 'submissions'
+        ? ''
+        : (params.get('q') ?? '').slice(0, 200),
+    ),
+    /* Kept apart from the catalogue's search: words left there must not hide a new submission. */
+    [submissionQuery, setSubmissionQuery] = useState(() =>
+      params.get('view') === 'submissions'
+        ? (params.get('q') ?? '').slice(0, 200)
+        : '',
+    ),
     [page, setPage] = useState(() => pageParam(params.get('page'))),
     [listTab, setListTab] = useState(tab),
     [picked, setPicked] = useState<Set<string>>(() => new Set()),
@@ -349,6 +402,7 @@ export default function AdminPanel() {
       manual: 0,
       blocked: 0,
       submissions: 0,
+      imported: 0,
       'submissions-published': 0,
       'submissions-closed': 0,
       'submissions-all': 0,
@@ -402,7 +456,9 @@ export default function AdminPanel() {
               `/api/admin/jobs?status=${status}&q=${encodeURIComponent(query)}&page=${page}&source=${sourceFilter}`,
             )
           : tab === 'submissions'
-            ? request(`/api/admin/jobs?status=${submissionView}&page=${page}`)
+            ? request(
+                `/api/admin/jobs?status=${submissionView}&q=${encodeURIComponent(submissionQuery)}&page=${page}`,
+              )
             : Promise.resolve(null),
         request('/api/admin/sources'),
       ]);
@@ -432,7 +488,7 @@ export default function AdminPanel() {
     } finally {
       if (run === latest.current && !moved) setLoading(false);
     }
-  }, [status, query, page, sourceFilter, tab, submissionView]);
+  }, [status, query, page, sourceFilter, tab, submissionView, submissionQuery]);
   useEffect(() => {
     const t = setTimeout(() => {
       if (tab === 'vacancies')
@@ -445,12 +501,22 @@ export default function AdminPanel() {
       if (tab === 'submissions')
         writeUrl({
           list: submissionView === 'submissions' ? null : submissionView,
+          q: submissionQuery.trim(),
           page: page > 1 ? page : null,
         });
       void load();
     }, 250);
     return () => clearTimeout(t);
-  }, [load, tab, status, sourceFilter, query, page, submissionView]);
+  }, [
+    load,
+    tab,
+    status,
+    sourceFilter,
+    query,
+    page,
+    submissionView,
+    submissionQuery,
+  ]);
   /* The list is not reloaded on a timer. A full editorial snapshot is the most
      expensive query this application runs and it is never cached, so a tab left
      open all day paid for a few hundred of them; worse, the list moved under
@@ -698,6 +764,8 @@ export default function AdminPanel() {
     }
   };
   const submission = !!selected?.submitted_at;
+  const waitingChange =
+    !!selected?.needs_review && selected.status === 'published';
   const [insightsRound, setInsightsRound] = useState(0);
   const markTest = async (test: boolean) => {
     if (!selected) return;
@@ -807,11 +875,26 @@ export default function AdminPanel() {
           {tab === 'submissions' ? (
             <>
               <h3>
-                {submissionView === 'submissions'
+                {submissionQuery.trim()
+                  ? 'ამ ძებნით განცხადება ვერ მოიძებნა'
+                  : submissionView === 'submissions'
                   ? 'ახალი განცხადება არ არის'
                   : 'ამ სიაში ვაკანსია არ არის'}
               </h3>
-              <p>JOBX-ზე ფორმით გაგზავნილი ვაკანსია აქ გამოჩნდება.</p>
+              {submissionQuery.trim() ? (
+                <button
+                  type="button"
+                  className="ds-btn ds-btn--secondary ds-btn--sm"
+                  onClick={() => {
+                    setPage(1);
+                    setSubmissionQuery('');
+                  }}
+                >
+                  ძებნის გასუფთავება
+                </button>
+              ) : (
+                <p>JOBX-ზე ფორმით გაგზავნილი ვაკანსია აქ გამოჩნდება.</p>
+              )}
             </>
           ) : (
             <>
@@ -984,7 +1067,22 @@ export default function AdminPanel() {
                   )}
                 </span>
                 {tab === 'submissions' && submissionView === 'submissions-published' && <AutoPublishMark key={j.id} id={j.id} value={(j as AdminJob & AutoPublishedJob).autoPublished} />}
-                {tab === 'submissions' && submissionView === 'submissions' && (
+                {tab === 'submissions' &&
+                  submissionView === 'submissions' &&
+                  j.status === 'published' && (
+                    <div className="admin-quick-moderation">
+                      <div className="admin-quick-buttons">
+                        <button
+                          type="button"
+                          className="ds-btn ds-btn--primary ds-btn--sm"
+                          onClick={() => openJob(j)}
+                        >
+                          ცვლილების ნახვა
+                        </button>
+                      </div>
+                    </div>
+                  )}
+                {tab === 'submissions' && submissionView === 'submissions' && j.status === 'pending' && (
                   <QuickModeration
                     disabled={busy}
                     unpaid={!placementIsReady(j, defaultPlacement(j))}
@@ -1122,7 +1220,8 @@ export default function AdminPanel() {
         {tab === 'submissions' && (
           <section className="admin-panel">
             <SectionHeading title="განაცხადები">
-              JOBX-ზე ფორმით გაგზავნილი; საიტზე მხოლოდ შენი დადასტურებით ჩნდება.
+              დამსაქმებლების ახალი ვაკანსიები და გამოქვეყნებულში შეტანილი ცვლილებები;
+              საიტზე შენი დადასტურებით ჩნდება.
             </SectionHeading>
             <fieldset
               className="admin-chips admin-chips--scroll"
@@ -1143,6 +1242,20 @@ export default function AdminPanel() {
                 </button>
               ))}
             </fieldset>
+            <div className="admin-toolbar">
+              <div className="admin-search">
+                <Search size={16} />
+                <input
+                  aria-label="განაცხადის ძებნა"
+                  placeholder="პოზიცია ან კომპანია"
+                  value={submissionQuery}
+                  onChange={(e) => {
+                    setPage(1);
+                    setSubmissionQuery(e.target.value);
+                  }}
+                />
+              </div>
+            </div>
             {jobList()}
             <Link
               className="admin-related-link"
@@ -1181,7 +1294,7 @@ export default function AdminPanel() {
                   {typeof counts[key] === 'number' && (
                     <b>
                       {key === 'pending'
-                        ? counts.pending - counts.submissions
+                        ? counts.imported
                         : counts[key]}
                     </b>
                   )}
@@ -1231,13 +1344,13 @@ export default function AdminPanel() {
               <button
                 className="ds-btn ds-btn--secondary admin-bulk"
                 disabled={
-                  busy || loading || counts.pending - counts.submissions <= 0
+                  busy || loading || counts.imported <= 0
                 }
                 onClick={() => setConfirm({ action: 'bulk-publish' })}
               >
                 {busy
                   ? 'მიმდინარეობს…'
-                  : `შემოტანილის გამოქვეყნება (${counts.pending - counts.submissions})`}
+                  : `შემოტანილის გამოქვეყნება (${counts.imported})`}
               </button>
             </div>
             {jobList()}
@@ -1886,7 +1999,7 @@ export default function AdminPanel() {
             <SectionHeading title="ამოღება და ბლოკირება">
               მოძებნე ვაკანსიები, ამოიღე საიტიდან და აკრძალე მათი ხელახლა დამატება.
             </SectionHeading>
-            <RemovalsPanel />
+            <RemovalsPanel onChange={() => void load()} />
           </section>
         )}
         {['analytics', 'performance', 'posting'].includes(tab) && (
@@ -2032,7 +2145,9 @@ export default function AdminPanel() {
           if (!open && !busy) leaveEditor(() => setSelected(null));
         }}
       >
-        <SheetContent className="edit-sheet" ref={editor}>
+        {/* Focus stays on the sheet: with one vacancy in the list it used to land on the
+            e-mail field halfway down, past everything there was to read. */}
+        <SheetContent className="edit-sheet" ref={editor} initialFocus={editor}>
           <SheetHeader>
             <SheetDescription>
               {[
@@ -2119,6 +2234,7 @@ export default function AdminPanel() {
                     </button>
                   </div>
                 )}
+              {waitingChange && <WaitingChange job={selected} />}
               {submission && <SubmissionSummary job={selected} draft={draft} />}
               {/* Once published, the placement was decided; only a running one is worth a line. */}
               {submission &&
@@ -2138,6 +2254,7 @@ export default function AdminPanel() {
                   <input
                     id="admin-notification-email"
                     type="email"
+                    className="ds-input"
                     maxLength={254}
                     required
                     disabled={busy}
@@ -2678,7 +2795,8 @@ export default function AdminPanel() {
                   >
                     არქივში გადატანა
                   </button>
-                  {submission ? <RejectMenu key={selected.id} disabled={busy} onReject={rejectSelected} /> : <button className="ds-btn ds-btn--ghost admin-ghost-danger" disabled={busy} onClick={() => setConfirm({ action: 'reject' })}>უარყოფა</button>}
+                  {/* Refusing a change is not refusing the vacancy: this button takes it off the site. */}
+                  {submission && waitingChange ? null : submission ? <RejectMenu key={selected.id} disabled={busy} onReject={rejectSelected} /> : <button className="ds-btn ds-btn--ghost admin-ghost-danger" disabled={busy} onClick={() => setConfirm({ action: 'reject' })}>უარყოფა</button>}
                   {['archived', 'rejected'].includes(selected.status) && (
                     <button
                       className="ds-btn ds-btn--ghost"
@@ -2688,11 +2806,11 @@ export default function AdminPanel() {
                       არქივიდან დაბრუნება
                     </button>
                   )}
-                  {selected.needs_review && selected.status === 'published' && (
+                  {waitingChange && (
                     <button
                       className="ds-btn ds-btn--ghost"
                       disabled={busy}
-                      onClick={() => void act('dismiss-update')}
+                      onClick={() => setConfirm({ action: 'dismiss-update' })}
                     >
                       არსებული ვერსიის დატოვება
                     </button>
@@ -2720,13 +2838,17 @@ export default function AdminPanel() {
               {confirm?.action === 'pause-all-sources'
                 ? 'ყველა წყაროზე ავტომატური ძებნა შევაჩეროთ?'
                 : confirm?.action === 'bulk-publish'
-                  ? `შემოტანილი ვაკანსიები გამოვაქვეყნოთ (${counts.pending - counts.submissions})?`
+                  ? `შემოტანილი ვაკანსიები გამოვაქვეყნოთ (${counts.imported})?`
                   : confirm?.action.startsWith('bulk-selected-')
                     ? `${picked.size} მონიშნული ვაკანსია ${confirm.action.endsWith('publish') ? 'გამოვაქვეყნოთ' : confirm.action.endsWith('archive') ? 'არქივში გადავიტანოთ' : 'უარვყოთ'}?`
                     : confirm?.action === 'publish'
                       ? submission
-                        ? 'გამოვაქვეყნოთ ვაკანსია?'
+                        ? waitingChange
+                          ? 'გამოვაქვეყნოთ ცვლილება?'
+                          : 'გამოვაქვეყნოთ ვაკანსია?'
                         : 'გამოვაქვეყნოთ ეს ვერსია?'
+                      : confirm?.action === 'dismiss-update'
+                        ? 'დავტოვოთ არსებული ვერსია?'
                       : confirm?.action === 'reject' && submission
                         ? 'უარვყოფთ განცხადებას?'
                         : confirm?.action === 'merge'
@@ -2751,9 +2873,13 @@ export default function AdminPanel() {
                       : confirm?.action === 'bulk-publish'
                         ? 'გამოქვეყნდება წყაროებიდან შემოტანილი ყველა მოლოდინში მყოფი ვაკანსია, ყველა გვერდიდან და ფილტრის მიუხედავად. დამსაქმებლის განცხადებები ამაში არ შედის; ისინი ცალ-ცალკე დასტურდება. ვადაგასული, არასწორი და გაუქმებული წყაროს ჩანაწერები გამოტოვდება. შეტყობინებები არ გაიგზავნება.'
                         : confirm?.action === 'publish'
-                          ? submission && !selected?.is_test
+                          ? selected?.status === 'published'
+                            ? 'ახალი ტექსტი საიტზე ძველს ჩაანაცვლებს. წერილი არ გაიგზავნება.'
+                          : submission && !selected?.is_test
                             ? 'ვაკანსია საიტზე გამოჩნდება და დამსაქმებლისთვის შეტყობინება მომზადდება.'
                             : 'ეს რედაქცია საიტზე გამოჩნდება. შეტყობინებები არ გაიგზავნება.'
+                          : confirm?.action === 'dismiss-update'
+                            ? `შეთავაზებული ცვლილება წაიშლება და საიტზე ახლანდელი ტექსტი დარჩება.${selected?.employer_edit ? ' დამსაქმებელს წერილი არ ეგზავნება.' : ''}`
                           : confirm?.action === 'apply-source'
                             ? 'წყაროს ტექსტი შენახულ რედაქციას ჩაანაცვლებს. საჯარო ვერსია უცვლელი დარჩება.'
                             : confirm?.action === 'merge'

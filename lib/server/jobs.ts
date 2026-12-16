@@ -1,3 +1,4 @@
+import { submissionWaits } from "./submission-queue";
 import { saveJobQuestions } from "./job-questions";
 import type { JobQuestion } from "../job-questions";
 import { confirmInvoice, cancelUnusedInvoice, currentInvoiceOrder, currentJobInvoice } from "./billing";
@@ -506,7 +507,7 @@ export async function adminJobs(
       OR ($1 IN ('submissions','submissions-published','submissions-closed','submissions-all','submissions-test')
         -- A test submission shows only in its own view; every other view is real employers.
         AND EXISTS (SELECT 1 FROM job_submissions sub WHERE sub.job_id=j.id AND sub.is_test=($1='submissions-test'))
-        AND CASE $1 WHEN 'submissions' THEN j.status='pending'
+        AND CASE $1 WHEN 'submissions' THEN ${submissionWaits('j')}
           WHEN 'submissions-published' THEN j.status='published'
           WHEN 'submissions-closed' THEN j.status IN ('archived','rejected')
           ELSE true END)
@@ -520,7 +521,7 @@ export async function adminJobs(
     AND (${sourceParam}='' OR EXISTS (SELECT 1 FROM source_items f WHERE f.job_id=j.id AND f.source_id=${sourceParam}))`;
   const rows = (
     await db().query(
-      `SELECT j.*,(SELECT notification_email FROM job_submissions sub WHERE sub.job_id=j.id) AS notification_email,(SELECT requested_placement FROM job_submissions sub WHERE sub.job_id=j.id) AS requested_placement,(SELECT created_at FROM job_submissions sub WHERE sub.job_id=j.id) AS submitted_at,(SELECT is_test FROM job_submissions sub WHERE sub.job_id=j.id) AS is_test,(SELECT jsonb_build_object('status',inv.status,'number',inv.number,'created_at',inv.created_at,'token',inv.token,'amount_gel',inv.amount_gel,'placement_tier',inv.placement_tier,'service_days',inv.service_days,'renewal_for_expires_at',inv.renewal_for_expires_at) FROM job_invoices inv WHERE inv.job_id=j.id ${currentInvoiceOrder("inv")}) AS invoice,COALESCE((SELECT jsonb_agg(jsonb_build_object('id',si.id,'source_id',si.source_id,'url',si.url,'raw',si.raw,'last_checked_at',si.last_checked_at,'next_check_at',si.next_check_at,'failures',si.failures,'quality_warning',si.quality_warning,'error',si.error)) FROM source_items si WHERE si.job_id=j.id),'[]'::jsonb) AS items,COALESCE((SELECT jsonb_agg(jsonb_build_object('id',d.id,'title',d.draft->>'title','company',d.draft->>'company')) FROM jobs d WHERE d.fingerprint=j.fingerprint AND d.id<>j.id AND d.status NOT IN ('merged','rejected','archived')),'[]'::jsonb) AS duplicates FROM jobs j WHERE ${where("$4", "$5")} ORDER BY j.needs_review DESC,j.updated_at DESC LIMIT 30 OFFSET $3`,
+      `SELECT j.*,(SELECT notification_email FROM job_submissions sub WHERE sub.job_id=j.id) AS notification_email,(SELECT requested_placement FROM job_submissions sub WHERE sub.job_id=j.id) AS requested_placement,(SELECT created_at FROM job_submissions sub WHERE sub.job_id=j.id) AS submitted_at,(SELECT is_test FROM job_submissions sub WHERE sub.job_id=j.id) AS is_test,(j.needs_review AND j.status='published' AND EXISTS(SELECT 1 FROM company_job_ownership own WHERE own.job_id=j.id) AND COALESCE((SELECT a.actor LIKE 'company:%' FROM audit_log a WHERE a.job_id=j.id AND a.action IN ('save','publish','apply-source','company.vacancy_claimed') ORDER BY a.id DESC LIMIT 1),false)) AS employer_edit,(SELECT jsonb_build_object('status',inv.status,'number',inv.number,'created_at',inv.created_at,'token',inv.token,'amount_gel',inv.amount_gel,'placement_tier',inv.placement_tier,'service_days',inv.service_days,'renewal_for_expires_at',inv.renewal_for_expires_at) FROM job_invoices inv WHERE inv.job_id=j.id ${currentInvoiceOrder("inv")}) AS invoice,COALESCE((SELECT jsonb_agg(jsonb_build_object('id',si.id,'source_id',si.source_id,'url',si.url,'raw',si.raw,'last_checked_at',si.last_checked_at,'next_check_at',si.next_check_at,'failures',si.failures,'quality_warning',si.quality_warning,'error',si.error)) FROM source_items si WHERE si.job_id=j.id),'[]'::jsonb) AS items,COALESCE((SELECT jsonb_agg(jsonb_build_object('id',d.id,'title',d.draft->>'title','company',d.draft->>'company')) FROM jobs d WHERE d.fingerprint=j.fingerprint AND d.id<>j.id AND d.status NOT IN ('merged','rejected','archived')),'[]'::jsonb) AS duplicates FROM jobs j WHERE ${where("$4", "$5")} ORDER BY j.needs_review DESC,j.updated_at DESC LIMIT 30 OFFSET $3`,
       [status, q, (page - 1) * 30, source, jobId],
     )
   ).rows;
@@ -539,7 +540,8 @@ export async function adminJobs(
       count(*) FILTER(WHERE automation_paused AND status NOT IN ('merged','rejected'))::int paused,
       count(*) FILTER(WHERE NOT automation_managed AND status NOT IN ('merged','rejected'))::int manual,
       count(*) FILTER(WHERE status='pending' AND automation_reason IS NOT NULL AND automation_reason<>'employer_submission')::int blocked,
-      count(*) FILTER(WHERE status='pending' AND EXISTS (SELECT 1 FROM job_submissions sub WHERE sub.job_id=jobs.id AND NOT sub.is_test))::int submissions
+      count(*) FILTER(WHERE ${submissionWaits('jobs')} AND EXISTS (SELECT 1 FROM job_submissions sub WHERE sub.job_id=jobs.id AND NOT sub.is_test))::int submissions,
+      count(*) FILTER(WHERE status='pending' AND NOT EXISTS (SELECT 1 FROM job_submissions sub WHERE sub.job_id=jobs.id))::int imported
       FROM jobs`,
     )
   ).rows[0];
@@ -767,6 +769,9 @@ export async function mutateJob(
       const outcome = await reconcileJob(c, job.id, notifications);
       return { ok: true, outcome };
     }
+    const submitted = !!(
+      await c.query("SELECT 1 FROM job_submissions WHERE job_id=$1", [job.id])
+    ).rowCount;
     let draft: Vacancy = data.draft || job.draft;
     let published = job.published;
     let status = job.status;
@@ -839,7 +844,18 @@ export async function mutateJob(
       published = null;
       review = true;
     }
-    if (data.action === "dismiss-update") review = false;
+    if (data.action === "dismiss-update") {
+      const invoice = submitted ? await currentJobInvoice(c, job.id) : null;
+      if (invoice?.status === "paid" && !invoice.activated_at)
+        throw new ApiError(
+          "ფასიანი განთავსება გადახდილია და გააქტიურებას ელოდება. გამოაქვეყნე ცვლილება.",
+          409,
+        );
+      // Turning a change down returns the text to the live one. The refused version used
+      // to stay in the editor, and the next publication put it on the site unnoticed.
+      if (published) draft = published;
+      review = false;
+    }
     if (data.action === "apply-source") {
       if (!data.itemId) throw new ApiError("აირჩიე წყარო");
       const item = (
@@ -890,16 +906,13 @@ export async function mutateJob(
         data.action,
       ) ||
       (job.status === "pending" && !!job.automation_reason);
-    const submitted = !!(
-      await c.query("SELECT 1 FROM job_submissions WHERE job_id=$1", [job.id])
-    ).rowCount;
     await c.query(
       `UPDATE jobs SET
         automation_paused=CASE WHEN $8 OR $9 OR draft IS DISTINCT FROM $2::jsonb THEN true ELSE automation_paused END,
         automation_managed=CASE WHEN $8 OR $9 OR draft IS DISTINCT FROM $2::jsonb THEN automation_managed
           WHEN $7='publish' THEN true ELSE automation_managed END,
         draft=$2,published=$3,status=$4,needs_review=$5,fingerprint=$6,version=version+1,updated_at=now(),
-        published_at=CASE WHEN $7='publish' THEN now() ELSE published_at END WHERE id=$1`,
+        published_at=CASE WHEN $7='publish' AND (status<>'published' OR published_at IS NULL) THEN now() ELSE published_at END WHERE id=$1`,
       [
         job.id,
         draft,

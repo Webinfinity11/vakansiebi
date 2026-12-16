@@ -1,5 +1,7 @@
 # ადმინ პანელის (/admin) UX მიმოხილვა
 
+> მოძველებულია. ახალი ვერსია: [admin-audit-2026-12-16.md](admin-audit-2026-12-16.md).
+
 თარიღი: 2026-09-21. მეთოდი: მხოლოდ კოდის წაკითხვა (`app/admin/panel.tsx`, `reports.tsx`, `scraper-limits.tsx`, `scraper-metrics.tsx`, `invoice-email-test.tsx`, `billing-settings.tsx`, `attention-board.tsx`, `login.tsx`, `lib/admin-attention.ts`, შესაბამისი `app/api/admin/*` და `admin.css`). **რეალურ ფლოუებში ადმინად შესვლა ვერ მოხერხდა** — `.env`-ში მხოლოდ `ADMIN_PASSWORD_HASH` არის, plaintext პაროლი არსად მოიძებნა, და მისი გამოცნობა/მოძებნა არ ვცადე. ქვემოთ ყველა დაკვირვება კოდიდან გამომდინარეობს, არა ცოცხალი გამოყენებიდან.
 
 ## ტოპ-3 ყველაზე ღირებული

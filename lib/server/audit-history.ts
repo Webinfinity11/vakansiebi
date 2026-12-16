@@ -3,8 +3,9 @@ import { db } from './db';
 /* Who wrote an entry decides which view shows it: what people did is a few hundred rows,
    what the importers did is tens of thousands, so they are never mixed by default. */
 export const auditScopes = {
-  people: "a.actor IN ('admin','employer')",
-  automation: "(a.actor='automation' OR a.actor LIKE 'requested:%')",
+  people:
+    "(a.actor IN ('admin','employer','employer-link') OR a.actor LIKE 'company:%')",
+  automation: "(a.actor IN ('automation','worker') OR a.actor LIKE 'requested:%')",
   sources:
     "(a.actor LIKE 'crawler:%' OR a.actor LIKE 'parser:%' OR a.actor='importer')",
   all: 'true',

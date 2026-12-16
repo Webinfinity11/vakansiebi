@@ -4,3 +4,9 @@
     grid-template-columns: auto minmax(0, 1fr) auto auto minmax(0, 22rem);
   }
 }
+/* Room for the actions of an unpaid invoice on one line, clear of its status. */
+@media (min-width: 1280px) {
+  .records-rows--invoices {
+    grid-template-columns: auto minmax(0, 1fr) auto auto minmax(0, 25rem);
+  }
+}
