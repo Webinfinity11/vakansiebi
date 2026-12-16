@@ -7,7 +7,7 @@ import { db } from './db';
 import { ApiError } from './auth';
 import { getVacancyPage } from './vacancy-page';
 import { renderCvPdf } from './cv-pdf';
-import { blankCvMessage, isBlankCv } from './cv-text';
+import { blankCvMessage, contactsOnlyCvMessage, isBlankCv, isContactsOnlyCv } from './cv-text';
 import { cvMissingForSending, cvNotReadyMessage, cvSchema, type Cv } from '../cv';
 import { safeEmail } from '../application-contact';
 import { vacancyContacts } from '../vacancy-details';
@@ -102,6 +102,7 @@ export async function readSwipeForm(request: Request): Promise<SwipeForm> {
     const pdf = new Uint8Array(await file.arrayBuffer());
     if (!isPdf(pdf)) throw new ApiError('ატვირთული ფაილი PDF არ არის');
     if (await isBlankCv(pdf, 'cv.pdf')) throw new ApiError(blankCvMessage());
+    if (await isContactsOnlyCv(pdf, 'cv.pdf', parsed.name)) throw new ApiError(contactsOnlyCvMessage);
     return { ...parsed, answers, cv: { kind: 'upload', pdf } };
   }
   const raw = text('cv');

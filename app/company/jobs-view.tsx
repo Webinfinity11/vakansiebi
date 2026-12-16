@@ -498,7 +498,7 @@ function JobRow({
           {status.label}
         </StatusMark>
         {job.needsReview && job.status === 'published' && job.invoice?.status !== 'pending' && (
-          <StatusMark kind="update" className="cp-subtle">ცვლილება განხილვაშია</StatusMark>
+          <StatusMark kind="update" className="cp-subtle">{job.nameInReview ? 'კომპანიის სახელი მოწმდება' : 'ცვლილება განხილვაშია'}</StatusMark>
         )}
       </div>
       <div role="cell" className="cp-cell-salary">

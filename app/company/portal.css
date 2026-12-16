@@ -1358,9 +1358,6 @@ textarea.cp-input {
   .company-form-grid {
     grid-template-columns: 1fr;
   }
-  .cp-logo-field {
-    flex-direction: column;
-  }
 }
 
 /* ── Candidates (კანდიდატები) ─────────────────────────── */
@@ -4023,6 +4020,8 @@ textarea.cp-input {
 .cp-chip { min-height: 34px; height: auto; padding: 7px 12px; border-color: var(--cp-line); border-radius: 8px; color: var(--cp-ink-2); }
 .cp-chip[aria-pressed='true'] { border-color: var(--cp-accent); background: var(--cp-accent-soft); color: var(--cp-accent); }
 .cp-alert { background: var(--cp-bad-soft); color: var(--cp-bad); border-color: #f3cdcd; border-radius: var(--cp-radius-sm); }
+/* A request, not an error: an older account without a phone. */
+.cp-alert--info { background: #e8eefb; color: var(--cp-ink); border-color: #d8e2f6; }
 .cp-toast { box-shadow: var(--cp-shadow-lg); animation: none; }
 .company-callout { border-radius: var(--cp-radius-sm); background: var(--cp-side); color: var(--cp-ink-2); }
 .company-callout--warn { background: var(--cp-warn-soft); color: var(--cp-warn); }
@@ -4222,7 +4221,7 @@ textarea.cp-input {
 .cp-fields > p { margin: 0; font-size: 13px; line-height: 1.7; color: var(--cp-ink-2); }
 .cp-fields label, .cp-auth-form label { gap: 8px; font-size: 14px; }
 .cp-fields small, .cp-facts dt { font-size: 13px; color: var(--cp-ink-2); line-height: 1.7; }
-.cp-settings-foot { padding: 16px 24px; background: var(--cp-surface); border-radius: var(--cp-radius); box-shadow: var(--cp-shadow-sm); }
+.cp-settings-foot { padding: 8px 0 0; }
 .cp-main > .cp-facts { padding: 24px; background: var(--cp-surface); border-radius: var(--cp-radius); box-shadow: var(--cp-shadow); margin-bottom: 16px; gap: 24px 48px; }
 .cp-facts dd { margin-top: 8px; font-size: 16px; }
 .cp-fields .cp-facts { display: grid; gap: 16px; margin: 0; }
@@ -4267,7 +4266,7 @@ textarea.cp-input {
 }
 @media (max-width: 600px) {
   .cp-settings-row { padding: 24px 16px; }
-  .cp-settings-foot { padding: 16px; }
+  .cp-settings-foot .cp-btn { width: 100%; }
   .cp-main > .cp-facts { padding: 24px 16px; gap: 24px; }
   .cp-auth-panel { padding: 16px 16px 32px; gap: 24px; }
   .cp-auth { padding: 24px 16px; margin-block: 16px auto; }
@@ -4282,7 +4281,8 @@ textarea.cp-input {
 
 /* R10: a compact stage summary, with room reserved for actual row content. */
 .cp-stage-bar { width: 100%; max-width: 220px; }
-@media (min-width:1251px) {
+/* Below this the six columns would run past the card beside the menu. */
+@media (min-width:1340px) {
   .cp-jobs-list .cp-row { grid-template-columns: minmax(260px,1fr) minmax(144px,.55fr) minmax(160px,.65fr) 152px 120px 40px; }
 }
 /* Settings have useful reading/editing width without stretching short fields to 1600px. */

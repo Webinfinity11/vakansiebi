@@ -54,6 +54,11 @@ type ListedJob = OwnedJob & {
   questions: unknown;
   rejection: JobRejection | null;
 };
+/** Both sides come from jsonb, so equal content has equal key order. */
+function onlyCompanyDiffers(draft: Vacancy, published: Vacancy | null) {
+  return !!published && draft.company !== published.company &&
+    JSON.stringify({ ...draft, company: '' }) === JSON.stringify({ ...published, company: '' });
+}
 export async function companyJobs(company: CompanyIdentity) {
   if (company.approvalStatus === 'approved' && company.emailVerified && company.autoSyncJobs) {
     await syncCompanyJobs(company.companyKey).catch(() => 0);
@@ -67,6 +72,7 @@ export async function companyJobs(company: CompanyIdentity) {
     version: job.version,
     status: job.status,
     needsReview: job.needs_review,
+    nameInReview: job.needs_review && onlyCompanyDiffers(job.draft, job.published),
     rejection: job.status === 'rejected' ? job.rejection : null,
     title: job.draft.title,
     form: {

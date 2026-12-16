@@ -4,10 +4,13 @@ import {
   emailLayout,
   emailOrigin,
   emailButton,
+  emailButtonPair,
   escapeEmailHtml,
 } from './email-layout';
+import { isGenericCompanyName } from './company-logo-identity';
 import { vacancyPath } from './vacancy-navigation';
-import { removalLink, removalHeaders } from './employer-opt-out';
+import { fromOurDomain, removalLink, removalHeaders } from './employer-opt-out';
+import { vacancyClaimLink } from './vacancy-claim';
 
 /* The letter a company receives when a reader throws a vacancy right on /swipe.
    JOBX sends it from its own address, so the reader needs no mailbox of their
@@ -52,21 +55,24 @@ export function swipeApplicationEmail(
     throw new Error('Invalid application email');
   const origin = emailOrigin(appUrl);
   const url = new URL(vacancyPath(job), origin).href;
-  const companyUrl = job.companyOwned ? new URL('/company', origin).href : null;
-  const remove = removalLink(job.id, to, origin);
+  const manageUrl = job.companyOwned
+    ? new URL('/company', origin).href
+    : vacancyClaimLink(job.id, to, origin);
+  // Our own vacancies must not offer to remove JOBX from JOBX.
+  const remove = fromOurDomain(to) ? null : removalLink(job.id, to, origin);
   const name = clean(candidate.name).slice(0, 120) || 'კანდიდატი';
   const phone = clean(candidate.phone).slice(0, 32);
   const title = clean(job.title).slice(0, 200) || 'ვაკანსია';
-  const company = clean(job.company).slice(0, 200);
+  // A vacancy that names no company carries a placeholder such as "კომპანია".
+  const company = isGenericCompanyName(job.company) ? '' : clean(job.company).slice(0, 200);
   const heading = `განაცხადი ვაკანსიაზე „${title}“`;
   const rows: [string, string][] = [
     ['ვაკანსია', company ? `${title} — ${company}` : title],
     ['კანდიდატი', name],
     ['ელფოსტა', replyTo],
     ...(phone ? ([['ტელეფონი', phone]] as [string, string][]) : []),
+    ['მიმაგრებული CV', cvAttachmentName(name)],
   ];
-  const note =
-    'CV დანართშია. კანდიდატს პასუხი პირდაპირ მისწერეთ — ამ წერილზე პასუხი (Reply) მის ელფოსტაზე მივა.';
   return {
     from: `JOBX <${swipeSender}>`,
     to: [to],
@@ -78,13 +84,12 @@ export function swipeApplicationEmail(
       `${name} განაცხადს აკეთებს თქვენს ვაკანსიაზე „${title}“${company ? ` (${company})` : ''}, რომელიც JOBX-ზეა განთავსებული.`,
       ...rows.map(([label, value]) => `${label}: ${value}`),
       `ვაკანსია JOBX-ზე: ${url}`,
-      ...(companyUrl ? [`განაცხადები კომპანიის სივრცეში: ${companyUrl}`] : []),
+      ...(manageUrl ? [`მართეთ თქვენი ვაკანსია: ${manageUrl}`] : []),
       ...(remove
         ? [
             `თქვენი კომპანიის ვაკანსიების ამოღება და მომავალი განთავსების შეჩერება: ${remove}`,
           ]
         : []),
-      note,
       'წერილი გაგზავნილია JOBX-ის (jobx.ge) მეშვეობით კანდიდატის თანხმობით.',
     ].join('\n\n'),
     html: emailLayout(
@@ -98,9 +103,10 @@ export function swipeApplicationEmail(
             `<tr><td style="padding:10px 16px;font-size:12px;line-height:20px;color:#536078;white-space:nowrap;vertical-align:top">${escapeEmailHtml(label)}</td><td style="padding:10px 16px;font-size:14px;line-height:20px;color:#202b3d;word-break:break-word">${escapeEmailHtml(value)}</td></tr>`,
         )
         .join('')}</table>
-<p style="margin:0;font-size:14px;line-height:24px;color:#202b3d">${escapeEmailHtml(note)}</p>${companyUrl ? emailButton(companyUrl, 'განაცხადები კომპანიის სივრცეში') : ''}${emailButton(url, 'ვაკანსიის ნახვა JOBX-ზე')}<p style="margin:0;font-size:12px;line-height:20px;color:#738095">წერილი გაგზავნილია JOBX-ის მეშვეობით კანდიდატის თანხმობით.</p>${remove ? `<p style="font-size:12px;line-height:20px"><a href="${escapeEmailHtml(remove)}">თქვენი კომპანიის ვაკანსიების ამოღება და მომავალი განთავსების შეჩერება</a></p>` : ''}`,
+${manageUrl ? emailButtonPair([manageUrl, 'მართეთ თქვენი ვაკანსია'], [url, 'ვაკანსიის ნახვა JOBX-ზე']) : emailButton(url, 'ვაკანსიის ნახვა JOBX-ზე')}<p style="margin:0;font-size:12px;line-height:20px;color:#738095">წერილი გაგზავნილია JOBX-ის მეშვეობით კანდიდატის თანხმობით.</p>${remove ? `<p style="font-size:12px;line-height:20px"><a href="${escapeEmailHtml(remove)}">თქვენი კომპანიის ვაკანსიების ამოღება და მომავალი განთავსების შეჩერება</a></p>` : ''}`,
       'JOBX-თან დაკავშირებით დაგვიკავშირდით:',
       swipeSender,
+      760,
     ),
     attachments: [
       {

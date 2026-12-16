@@ -100,6 +100,7 @@ export function ProfileBranding({
             className="cp-input"
             rows={4}
             maxLength={1500}
+            placeholder="მაგალითად: სტაბილური გრაფიკი, სწავლება პირველივე დღიდან და დაწინაურების შესაძლებლობა."
             value={profile.whyUs ?? ''}
             onChange={(e) => onChange({ ...profile, whyUs: e.target.value })}
           />
@@ -108,8 +109,9 @@ export function ProfileBranding({
           ბენეფიტები — თითო ხაზზე ერთი
           <textarea
             className="cp-input"
-            rows={5}
+            rows={4}
             maxLength={1451}
+            placeholder={'სამედიცინო დაზღვევა\nტრანსპორტირება\nბონუსები'}
             value={(profile.benefits ?? []).join('\n')}
             onChange={(e) =>
               onChange({ ...profile, benefits: e.target.value.split('\n') })

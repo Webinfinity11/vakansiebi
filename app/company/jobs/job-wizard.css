@@ -139,7 +139,8 @@
 .jw-note, .jw-preview-label, .jw-preview dt, .jw-question-card legend, .cp-placement-options small { font-size: 13px; color: var(--cp-ink-2); }
 .jw-note { border-radius: var(--cp-radius-sm); padding: 16px; margin-block: 16px; }
 .jw-restored { flex-wrap: wrap; }
-.jw-footer { position: sticky; bottom: 16px; z-index: 10; padding: 16px; margin: 32px -16px -16px; border: 1px solid var(--cp-line-2); border-radius: var(--cp-radius); background: var(--cp-surface); box-shadow: var(--cp-shadow-lg); gap: 16px; }
+/* A plain last row of the form card, not another card inside it. Phones pin it below. */
+.jw-footer { margin: 24px 0 0; padding: 0; border: 0; gap: 16px; }
 .jw-desktop-preview { top: 24px; max-height: calc(100dvh - 48px); padding: 0 4px 8px; }
 .jw-preview-label { margin: 0 0 16px; }
 .jw-preview-card { background: var(--cp-surface); border: 0; border-radius: var(--cp-radius); padding: 24px; box-shadow: var(--cp-shadow); }
@@ -204,10 +205,6 @@
 .jw .cp-placement-options label { padding: 16px; }
 .jw .cp-placement-options label > span { gap: 4px; }
 .jw .cp-placement-options b { font-size: 16px; }
-/* Keep desktop fields unobstructed; only the preview sticks while scrolling. */
-@media (min-width:601px) {
-  .jw-footer { position: static; margin: 32px 0 0; }
-}
 
 /* Keep the scroll edge inside the initial viewport, below the wizard header. */
 .jw-desktop-preview {

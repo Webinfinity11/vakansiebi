@@ -64,3 +64,5 @@
 
 .cp-team-status:empty { display: none; }
 .cp-team-invite .cp-fields { align-items: start; }
+/* Level with the fields, whose labels stand above them. */
+@media (min-width:761px) { .cp-team-invite .cp-fields > .cp-btn { margin-top: 31px; } }

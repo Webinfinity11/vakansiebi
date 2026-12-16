@@ -123,7 +123,10 @@ export function CandidatesView({
   sheetOnly = false,
   onAdd,
   onGo,
+  cvBaseEnabled = false,
 }: {
+  /** Without access to the JOBX base the "choose from the base" button leads nowhere. */
+  cvBaseEnabled?: boolean;
   /** Opens the CV upload: a CV from elsewhere becomes a candidate at once. */
   onAdd?: () => void;
   /** The other ways candidates arrive: a vacancy, or the JOBX CV base. */
@@ -495,15 +498,16 @@ export function CandidatesView({
           {fresh > 0 && <em className="cc-fresh">{fresh}  ახალი</em>}
         </div>
         <div className="cp-head-actions">
-          <div className="cc-acquire-actions">
-            <a className="cp-btn cp-btn--primary" href={companyHref({ tab: 'talent', entry: null })} onClick={(event) => {
+          {/* The empty page below carries the same buttons. */}
+          {(!loaded || candidates.length > 0) && <div className="cc-acquire-actions">
+            {cvBaseEnabled && <a className="cp-btn cp-btn--primary" href={companyHref({ tab: 'talent', entry: null })} onClick={(event) => {
               if (!onGo || !plainClick(event)) return;
               event.preventDefault();
               onSelect(null);
               onGo('talent');
-            }}><Search size={16} />ბაზიდან არჩევა</a>
+            }}><Search size={16} />ბაზიდან არჩევა</a>}
             <button type="button" className="cp-btn cp-btn--primary" disabled={!canEdit || !onAdd} onClick={onAdd}><Upload size={16} />CV-ის ატვირთვა</button>
-          </div>
+          </div>}
           {candidates.length > 0 && (<>
           <DropdownMenu>
             <DropdownMenuTrigger className="cp-icon-btn" aria-label="მეტი მოქმედება"><MoreHorizontal size={18} /></DropdownMenuTrigger>
@@ -571,14 +575,14 @@ export function CandidatesView({
       ) : !candidates.length ? (
         <div className="cp-empty cc-start">
           <h2>ჯერ კანდიდატი არ გყავთ</h2>
-          <p>აქ გამოჩნდებიან JOBX-ის ბაზიდან არჩეული კანდიდატები და თქვენ მიერ ატვირთული CV-ები. ასევე — თქვენს ვაკანსიაზე Swipe-ით გამოგზავნილი რეზიუმეები.</p>
+          <p>აქ ჩნდება თქვენს ვაკანსიებზე JOBX-იდან გამოგზავნილი რეზიუმეები{cvBaseEnabled ? ', JOBX-ის ბაზიდან არჩეული კანდიდატები' : ''} და თქვენ მიერ ატვირთული CV-ები.</p>
           <div className="cc-acquire-actions cc-start-actions">
-            <a className="cp-btn cp-btn--primary" href={companyHref({ tab: 'talent', entry: null })} onClick={(event) => {
+            {cvBaseEnabled && <a className="cp-btn cp-btn--primary" href={companyHref({ tab: 'talent', entry: null })} onClick={(event) => {
               if (!onGo || !plainClick(event)) return;
               event.preventDefault();
               onSelect(null);
               onGo('talent');
-            }}><Search size={16} />ბაზიდან არჩევა</a>
+            }}><Search size={16} />ბაზიდან არჩევა</a>}
             <button type="button" className="cp-btn cp-btn--primary" disabled={!canEdit || !onAdd} onClick={onAdd}><Upload size={16} />CV-ის ატვირთვა</button>
           </div>
         </div>

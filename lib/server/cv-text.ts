@@ -7,6 +7,12 @@ const maxText = 60000;
 /* Below this much text, with no image and almost no drawing, a CV is an empty page. */
 const blankTextChars = 25;
 const blankPaths = 40;
+/* Only a short text can be contacts alone, so only then is the drawing measured. */
+const sparseTextChars = 400;
+/* A CV whose contacts are text may still carry its body as a scan or as outlines. */
+const drawnBodyPaths = 150;
+const drawnBodyShare = 0.15;
+const minContentChars = 30;
 const maxXml = 8 * 1024 * 1024;
 export const xmlText = (xml: string, preserveListMarkers = false) =>
   (preserveListMarkers ? xml.replace(/<w:p\b[^>]*>[\s\S]*?<\/w:p>/g, paragraph => /<w:numPr\b/.test(paragraph) ? '• ' + paragraph : paragraph) : xml)
@@ -89,7 +95,7 @@ function docx(bytes: Buffer, odt = false, preserveListMarkers = false) {
 async function readCvText(
   input: Uint8Array,
   filename: string,
-  state: { reason: CvExtractionReason },
+  state: { reason: CvExtractionReason; drawn?: boolean },
   preserveListMarkers = false,
 ): Promise<string> {
   if (input.byteLength > maxCvBytes) return '';
@@ -233,24 +239,43 @@ async function readCvText(
           page.cleanup();
         }
         const chars = result.replace(/\s/g, '').length;
-        if (pdf.numPages > 0 && chars < blankTextChars) {
+        if (pdf.numPages > 0 && chars < sparseTextChars) {
           // Little or no text: a scan or a CV drawn as outlines still paints images
           // or many shapes; a blank page (or one saying only "CV") paints neither.
-          let images = 0, paths = 0;
-          const imageOps = new Set([
-            OPS.paintImageXObject, OPS.paintInlineImageXObject, OPS.paintImageMaskXObject,
+          let images = 0, paths = 0, share = 0;
+          const groupedOps = new Set([
             OPS.paintImageXObjectRepeat, OPS.paintImageMaskXObjectRepeat,
             OPS.paintInlineImageXObjectGroup, OPS.paintImageMaskXObjectGroup,
           ]);
+          const singleOps = new Set([
+            OPS.paintImageXObject, OPS.paintInlineImageXObject, OPS.paintImageMaskXObject,
+          ]);
           for (let p = 1; p <= Math.min(pdf.numPages, 5); p++) {
-            const ops = await (await pdf.getPage(p)).getOperatorList();
-            for (const fn of ops.fnArray) {
-              if (imageOps.has(fn)) images++;
+            const page = await pdf.getPage(p);
+            const { width, height } = page.getViewport({ scale: 1 });
+            const ops = await page.getOperatorList();
+            // An image fills the unit square, so the scale's determinant is its area.
+            let area = 1;
+            const saved: number[] = [];
+            const scale = (m: unknown) => {
+              const t = m as ArrayLike<number> | null;
+              if (t && t.length >= 4) area *= Math.abs(t[0] * t[3] - t[1] * t[2]);
+            };
+            ops.fnArray.forEach((fn, i) => {
+              if (fn === OPS.save) saved.push(area);
+              else if (fn === OPS.restore || fn === OPS.paintFormXObjectEnd) area = saved.pop() ?? 1;
+              else if (fn === OPS.transform) scale(ops.argsArray[i]);
+              else if (fn === OPS.paintFormXObjectBegin) { saved.push(area); scale(ops.argsArray[i]?.[0]); }
+              else if (singleOps.has(fn)) { images++; share = Math.max(share, area / (width * height)); }
+              else if (groupedOps.has(fn)) { images++; share = 1; }
               else if (fn === OPS.constructPath) paths++;
-            }
+            });
           }
-          if (!images && paths < blankPaths) { state.reason = 'blank'; return ''; }
-          if (chars < 10) { state.reason = 'scanned'; return ''; }
+          state.drawn = share >= drawnBodyShare || paths >= drawnBodyPaths;
+          if (chars < blankTextChars) {
+            if (!images && paths < blankPaths) { state.reason = 'blank'; return ''; }
+            if (chars < 10) { state.reason = 'scanned'; return ''; }
+          }
         }
         const repeated = new Set([...footers].filter(([,pages]) => pages.size > 1).map(([text]) => text));
         return result.split('\n').filter(line => !repeated.has(line.trim())).join('\n').slice(0, maxText).trim();
@@ -289,6 +314,26 @@ export async function extractCv(input: Uint8Array, filename: string, options: { 
 export async function isBlankCv(input: Uint8Array, filename: string): Promise<boolean> {
   return (await extractCv(input, filename)).reason === 'blank';
 }
+const cvLabels = /(?<!\p{L})(?:curriculum|vitae|resume|résumé|cv|name|surname|full|phone|mobile|tel|telephone|e-?mail|mail|address|city|contacts?|information|personal|about|me|profile|summary|work|experience|education|skills?|languages?|რეზიუმე|სივი|სახელი|გვარი|და|ტელეფონი?|ტელ|მობილური|ნომერი|ელ|ფოსტა|ელფოსტა|მეილი|იმეილი|მისამართი|ქალაქი|თბილისი|საკონტაქტო|კონტაქტი|ინფორმაცია|პირადი|მონაცემები|ჩემ|ჩემს|შესახებ|სამუშაო|გამოცდილება|განათლება|უნარები|ენები|დაბადების|თარიღი)(?!\p{L})/giu;
+/** Text left once the person's name, contacts and section headings are taken away. */
+export function cvContentChars(text: string, name = ''): number {
+  const words = name.split(/[^\p{L}]+/u).filter((w) => w.length > 1);
+  let rest = text
+    .replace(/[^\s@]+@[^\s@]+/g, ' ')
+    .replace(/(?:https?:\/\/|www\.)\S+|\b[\w-]+\.(?:ge|com|net|org)\b\S*/gi, ' ');
+  for (const word of words)
+    rest = rest.replace(new RegExp(`(?<!\\p{L})${word}(?!\\p{L})`, 'giu'), ' ');
+  // Private-use glyphs count: a font without a Unicode map is unreadable, not empty.
+  return rest.replace(cvLabels, ' ').replace(/[\s\d\p{P}\p{S}]/gu, '').length;
+}
+/* True only when the file was read and says nothing beyond who the person is. */
+export async function isContactsOnlyCv(input: Uint8Array, filename: string, name = ''): Promise<boolean> {
+  const state: { reason: CvExtractionReason; drawn?: boolean } = { reason: null };
+  const text = await readCvText(input, filename, state);
+  return !state.reason && !state.drawn && !!text.trim() && cvContentChars(text, name) < minContentChars;
+}
+export const contactsOnlyCvMessage =
+  'რეზიუმეში მხოლოდ საკონტაქტო მონაცემები ჩანს. დაამატე გამოცდილება, განათლება ან მოკლე აღწერა და ხელახლა ატვირთე.';
 export const blankCvMessage = (formal = false) =>
   `ფაილი ცარიელია: მასში არც ტექსტი ჩანს და არც სურათი. ${formal ? 'ატვირთეთ' : 'ატვირთე'} შევსებული რეზიუმე.`;
 export async function extractCvText(input: Uint8Array, filename: string): Promise<string> {

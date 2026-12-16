@@ -103,3 +103,43 @@ void test('an empty JOBX resume is refused before it reaches the employer', asyn
   const form = await readSwipeForm(request({ ...sampleCv('ka'), updatedAt: now }));
   assert.equal(form.cv.kind, 'jobx');
 });
+
+void test('an uploaded PDF holding only contacts is refused before it reaches the employer', async () => {
+  const { renderCvPdf } = await import('../lib/server/cv-pdf');
+  const updatedAt = new Date().toISOString();
+  const send = async (cv: Parameters<typeof renderCvPdf>[0]) => {
+    const body = new FormData();
+    body.set('job', job.id);
+    body.set('name', 'ნინო ტესტიძე');
+    body.set('email', 'nino@example.com');
+    body.set('file', new File([new Uint8Array(await renderCvPdf(cv))], 'cv.pdf', { type: 'application/pdf' }));
+    return readSwipeForm(new Request('http://localhost/api/swipe/apply', { method: 'POST', body }));
+  };
+  await assert.rejects(
+    send({ ...emptyCv('ka'), fullName: 'ნინო ტესტიძე', email: 'nino@example.com', phone: '555123456', updatedAt }),
+    /მხოლოდ საკონტაქტო მონაცემები/,
+  );
+  assert.equal((await send({ ...sampleCv('ka'), updatedAt })).cv.kind, 'upload');
+});
+
+void test('the letter offers managing the vacancy, names the CV and never offers to remove JOBX itself', () => {
+  const previous = { secret: process.env.SESSION_SECRET, portal: process.env.COMPANY_PORTAL_ENABLED };
+  process.env.SESSION_SECRET = 'x'.repeat(40);
+  process.env.COMPANY_PORTAL_ENABLED = 'true';
+  try {
+    const person = { name: 'ნინო ბერიძე', email: 'nino@example.com', phone: '' };
+    const mail = swipeApplicationEmail(job, person, 'jobs@company.ge', pdf, 'https://jobx.ge');
+    assert.match(mail.html, /მართეთ თქვენი ვაკანსია/);
+    assert.match(mail.text, /https:\/\/jobx\.ge\/company\/claim\?token=/);
+    assert.match(mail.html, /CV-ნინო-ბერიძე\.pdf/);
+    assert.match(mail.html, /max-width:760px/);
+    assert.doesNotMatch(mail.html + mail.text, /დანართშია|Reply/);
+    assert.match(mail.text, /employer-removal/);
+    const own = swipeApplicationEmail({ ...job, companyOwned: true }, person, 'hr@jobx.ge', pdf, 'https://jobx.ge');
+    assert.doesNotMatch(own.html + own.text, /employer-removal|company\/claim/);
+    assert.equal(own.headers, undefined);
+  } finally {
+    for (const [key, value] of [['SESSION_SECRET', previous.secret], ['COMPANY_PORTAL_ENABLED', previous.portal]] as const)
+      if (value === undefined) delete process.env[key]; else process.env[key] = value;
+  }
+});

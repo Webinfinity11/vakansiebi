@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { deflateRawSync } from 'node:zlib';
 import { PDFDocument, rgb } from 'pdf-lib';
 import sharp from 'sharp';
-import { extractCv, isBlankCv } from '../lib/server/cv-text';
+import { cvContentChars, extractCv, isBlankCv, isContactsOnlyCv } from '../lib/server/cv-text';
 import { renderCvPdf } from '../lib/server/cv-pdf';
 import { emptyCv, sampleCv } from '../lib/cv';
 
@@ -65,4 +65,28 @@ void test('an empty Word file is blank; one with text is not', async () => {
   const filled = zip('word/document.xml',
     '<w:document><w:body><w:p><w:r><w:t>ნინო ბერიძე, ბუღალტერი, 1C და Excel, 5 წელი</w:t></w:r></w:p></w:body></w:document>');
   assert.equal(await isBlankCv(filled, 'cv.docx'), false);
+});
+
+void test('a PDF with only a name and contacts is refused; a short real CV, a scan and a photo are told apart', async () => {
+  const person = { ...emptyCv('ka'), fullName: 'ნინო ტესტიძე', email: 'nino@example.com', phone: '555 12 34 56', city: 'თბილისი', updatedAt: now };
+  const only = (cv: typeof person) => renderCvPdf(cv).then((pdf) => isContactsOnlyCv(pdf, 'cv.pdf', 'ნინო ტესტიძე'));
+  assert.equal(await only(person), true);
+  assert.equal(await only({ ...person, summary: 'სამართლის სტუდენტი ვარ, გაყიდვებში ვმუშაობდი ორი წელი.' }), false);
+  assert.equal(await only({ ...sampleCv('ka'), updatedAt: now } as typeof person), false);
+
+  const png = await sharp({ create: { width: 40, height: 40, channels: 3, background: '#888888' } }).png().toBuffer();
+  const withImage = async (width: number, height: number) => {
+    const doc = await PDFDocument.create();
+    const page = doc.addPage([595, 842]);
+    page.drawText('Nino Testidze  nino.testidze@example.com  +995 555 12 34 56', { x: 40, y: 800, size: 11 });
+    page.drawImage(await doc.embedPng(png), { x: 40, y: 40, width, height });
+    return isContactsOnlyCv(await doc.save(), 'cv.pdf', 'Nino Testidze');
+  };
+  assert.equal(await withImage(90, 110), true, 'a passport photo adds nothing');
+  assert.equal(await withImage(515, 700), false, 'the body may be a scan');
+});
+
+void test('unmapped glyphs count as content, headings and contacts do not', () => {
+  assert.equal(cvContentChars('რეზიუმე\nნინო ტესტიძე\nტელეფონი: 555123456\nელ-ფოსტა: n@example.com\nგამოცდილება\nგანათლება', 'ნინო ტესტიძე'), 0);
+  assert.ok(cvContentChars('\ue001'.repeat(40)) >= 40);
 });

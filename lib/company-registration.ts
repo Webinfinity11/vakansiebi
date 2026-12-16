@@ -5,7 +5,7 @@ const code = z
   .string()
   .trim()
   .regex(/^[0-9]{9}$/, 'საიდენტიფიკაციო კოდი 9 ციფრს უნდა შეიცავდეს.');
-const phone = z
+export const companyPhone = z
   .string()
   .trim()
   .regex(/^\+?[0-9 ()-]{9,25}$/, 'მიუთითეთ სწორი ტელეფონის ნომერი.');
@@ -26,14 +26,14 @@ export const registrationSchema = z.object({
   code: later(code),
   representativeName: later(person),
   position: later(position),
-  phone,
+  phone: companyPhone,
 });
 
 export const companyDetailsSchema = z.object({
   code: later(code),
   representativeName: later(person),
   position: later(position),
-  phone: later(phone),
+  phone: later(companyPhone),
 });
 export type CompanyDetails = z.infer<typeof companyDetailsSchema>;
 

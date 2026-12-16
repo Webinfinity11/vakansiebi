@@ -8,6 +8,8 @@ export type CompanyJob = {
   version: number;
   status: string;
   needsReview: boolean;
+  /** The only waiting change is the company name: an unnamed vacancy joined this account. */
+  nameInReview?: boolean;
   rejection?: JobRejection | null;
   title: string;
   imported: boolean;

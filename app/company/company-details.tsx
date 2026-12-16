@@ -62,7 +62,7 @@ export function CompanyDetailsForm({
       <div className="cp-settings-row">
         <div className="cp-settings-label">
           <h2>კომპანიის მონაცემები</h2>
-          <p>საჭიროა კომპანიის დასადასტურებლად.</p>
+          <p>საჭიროების შემთხვევაში ამ მონაცემებით დაგიკავშირდებით.</p>
         </div>
         <fieldset className="cp-fields" disabled={!canEdit || busy}>
           <label>

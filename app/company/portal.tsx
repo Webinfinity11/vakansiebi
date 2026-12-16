@@ -904,11 +904,11 @@ export function CompanyPortal({
             ask the owner for whom to call, whatever the approval state. */}
         {identity.role === "owner" &&
           (identity.approvalStatus === "pending" ? missing.length > 0 : !details.phone?.trim()) && (
-          <div className="cp-alert" role="status">
+          <div className={`cp-alert${identity.approvalStatus === "pending" ? "" : " cp-alert--info"}`} role="status">
             <strong>
               {identity.approvalStatus === "pending"
                 ? `შემოწმების დასაწყებად შეავსეთ: ${missing.join(", ")}.`
-                : `მიუთითეთ საკონტაქტო მონაცემები: ${missing.join(", ")}.`}
+                : "დაამატეთ საკონტაქტო ტელეფონი"}
             </strong>
             <p>საჭიროების შემთხვევაში ამ ნომერზე დაგიკავშირდებით.</p>
             {tab !== "security" && (
@@ -924,7 +924,7 @@ export function CompanyPortal({
                   );
                 }}
               >
-                მონაცემების შევსება
+                {identity.approvalStatus === "pending" ? "მონაცემების შევსება" : "ნომრის დამატება"}
               </a>
             )}
           </div>
@@ -1009,6 +1009,7 @@ export function CompanyPortal({
         {tab === "candidates" && approved && (
           <CandidatesView
             canEdit={canEdit}
+            cvBaseEnabled={!!identity.cvBaseEnabled}
             companyName={identity.name}
             candidates={candidates}
             initialFilter={candidateFilter}
@@ -1132,7 +1133,7 @@ export function CompanyPortal({
                 >
                   <div className="cp-settings-row">
                     <div className="cp-settings-label">
-                      <h2>იდენტობა</h2>
+                      <h2>ლოგო და სახელი</h2>
                     </div>
                     <div className="cp-fields">
                       <ProfileLogo profile={profile} onChange={setProfile} logo={logo ?? ""} initial={initial} />
@@ -1160,8 +1161,9 @@ export function CompanyPortal({
                       <label>
                          აღწერა <textarea
                           className="cp-input"
-                          rows={7}
+                          rows={5}
                           maxLength={3000}
+                          placeholder="მაგალითად: ვამზადებთ ხის ავეჯს. გუნდში 40 ადამიანია, ვმუშაობთ თბილისსა და ბათუმში."
                           value={profile.description}
                           onChange={(e) =>
                             setProfile({
