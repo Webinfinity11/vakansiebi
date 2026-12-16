@@ -68,6 +68,7 @@ void test('an employer claims the vacancy a CV arrived for, once, and only with 
     await db().query("UPDATE jobs SET status='archived' WHERE id=$1", [other]);
     await assert.rejects(readClaim(token(other, rival)), /აღარ არის/);
   } finally {
+    await db().query('DELETE FROM audit_log WHERE job_id=ANY($1::uuid[])', [[unnamed, named, other]]);
     await db().query('DELETE FROM company_job_ownership WHERE job_id=ANY($1::uuid[])', [[unnamed, named, other]]);
     await db().query('DELETE FROM jobs WHERE id=ANY($1::uuid[])', [[unnamed, named, other]]);
     await db().query('DELETE FROM company_accounts WHERE email=ANY($1::text[])', [[email, rival]]);
