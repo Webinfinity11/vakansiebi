@@ -4,7 +4,13 @@ import {
   cvAttachmentName,
   swipeApplicationEmail,
 } from '../lib/swipe-apply-email';
-import { swipeRecipient, resendSink, readSwipeForm } from '../lib/server/swipe-apply';
+import {
+  domainMissing,
+  reachableEmail,
+  readSwipeForm,
+  resendSink,
+  swipeRecipient,
+} from '../lib/server/swipe-apply';
 import { emptyCv, sampleCv } from '../lib/cv';
 
 const job = {
@@ -142,4 +148,19 @@ void test('the letter offers managing the vacancy, names the CV and never offers
     for (const [key, value] of [['SESSION_SECRET', previous.secret], ['COMPANY_PORTAL_ENABLED', previous.portal]] as const)
       if (value === undefined) delete process.env[key]; else process.env[key] = value;
   }
+});
+
+void test('a CV goes only to a domain that exists, and a resolver failure never blocks it', async () => {
+  const fails = (code: string) => () =>
+    Promise.reject(Object.assign(new Error(code), { code }));
+  const gone = fails('ENOTFOUND');
+  assert.equal(await domainMissing('a@typo.ge', [gone, gone]), true);
+  assert.equal(await domainMissing('a@ok.ge', [fails('ENODATA'), gone]), false);
+  assert.equal(await domainMissing('a@slow.ge', [fails('ETIMEOUT')]), false);
+  const missing = (email: string) => Promise.resolve(email.endsWith('typo.ge'));
+  assert.equal(
+    await reachableEmail(['a@typo.ge', 'a@ok.ge'], missing),
+    'a@ok.ge',
+  );
+  assert.equal(await reachableEmail(['a@typo.ge'], missing), null);
 });

@@ -2,6 +2,7 @@ import { answerQuestions } from '../job-questions';
 import { loadJobQuestions } from './job-questions';
 import { put } from '@vercel/blob';
 import { createHash } from 'node:crypto';
+import { resolve4, resolveMx } from 'node:dns/promises';
 import { z } from 'zod';
 import { db } from './db';
 import { ApiError } from './auth';
@@ -30,6 +31,32 @@ export function swipeRecipient(vacancyEmail: string) {
   const override = safeEmail(process.env.SWIPE_APPLY_TO || '');
   if (override) return override;
   return process.env.NODE_ENV === 'production' ? vacancyEmail : resendSink;
+}
+
+/* A typo in the posting ("tbilisireltor.ge") points at a domain that does not exist:
+   the letter would be lost while the candidate sees it as sent. Only a definite
+   "no such domain" counts; a slow or failing resolver never blocks an application. */
+export async function domainMissing(
+  email: string,
+  lookups: ((domain: string) => Promise<unknown>)[] = [resolveMx, resolve4],
+) {
+  const domain = email.slice(email.lastIndexOf('@') + 1);
+  for (const lookup of lookups) {
+    try {
+      await lookup(domain);
+      return false;
+    } catch (error) {
+      if ((error as { code?: string }).code !== 'ENOTFOUND') return false;
+    }
+  }
+  return true;
+}
+export async function reachableEmail(
+  emails: string[],
+  missing: (email: string) => Promise<boolean> = domainMissing,
+) {
+  for (const email of emails) if (!(await missing(email))) return email;
+  return null;
 }
 
 const sha256 = (value: string) =>
@@ -141,9 +168,15 @@ export async function sendSwipeApplication(
   } catch (e) {
     throw new ApiError(e instanceof Error ? e.message : 'შეავსე კითხვარი.');
   }
-  const vacancyEmail = vacancyContacts(job).emails[0]?.email;
-  if (!vacancyEmail)
+  const emails = vacancyContacts(job).emails.map((c) => c.email);
+  if (!emails.length)
     throw new ApiError('ამ ვაკანსიას განაცხადის ელფოსტა არ აქვს', 422);
+  const vacancyEmail = await reachableEmail(emails);
+  if (!vacancyEmail)
+    throw new ApiError(
+      'განცხადებაში მითითებული ელფოსტა არასწორია, ამიტომ CV ვერ გაიგზავნა. სცადე დამსაქმებელთან სხვა გზით დაკავშირება.',
+      422,
+    );
   const recipient = swipeRecipient(vacancyEmail);
   const candidateEmail = safeEmail(form.email)!;
   const candidateKey = sha256(candidateEmail.toLowerCase());

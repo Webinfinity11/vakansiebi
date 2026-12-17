@@ -16,15 +16,20 @@ export function mailtoAddress(href: string): string | null {
   }
 }
 export function applicationContacts(description: string) {
+  // A handle in a link (tiktok.com/@name.geo), map coordinates (@41.69) and a Georgian
+  // ending (hr@example.ge-ზე) must not become part of an address. Postings also write
+  // "hr@ example.ge" and "hr @ example.ge".
   const matches = [
     ...description.matchAll(
-      /[A-Z0-9.!#$%&'*+/=?^_`{|}~-]+@[A-Z0-9-]+(?:\.[A-Z0-9-]+)+/gi,
+      /(?<![A-Z0-9_%+-])([A-Z0-9_%+-]+(?:\.[A-Z0-9_%+-]+)*)(?:@[ \u00a0]?|[ \u00a0]@[ \u00a0])((?:[A-Z0-9](?:[A-Z0-9-]*[A-Z0-9])?\.)+[A-Z]{2,24})(?![A-Z0-9])/gi,
     ),
   ];
   const seen = new Set<string>();
   return matches
     .flatMap((match) => {
-      const email = safeEmail(match[0].replace(/[.,;]+$/, ''));
+      // "hr@example.geSubject": the next word is glued to the address.
+      const domain = match[2].replace(/(\.[a-z]{2,})[A-Z][a-z]+$/, '$1');
+      const email = safeEmail(`${match[1]}@${domain}`);
       if (!email || seen.has(email.toLowerCase())) return [];
       seen.add(email.toLowerCase());
       const start = Math.max(0, (match.index || 0) - 220),

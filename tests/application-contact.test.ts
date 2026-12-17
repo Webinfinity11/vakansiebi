@@ -25,6 +25,30 @@ void test('emails in recruitment instructions are visible and deduplicated', () 
     false,
   );
 });
+void test('links, coordinates and Georgian endings never become part of an address', () => {
+  const found = (text: string) => applicationContacts(text).map((c) => c.email);
+  assert.deepEqual(
+    found('https://www.tiktok.com/@neohouse.geo?_r=1 CV: neohouse.brokers@gmail.com'),
+    ['neohouse.brokers@gmail.com'],
+  );
+  assert.deepEqual(
+    found('google.com/maps/place/T`bilisi/@41.6930511,44.80 hrglarros@gmail.com'),
+    ['hrglarros@gmail.com'],
+  );
+  assert.deepEqual(found('მოგვწერეთ hr@geobeer.ge-ზე.'), ['hr@geobeer.ge']);
+  assert.deepEqual(found('hr@magticom.geSubject-ში'), ['hr@magticom.ge']);
+  assert.deepEqual(found('CV: hr@arch-con.ge.'), ['hr@arch-con.ge']);
+  assert.deepEqual(found('hr@ wizer.ge ან jobs @ mail.ru'), [
+    'hr@wizer.ge',
+    'jobs@mail.ru',
+  ]);
+  assert.deepEqual(found('არხზე.Nana.kiladze@brandr.ge'), [
+    'Nana.kiladze@brandr.ge',
+  ]);
+  assert.deepEqual(found('Telegram @sofia.hr, რეზიუმე @Name@gmail.com'), [
+    'Name@gmail.com',
+  ]);
+});
 void test('mailto recipients survive text extraction without importing hidden recipients or headers', () => {
   assert.equal(
     cleanText(
