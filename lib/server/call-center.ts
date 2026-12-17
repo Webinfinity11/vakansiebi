@@ -9,6 +9,12 @@ import {
 } from './call-auth';
 import { companyKey } from '../company-key';
 import {
+  directoryRows,
+  EMAIL_PG_RE,
+  PHONE_PG_RE,
+  type DirectoryEmployer,
+} from './employer-directory';
+import {
   employerIdentity,
   personalName,
   employerKey,
@@ -68,6 +74,7 @@ import {
   type CallQueueResponse,
   type CallQueueSettings,
   type AdminCallsOverviewResponse,
+  type PastEmployersResponse,
 } from '../call-center';
 
 // Explicit public projections keep password hashes and contact snapshots off responses.
@@ -156,9 +163,6 @@ async function withCallClient<T>(
     client.release();
   }
 }
-const EMAIL_PG_RE =
-  "[A-Za-z0-9.!#$%&'*+/=?^_`{|}~-]+@[A-Za-z0-9-]+(?:\\.[A-Za-z0-9-]+)+";
-const PHONE_PG_RE = String.raw`(?:\+?995[\s.-]?)?(?:\(?5[0-9]{2}\)?[\s.-]?[0-9]{2}[\s.-]?[0-9]{2}[\s.-]?[0-9]{2}|\(?5[0-9]{2}\)?[\s.-]?[0-9]{3}[\s.-]?[0-9]{3}|\(?0?32\)?[\s.-]?2[0-9]{2}[\s.-]?[0-9]{2}[\s.-]?[0-9]{2})`;
 async function fetchBaseCatalog() {
   const [jobs, metadata] = await Promise.all([
     withCallClient(async (client) =>
@@ -931,7 +935,7 @@ async function loadBaseCatalog(today: string, now: Date): Promise<BaseCatalog> {
 }
 async function loadCallQueueInternal(
   actor: CallActor,
-  options?: { now?: Date; summaryOnly?: boolean },
+  options?: { now?: Date; summaryOnly?: boolean; pastKey?: string },
 ) {
   checkActor(actor);
   const now = options?.now ?? new Date(),
@@ -980,14 +984,50 @@ async function loadCallQueueInternal(
   const employers = [...catalog.activeEmployers];
   const byKey = new Map(employers.map((e) => [e.lead.employerKey, e]));
   const snapshotVacancies = new Map<string, CallLeadVacancy[]>();
-  for (const [key, w] of workByKey) {
-    if (byKey.has(key)) continue;
+  /* Employers without an open vacancy: those somebody works on, and the one past employer
+     whose card was opened. Their contacts come from the directory too, because the vacancies
+     that carried them are deleted in time. */
+  const closedKeys = [
+    ...new Set([
+      ...workByKey.keys(),
+      ...(options?.pastKey ? [options.pastKey] : []),
+    ]),
+  ].filter((key) => !byKey.has(key));
+  const directory = await directoryRows(closedKeys);
+  for (const key of closedKeys) {
+    const known = directory.get(key);
     const inactive = catalog.inactiveByKey[key];
     if (inactive) {
-      employers.push(inactive);
-      byKey.set(key, inactive);
+      const phones = [
+          ...new Set([...inactive.lead.phones, ...(known?.phones ?? [])]),
+        ],
+        emails = [
+          ...new Set([...inactive.lead.emails, ...(known?.emails ?? [])]),
+        ];
+      const employer = { ...inactive, lead: { ...inactive.lead, phones, emails } };
+      if (
+        isSuppressedEmployer(
+          employer.names,
+          emails,
+          suppressedKeys,
+          suppressedEmails,
+        )
+      )
+        continue;
+      employers.push(employer);
+      byKey.set(key, employer);
       continue;
     }
+    const stored = workByKey.get(key);
+    if (!stored && !known) continue;
+    const w = {
+      companyNameSnapshot: stored?.companyNameSnapshot || known?.company || '',
+      phoneSnapshot: stored?.phoneSnapshot ?? '',
+      emailSnapshot: stored?.emailSnapshot ?? '',
+      lastVacanciesSnapshot: stored?.lastVacanciesSnapshot?.length
+        ? stored.lastVacanciesSnapshot
+        : known?.vacancies,
+    };
     const group: Group = {
       company: w.companyNameSnapshot,
       entityType: key.startsWith('indiv:') ? 'unknown' : 'company',
@@ -999,9 +1039,13 @@ async function loadCallQueueInternal(
       paidInvoices: 0,
       jobsLast30d: 0,
       names: new Set([w.companyNameSnapshot]),
-      phones: new Set(w.phoneSnapshot ? [w.phoneSnapshot] : []),
-      emails: new Set(w.emailSnapshot ? [w.emailSnapshot] : []),
-      sources: new Set(),
+      phones: new Set(
+        [w.phoneSnapshot, ...(known?.phones ?? [])].filter(Boolean),
+      ),
+      emails: new Set(
+        [w.emailSnapshot, ...(known?.emails ?? [])].filter(Boolean),
+      ),
+      sources: new Set(known?.sources),
       vacancies: (w.lastVacanciesSnapshot ?? []).map((v) => ({
         ...v,
         active: false,
@@ -1267,6 +1311,7 @@ export async function getCallLeadDetail(
 ): Promise<CallLeadItem> {
   const { queue, hydrate } = await loadCallQueueInternal(actor, {
     summaryOnly: true,
+    pastKey: employerKey,
   });
   const lead = queue.leads.find((l) => l.employerKey === employerKey);
   if (!lead) throw new ApiError('კომპანია ვერ მოიძებნა.', 404);
@@ -1278,6 +1323,80 @@ export async function getCallLeadDetail(
     )
   ).rows.map((r) => camel<CallLeadEvent>(r));
   return lead;
+}
+const pastPageSize = 100;
+const likeText = (value: string) =>
+  '%' + value.replace(/[\\%_]/g, (char) => '\\' + char) + '%';
+/** Employers with no open vacancy that nobody has worked on yet, newest first. */
+export async function loadPastEmployers(
+  actor: CallActor,
+  input: { q?: string; channel?: string; source?: string; page?: number },
+): Promise<PastEmployersResponse> {
+  checkActor(actor);
+  const now = new Date();
+  const catalog = await loadBaseCatalog(tbilisiDateString(now), now);
+  const active = catalog.activeEmployers;
+  const q = (input.q ?? '').trim().slice(0, 120);
+  const digits = q.replace(/\D/g, '');
+  const page = Math.max(0, Math.min(1000, Math.trunc(input.page || 0)));
+  const where = `employer_key<>ALL($1::text[]) AND NOT name_keys && $2::text[] AND NOT emails && $3::text[]
+    AND NOT EXISTS (SELECT 1 FROM call_leads l WHERE l.employer_key=d.employer_key)`;
+  const filters = `($4='' OR company ILIKE $4 OR array_to_string(names||emails,' ') ILIKE $4 OR vacancies::text ILIKE $4
+      OR ($5<>'' AND regexp_replace(array_to_string(phones,' '),'[^0-9 ]| (?=[0-9]{2}( |$))','','g') LIKE $5))
+    AND ($6<>'withPhone' OR cardinality(phones)>0) AND ($6<>'email_only' OR cardinality(phones)=0)
+    AND ($7='' OR $7=ANY(sources))`;
+  const args = [
+    [...active.map((e) => e.lead.employerKey), ...catalog.suppressedKeys],
+    [
+      ...new Set([
+        ...active.flatMap((e) => e.names.map(employerKey)),
+        ...catalog.suppressedKeys,
+      ]),
+    ].filter(Boolean),
+    catalog.suppressedEmails,
+    q ? likeText(q) : '',
+    digits.length >= 4 ? likeText(digits) : '',
+    input.channel ?? 'all',
+    input.source ?? '',
+  ];
+  try {
+    const rows = (
+      await db().query<DirectoryEmployer & { total: number }>(
+        `SELECT d.*,count(*) OVER()::int total FROM employer_directory d WHERE ${where} AND ${filters}
+         ORDER BY last_posted DESC,employer_key LIMIT ${pastPageSize} OFFSET ${page * pastPageSize}`,
+        args,
+      )
+    ).rows;
+    const sources = (
+      await db().query<{ source: string }>(
+        `SELECT DISTINCT unnest(sources) source FROM employer_directory d WHERE ${where} ORDER BY 1`,
+        args.slice(0, 3),
+      )
+    ).rows;
+    return {
+      total: rows[0]?.total ?? 0,
+      page,
+      sources: sources.map(({ source }) => ({
+        id: source,
+        label: SOURCE_LABELS[source] ?? source,
+      })),
+      rows: rows.map((row) => ({
+        employerKey: row.employer_key,
+        company: row.company,
+        phones: row.phones,
+        emails: row.emails,
+        cities: row.cities,
+        sourceLabels: [
+          ...new Set(row.sources.map((s) => SOURCE_LABELS[s] ?? s)),
+        ],
+        lastTitle: row.vacancies[0]?.title ?? '',
+        lastPosted: row.last_posted,
+      })),
+    };
+  } catch (error) {
+    if ((error as { code?: string }).code !== '42P01') throw error;
+    return { total: 0, page, sources: [], rows: [] };
+  }
 }
 async function locked(c: PoolClient, key: string) {
   await c.query(

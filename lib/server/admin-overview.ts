@@ -30,7 +30,8 @@ export async function adminOverview(days: OverviewPeriod) {
          count(*) FILTER (WHERE created_at > now() - $1::interval AND after_data->>'reason' = 'expired')::int expired,
          count(*) FILTER (WHERE created_at > now() - $1::interval AND after_data->>'reason' = 'removed')::int removed
        FROM audit_log
-       WHERE action = 'automation.archived' AND created_at > now() - 2 * $1::interval`,
+       WHERE action = 'automation.archived' AND created_at > now() - 2 * $1::interval
+         AND after_data->>'reason' IS DISTINCT FROM 'stale'`,
       [window],
     ),
     db().query(

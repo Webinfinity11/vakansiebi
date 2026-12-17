@@ -109,6 +109,7 @@ const names: Record<string, string> = {
 const automationReasons: Record<string, string> = {
   employer_submission: 'დამსაქმებლის განცხადება: ელოდება განხილვას',
   expired: 'ბოლო ვადა გასულია',
+  stale: 'ძველი განცხადება, საიტზე აღარ ჩანდა',
   removed: 'წყაროზე აღარ არსებობს',
   unverified: 'დიდი ხანია ვერ მოწმდება',
   invalid_source_data: 'წყაროს მონაცემები არასრულია',

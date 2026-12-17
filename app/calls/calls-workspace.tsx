@@ -5,7 +5,7 @@ import { useCallback, useEffect, useRef, useState, useSyncExternalStore, type Sy
 import { ArrowLeft, Copy, Phone, RefreshCw, Search } from 'lucide-react';
 import { Brand } from '../brand';
 import { adminDate, adminTime } from '@/lib/admin-format';
-import { emailRowMatchesQuery, CALL_OUTCOMES, CALL_REJECTION_REASONS, suggestNoAnswerFollowup, CALL_DATE_FILTERS, CALL_FOLLOWUP_FILTERS, CALL_EMAIL_SEGMENTS, CLOSED_OUTCOMES, isoToTbilisiLocalInput, offsetTbilisiDate, tbilisiDateString, leadMatchesDateFilter, leadMatchesFollowupFilter, leadMatchesPreset, leadMatchesTier, isLeadNewCallable, isLeadWorkPending, isFollowupOverdue, normalizePhoneKey, type CallActor, type CallLeadItem, type CallLeadEvent, type CallOutcome, type CallQueueResponse, type CallDateFilter, type CallFollowupFilter, type CallQueuePreset, type CallLeadEntityType, type CallEmailSegment, type AdminCallEmailsResponse } from '@/lib/call-center';
+import { emailRowMatchesQuery, CALL_OUTCOMES, CALL_REJECTION_REASONS, suggestNoAnswerFollowup, CALL_DATE_FILTERS, CALL_FOLLOWUP_FILTERS, CALL_EMAIL_SEGMENTS, CLOSED_OUTCOMES, isoToTbilisiLocalInput, offsetTbilisiDate, tbilisiDateString, leadMatchesDateFilter, leadMatchesFollowupFilter, leadMatchesPreset, leadMatchesTier, isLeadNewCallable, isLeadWorkPending, isFollowupOverdue, normalizePhoneKey, type CallActor, type CallLeadItem, type CallLeadEvent, type CallOutcome, type CallQueueResponse, type CallDateFilter, type CallFollowupFilter, type CallQueuePreset, type CallLeadEntityType, type CallEmailSegment, type AdminCallEmailsResponse, type PastEmployersResponse } from '@/lib/call-center';
 import { callRequest, CallsPasswordForm, logoutCalls } from './calls-login';
 
 const PAGE_SIZE = 100;
@@ -54,7 +54,7 @@ export function CallsWorkspace({ initialActor }: { initialActor: CallActor }) {
   const [search, setSearch] = useState('');
   const [owner, setOwner] = useState('all');
   const [mine, setMine] = useState(false);
-  const [mode, setMode] = useState<'calls' | 'emails' | 'all'>('calls');
+  const [mode, setMode] = useState<'calls' | 'emails' | 'all' | 'past'>('calls');
   const [dateFilter, setDateFilter] = useState<CallDateFilter>('all');
   const [followupFilter, setFollowupFilter] = useState<CallFollowupFilter>('all');
   const [source, setSource] = useState('all');
@@ -62,6 +62,9 @@ export function CallsWorkspace({ initialActor }: { initialActor: CallActor }) {
   const [heat, setHeat] = useState('all');
   const [page, setPage] = useState(0);
   const [emailPage, setEmailPage] = useState(0);
+  const [past, setPast] = useState<{ key: string; data: PastEmployersResponse } | null>(null);
+  const [pastError, setPastError] = useState<{ key: string; message: string } | null>(null);
+  const [pastSource, setPastSource] = useState('');
   const [filtersOpen, setFiltersOpen] = useState(false);
   const isMobile = useSyncExternalStore(subscribeMobile, mobileSnapshot, mobileServerSnapshot);
   const listBodyRef = useRef<HTMLDivElement>(null);
@@ -84,6 +87,11 @@ export function CallsWorkspace({ initialActor }: { initialActor: CallActor }) {
   if (emailSearch.trim()) emailCsvParams.set('q', emailSearch.trim());
   emailCsvParams.set('format', 'csv');
   const emailLoading = !emails && emailError?.key !== emailKey;
+  // Employers without an open vacancy are thousands, so the server searches and pages them.
+  const pastChannel = channel === 'withPhone' || channel === 'email_only' ? channel : 'all';
+  const pastKey = `/api/calls/past?${new URLSearchParams({ q: search.trim(), channel: pastChannel, source: pastSource, page: String(page) })}`;
+  const pastList = past?.data;
+  const pastLoading = mode === 'past' && past?.key !== pastKey && pastError?.key !== pastKey;
   const sources = [...new Set((queue?.leads ?? []).flatMap(item => item.sourceLabels))].sort();
   const [loading, setLoading] = useState(true), [busy, setBusy] = useState(false);
   const [error, setError] = useState(''), [notice, setNotice] = useState('');
@@ -102,7 +110,7 @@ export function CallsWorkspace({ initialActor }: { initialActor: CallActor }) {
     const inChannel = channel === 'all' || (channel === 'withPhone' ? item.phones.length > 0 : item.contactChannel === channel);
     return (mode === 'all' ? inChannel : inTab) && leadMatchesDateFilter(item, dateFilter) && (source === 'all' || item.sourceLabels.includes(source)) && (entityType === 'all' || item.entityType === entityType) && leadMatchesPreset(item, preset) && leadMatchesTier(item, tier) && (mode === 'all' || ((!mine || owned(item, actor)) && (owner === 'all' || (owner === 'free' ? !assigned(item) : item.work?.assignedOperatorId === owner)))) && (!query || [item.company, item.work?.contactName ?? '', item.work?.extraPhone ?? '', item.work?.contactEmail ?? '', ...item.phones, ...item.emails, item.vacancySearchText ?? item.vacancies.map(job => job.title).join(" ")].join(' ').toLocaleLowerCase().includes(query));
   });
-  const filterKey = JSON.stringify([mode, tab, search, owner, mine, dateFilter, followupFilter, source, entityType, heat, channel, emailSegment, emailStatus]);
+  const filterKey = JSON.stringify([mode, tab, search, owner, mine, dateFilter, followupFilter, source, pastSource, entityType, heat, channel, emailSegment, emailStatus]);
   const [previousFilterKey, setPreviousFilterKey] = useState(filterKey);
   if (previousFilterKey !== filterKey) {
     setPreviousFilterKey(filterKey);
@@ -115,14 +123,14 @@ export function CallsWorkspace({ initialActor }: { initialActor: CallActor }) {
   const selectedIndex = filtered.findIndex(item => item.employerKey === selected);
   if (syncedSelection !== selectionKey && (selectedIndex >= 0 || selected === null)) {
     setSyncedSelection(selectionKey);
-    if (selectedIndex >= 0) setPage(Math.floor(selectedIndex / PAGE_SIZE));
+    if (selectedIndex >= 0 && mode !== 'past') setPage(Math.floor(selectedIndex / PAGE_SIZE));
   }
   const safePage = Math.min(page, Math.max(0, Math.ceil(filtered.length / PAGE_SIZE) - 1));
   const safeEmailPage = Math.min(emailPage, Math.max(0, Math.ceil(emailRows.length / PAGE_SIZE) - 1));
-  const activeFilterCount = [search.trim(), dateFilter !== 'all', source !== 'all', entityType !== 'all', mode === 'emails' ? tier !== 'all' : heat !== 'all', mode === 'calls' && owner !== 'all', mode === 'calls' && mine, mode === 'calls' && tab === 'callbacks' && followupFilter !== 'all', mode === 'all' && channel !== 'all', mode === 'emails' && emailSegment !== 'all_eligible', mode === 'emails' && emailStatus !== 'all'].filter(Boolean).length;
+  const activeFilterCount = [search.trim(), dateFilter !== 'all', source !== 'all', entityType !== 'all', mode === 'emails' ? tier !== 'all' : heat !== 'all', mode === 'calls' && owner !== 'all', mode === 'calls' && mine, mode === 'calls' && tab === 'callbacks' && followupFilter !== 'all', (mode === 'all' || mode === 'past') && channel !== 'all', mode === 'past' && !!pastSource, mode === 'emails' && emailSegment !== 'all_eligible', mode === 'emails' && emailStatus !== 'all'].filter(Boolean).length;
   function clearFilters() {
     setSearch(''); setDateFilter('all'); setSource('all'); setEntityType('all'); setHeat('all');
-    setOwner('all'); setMine(false); setFollowupFilter('all'); setChannel('all');
+    setOwner('all'); setMine(false); setFollowupFilter('all'); setChannel('all'); setPastSource('');
     setEmailSegment('all_eligible'); setEmailStatus('all'); setEmailSelection(new Set());
   }
   useEffect(() => { listBodyRef.current?.scrollTo({ top: 0 }); }, [filterKey]);
@@ -185,6 +193,21 @@ export function CallsWorkspace({ initialActor }: { initialActor: CallActor }) {
     });
     return () => controller.abort();
   }, [mode, emailUrl, emailKey]);
+  useEffect(() => {
+    if (mode !== 'past') return;
+    const controller = new AbortController();
+    const timer = window.setTimeout(() => {
+      fetch(pastKey, { signal: controller.signal, cache: 'no-store' }).then(async response => {
+        if (response.status === 401) { window.location.reload(); throw new Error('სესია დასრულდა.'); }
+        const data = await response.json();
+        if (!response.ok) throw new Error(data.error || 'ძველი კომპანიები ვერ ჩაიტვირთა.');
+        if (!controller.signal.aborted) { setPast({ key: pastKey, data }); setPastError(null); }
+      }).catch(error => {
+        if (!controller.signal.aborted) setPastError({ key: pastKey, message: (error as Error).message });
+      });
+    }, 250);
+    return () => { window.clearTimeout(timer); controller.abort(); };
+  }, [mode, pastKey, emailRevision]);
   async function markEmails(keys: string[], sent: boolean) {
     const employerKeys = [...new Set(keys)];
     if (!employerKeys.length || mutationLock.current) return;
@@ -259,7 +282,8 @@ export function CallsWorkspace({ initialActor }: { initialActor: CallActor }) {
   async function mutate(action: 'claim' | 'release' | 'save', next = false, force = false) {
     if (!lead || !draft || mutationLock.current || (action === 'save' && readOnly)) return;
     const key = lead.employerKey;
-    const nextKey = filtered[filtered.findIndex(item => item.employerKey === key) + 1]?.employerKey;
+    const order = mode === 'past' ? pastList?.rows ?? [] : filtered;
+    const nextKey = order[order.findIndex(item => item.employerKey === key) + 1]?.employerKey;
     mutationLock.current = true; generation.current++; setBusy(true); setError(''); setNotice('');
     try {
       const result = await callRequest<{ lead: CallLeadItem }>('/api/calls/leads', {
@@ -296,7 +320,7 @@ export function CallsWorkspace({ initialActor }: { initialActor: CallActor }) {
       if ((event.target as HTMLElement).closest('input, textarea, select, [contenteditable="true"]') || event.metaKey || event.ctrlKey || event.altKey || window.innerWidth < 1024 || passwordOpen) return;
       if (event.key.toLowerCase() === 'n' && !event.repeat) { event.preventDefault(); void claimNext(); }
       if (event.key === '/') { event.preventDefault(); searchRef.current?.focus(); }
-      if (mode !== 'emails' && ['j', 'k', 'ArrowDown', 'ArrowUp'].includes(event.key)) {
+      if (mode !== 'emails' && mode !== 'past' && ['j', 'k', 'ArrowDown', 'ArrowUp'].includes(event.key)) {
         event.preventDefault();
         const index = filtered.findIndex(item => item.employerKey === selected);
         const step = event.key === 'j' || event.key === 'ArrowDown' ? 1 : -1;
@@ -320,9 +344,9 @@ export function CallsWorkspace({ initialActor }: { initialActor: CallActor }) {
     catch { setError('ელფოსტის კოპირება ვერ მოხერხდა. მონიშნეთ და დააკოპირეთ ხელით.'); }
   }
   return <main className="calls-page calls-workspace">
-    <header className="calls-topbar"><div className="calls-identity"><Brand /><h1>გაყიდვების ცენტრი</h1></div><nav className="calls-tabs calls-modes" aria-label="სამუშაო რეჟიმი">{([{ value: 'calls', label: 'ზარები', count: queue?.counts.new }, { value: 'emails', label: 'ელფოსტები', count: queue ? `${queue.counts.emailsUnsent} / ${queue.counts.emailsEligible}` : '—' }, { value: 'all', label: 'სრული ბაზა', count: queue?.counts.all }] as const).map(item => <button key={item.value} aria-pressed={mode === item.value} onClick={() => { setMode(item.value); setEmailSelection(new Set()); }}>{item.label} <span>{item.count ?? '—'}</span></button>)}</nav><div className="calls-toolbar">
+    <header className="calls-topbar"><div className="calls-identity"><Brand /><h1>გაყიდვების ცენტრი</h1></div><nav className="calls-tabs calls-modes" aria-label="სამუშაო რეჟიმი">{([{ value: 'calls', label: 'ზარები', count: queue?.counts.new }, { value: 'emails', label: 'ელფოსტები', count: queue ? `${queue.counts.emailsUnsent} / ${queue.counts.emailsEligible}` : '—' }, { value: 'all', label: 'სრული ბაზა', count: queue?.counts.all }, { value: 'past', label: 'ძველი კომპანიები', count: mode === 'past' ? pastList?.total : null }] as const).map(item => <button key={item.value} aria-pressed={mode === item.value} onClick={() => { setMode(item.value); setEmailSelection(new Set()); if (item.value === 'past') setSelected(null); }}>{item.label} {item.count !== null && <span>{item.count ?? '—'}</span>}</button>)}</nav><div className="calls-toolbar">
       <button className="ds-btn ds-btn--primary" disabled={busy} aria-keyshortcuts="n" onClick={() => void claimNext()}>შემდეგი ლიდი</button>
-      <span>{actor.displayName}</span><span className="calls-badge calls-badge--violet">{roleNames[actor.role]}</span>
+      <span>{actor.displayName}</span>{actor.displayName !== roleNames[actor.role] && <span className="calls-badge calls-badge--violet">{roleNames[actor.role]}</span>}
       {actor.role === 'admin' ? <Link className="ds-btn ds-btn--ghost" href="/admin/calls">ადმინის მართვა</Link> : <button className="ds-btn ds-btn--ghost" aria-expanded={passwordOpen} onClick={() => setPasswordOpen(!passwordOpen)}>პაროლის შეცვლა</button>}
       <button className="ds-btn ds-btn--secondary" disabled={loading || busy} onClick={() => { setEmailRevision(value => value + 1); void refresh(); }}><RefreshCw size={16} aria-hidden="true" />{loading ? 'იტვირთება…' : 'განახლება'}</button>
       <button className="ds-btn ds-btn--ghost" disabled={busy} onClick={() => void logoutCalls(actor).catch(error => setError(error.message))}>გასვლა</button>
@@ -332,7 +356,7 @@ export function CallsWorkspace({ initialActor }: { initialActor: CallActor }) {
     <div className="calls-controls"><div className="calls-controls-primary">
     {mode === 'calls' && <nav className="calls-tabs calls-subtabs" aria-label="ზარების რიგები">{(Object.keys(tabNames) as Array<keyof typeof tabNames>).map(value => <button key={value} aria-pressed={tab === value} onClick={() => setTab(value)}>{tabNames[value]} <span>{queue?.counts[value] ?? '—'}</span></button>)}{tab === 'callbacks' && <div className="calls-chips" aria-label="გადარეკვის თარიღი">{CALL_FOLLOWUP_FILTERS.map(value => <button key={value} aria-pressed={followupFilter === value} onClick={() => setFollowupFilter(value)}>{followupNames[value]}</button>)}</div>}</nav>}
     {mode === 'emails' && <nav className="calls-tabs calls-subtabs" aria-label="ელფოსტის სეგმენტი">{CALL_EMAIL_SEGMENTS.map(value => <button key={value} aria-pressed={emailSegment === value} onClick={() => { setEmailSegment(value); setEmailSelection(new Set()); }}>{emailSegmentNames[value]} <span>{emails?.counts[value] ?? '—'}</span></button>)}</nav>}
-    {mode === 'all' && <nav className="calls-tabs calls-subtabs" aria-label="კონტაქტის არხი">{[{ value: 'all', label: 'ყველა' }, { value: 'withPhone', label: 'ტელეფონით' }, { value: 'email_only', label: 'მხოლოდ ელფოსტით' }, { value: 'none', label: 'უკონტაქტო' }].map(item => <button key={item.value} aria-pressed={channel === item.value} onClick={() => setChannel(item.value)}>{item.label}</button>)}</nav>}
+    {(mode === 'all' || mode === 'past') && <nav className="calls-tabs calls-subtabs" aria-label="კონტაქტის არხი">{[{ value: 'all', label: 'ყველა' }, { value: 'withPhone', label: 'ტელეფონით' }, { value: 'email_only', label: 'მხოლოდ ელფოსტით' }, { value: 'none', label: 'უკონტაქტო' }].filter(item => mode === 'all' || item.value !== 'none').map(item => <button key={item.value} aria-pressed={channel === item.value} onClick={() => setChannel(item.value)}>{item.label}</button>)}</nav>}
       <label className="calls-search"><Search size={17} aria-hidden="true" /><span className="calls-sr-only">განმთავსებლის, ნომრის, კონტაქტის ან ვაკანსიის ძებნა</span><input ref={searchRef} value={search} onChange={event => { setSearch(event.target.value); setEmailSelection(new Set()); }} placeholder="განმთავსებელი, ნომერი, კონტაქტი, ვაკანსია" type="search" /></label>
       </div>
       <div className="calls-control-actions">
@@ -340,6 +364,7 @@ export function CallsWorkspace({ initialActor }: { initialActor: CallActor }) {
         {activeFilterCount > 0 && <button type="button" className="ds-btn ds-btn--ghost" onClick={clearFilters}>ფილტრების გასუფთავება ({activeFilterCount})</button>}
       </div>
       <section id="calls-secondary-filters" className={`calls-filters${filtersOpen ? ' calls-filters-open' : ''}`} aria-label="ფილტრები">
+      {mode === 'past' ? <div className="calls-facet-strip"><label><span className="calls-sr-only">წყარო</span><select value={pastSource} onChange={event => setPastSource(event.target.value)}><option value="">ყველა წყარო</option>{pastList?.sources.map(item => <option key={item.id} value={item.id}>{item.label}</option>)}</select></label></div> : <>
       <div className="calls-chips calls-dates" aria-label="გამოქვეყნების თარიღი"><span className="calls-filter-label">გამოქვეყნდა:</span>{CALL_DATE_FILTERS.map(value => <button key={value} aria-pressed={dateFilter === value} onClick={() => { setDateFilter(value); setEmailSelection(new Set()); }}>{dateNames[value]}</button>)}</div>
       <div className="calls-facet-strip">
       <label><span className="calls-sr-only">წყარო</span><select value={source} onChange={event => { setSource(event.target.value); setEmailSelection(new Set()); }}><option value="all">ყველა წყარო</option>{sources.map(value => <option key={value} value={value}>{value}</option>)}</select></label>
@@ -347,7 +372,7 @@ export function CallsWorkspace({ initialActor }: { initialActor: CallActor }) {
       <label><span className="calls-sr-only">სიცხე / სეგმენტი</span><select value={mode === 'emails' ? tier : heat} onChange={event => { setHeat(event.target.value); setEmailSelection(new Set()); }}><option value="all">ყველა ლიდი</option>{mode !== 'emails' && <><option value="quick_sme">სწრაფი SME (მობ.)</option><option value="warm_cv">თბილი და CV</option></>}{Object.entries(tierNames).map(([value, label]) => <option key={value} value={value}>{label}</option>)}</select></label>
       {mode === 'calls' && <><label className="calls-owner-filter"><span className="calls-sr-only">ოპერატორი</span><select value={owner} onChange={event => setOwner(event.target.value)}><option value="all">ყველა ოპერატორი</option><option value="free">თავისუფალი</option>{queue?.operators.map(operator => <option key={operator.id} value={operator.id}>{operator.displayName}</option>)}</select></label><div className="calls-chips"><button aria-pressed={mine} onClick={() => setMine(!mine)}>ჩემი</button></div></>}
       {mode === 'emails' && <label><span className="calls-sr-only">გაგზავნის სტატუსი</span><select value={emailStatus} onChange={event => { setEmailStatus(event.target.value); setEmailSelection(new Set()); }}><option value="unsent">გაუგზავნელი</option><option value="sent">გაგზავნილი</option><option value="all">ყველა</option></select></label>}
-      </div>
+      </div></>}
     </section>
     </div>
     {mode === 'emails' ? <section className="calls-emails" aria-label="ელფოსტები" aria-busy={emailLoading}>
@@ -363,7 +388,18 @@ export function CallsWorkspace({ initialActor }: { initialActor: CallActor }) {
       <Pagination total={emailRows.length} page={safeEmailPage} onPage={setEmailPage} />
     </section> : <>
     <div className={`calls-split${selected ? ' calls-has-selection' : ''}`}>
-      <section className="calls-list" aria-label="კომპანიები" aria-busy={loading}><div className="calls-list-heading"><strong>{filtered.length} კომპანია</strong><small>{queue ? `განახლდა: ${adminTime(queue.generatedAt)}` : 'იტვირთება…'}</small></div>
+      {mode === 'past' ? <section className="calls-list" aria-label="ძველი კომპანიები" aria-busy={pastLoading}><div className="calls-list-heading"><strong>{pastList ? `${pastList.total} კომპანია` : 'იტვირთება…'}</strong><small>აქტიური ვაკანსია აღარ აქვთ</small></div>
+        <div className="calls-list-body" ref={listBodyRef}>
+        {pastError?.key === pastKey && <p className="calls-alert" role="alert">{pastError.message}</p>}
+        {!pastList?.rows.length && pastError?.key !== pastKey && <div className="calls-empty">{pastLoading ? 'სია იტვირთება…' : 'ამ ფილტრებით კომპანია ვერ მოიძებნა.'}</div>}
+        {pastList?.rows.map(item => <button className="calls-lead-row calls-tone-accent" key={item.employerKey} aria-pressed={selected === item.employerKey} onClick={() => openLead(item.employerKey)}>
+          <span className="calls-row-heading"><strong className="calls-row-title">{item.company}</strong></span>
+          <span className="calls-row-meta"><strong>{item.phones[0] || item.emails[0]}</strong> · {item.sourceLabels.join(', ')} · ბოლო განცხადება: {item.lastPosted ? adminDate(item.lastPosted) : '—'}</span>
+          {item.lastTitle && <span className="calls-row-meta">{item.lastTitle}</span>}
+        </button>)}
+        <Pagination total={pastList?.total ?? 0} page={page} onPage={setPage} />
+        </div>
+      </section> : <section className="calls-list" aria-label="კომპანიები" aria-busy={loading}><div className="calls-list-heading"><strong>{filtered.length} კომპანია</strong><small>{queue ? `განახლდა: ${adminTime(queue.generatedAt)}` : 'იტვირთება…'}</small></div>
         <div className="calls-list-body" ref={listBodyRef}>
         {!filtered.length && <div className="calls-empty">{loading ? 'რიგი იტვირთება…' : error && !queue ? 'რიგი ვერ ჩაიტვირთა. დააჭირეთ განახლებას.' : 'ამ ფილტრებით კომპანია ვერ მოიძებნა.'}</div>}
         {filtered.slice(safePage * PAGE_SIZE, (safePage + 1) * PAGE_SIZE).map(item => <button className={`calls-lead-row calls-tone-${leadTone(item)}`} key={item.employerKey} aria-pressed={selected === item.employerKey} onClick={() => openLead(item.employerKey)}>
@@ -373,7 +409,7 @@ export function CallsWorkspace({ initialActor }: { initialActor: CallActor }) {
         </button>)}
         <Pagination total={filtered.length} page={safePage} onPage={setPage} />
         </div>
-      </section>
+      </section>}
       <section className="calls-detail" aria-label="კომპანიის სამუშაო სივრცე">
         <button className="ds-btn ds-btn--ghost calls-back" onClick={() => setSelected(null)}><ArrowLeft size={18} aria-hidden="true" />სიაზე დაბრუნება</button>
         {!lead || !draft ? <div className="calls-empty"><Phone size={28} aria-hidden="true" /><h2>{selected ? 'კომპანია იტვირთება…' : 'აირჩიეთ კომპანია'}</h2><p>აქ გამოჩნდება კონტაქტები, ზარის შედეგი და სამუშაო ისტორია.</p><button className="ds-btn ds-btn--primary" disabled={busy} onClick={() => void claimNext()}>შემდეგი ლიდი</button></div> : <>

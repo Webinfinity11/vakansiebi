@@ -1,4 +1,5 @@
 import { db, transaction } from '../lib/server/db';
+import { undatedVacancyDays } from '../lib/server/search-plan';
 
 /* Removes vacancies that have ended, once it is certain they will not come back.
 
@@ -25,6 +26,8 @@ const windows = {
   editor: '30 days',
 } as const;
 export const purgeBatchSize = 200;
+/** Archiving only changes a status, so it may take more at once than deleting. */
+const staleBatchSize = 500;
 
 export type PurgeResult = {
   expired: number;
@@ -33,6 +36,8 @@ export type PurgeResult = {
   editor: number;
   /** Hand-managed vacancies past their deadline, moved to the archive. */
   archived: number;
+  /** Hidden leftovers automation never reaches: undated and old, or from a switched-off source. */
+  stale: number;
   applied: boolean;
 };
 
@@ -60,6 +65,27 @@ const expiredManual = `FROM jobs j WHERE status IN ('published','pending') AND a
     AND COALESCE(draft->>'deadline','')<>''
     AND draft->>'deadline' < to_char(now() AT TIME ZONE 'Asia/Tbilisi','YYYY-MM-DD')
     AND ${keep}`;
+/* Two kinds stayed "published" for ever while the site no longer showed them (4,020 and 332
+   on 2026-12-17): ads with no deadline older than the public window, and ads past their
+   deadline whose source is switched off, which automation therefore never visits. They are
+   archived as 'stale' and leave with the editor's 30 days. A board that confirms its undated
+   roles on every run (mushebi) is live, not stale; JOBX's own vacancies are never touched. */
+const tbilisiDay = `to_char(now() AT TIME ZONE 'Asia/Tbilisi','YYYY-MM-DD')`;
+const deadlineOf = `COALESCE(j.published->>'deadline','')`;
+const staleLeftovers = `FROM jobs j WHERE j.status='published' AND j.published IS NOT NULL
+    AND NOT EXISTS (SELECT 1 FROM job_submissions s WHERE s.job_id=j.id)
+    AND NOT EXISTS (SELECT 1 FROM job_invoices i WHERE i.job_id=j.id)
+    AND NOT EXISTS (SELECT 1 FROM company_job_ownership o WHERE o.job_id=j.id)
+    AND EXISTS (SELECT 1 FROM source_items si WHERE si.job_id=j.id)
+    AND NOT EXISTS (SELECT 1 FROM source_items si WHERE si.job_id=j.id AND si.source_id='jobx')
+    AND ((${deadlineOf}=''
+        AND COALESCE(NULLIF(j.published->>'datePosted',''),to_char(j.created_at AT TIME ZONE 'Asia/Tbilisi','YYYY-MM-DD'))
+          < to_char((now() AT TIME ZONE 'Asia/Tbilisi')::date-${undatedVacancyDays},'YYYY-MM-DD')
+        AND NOT EXISTS (SELECT 1 FROM source_items si WHERE si.job_id=j.id AND si.error IS NULL
+          AND si.last_verified_at > now() - interval '7 days'))
+      OR (${deadlineOf}<>'' AND ${deadlineOf} < ${tbilisiDay}
+        AND NOT EXISTS (SELECT 1 FROM source_items si JOIN sources src ON src.id=si.source_id
+          WHERE si.job_id=j.id AND src.enabled AND NOT src.retired)))`;
 const count = (rows: { kind: string }[], kind: string) =>
   rows.filter((r) => r.kind === kind).length;
 
@@ -84,12 +110,16 @@ export async function purgeEnded({
     const archived = (
       await db().query(`SELECT count(*)::int n ${expiredManual}`)
     ).rows[0].n;
+    const stale = (
+      await db().query(`SELECT count(*)::int n ${staleLeftovers}`)
+    ).rows[0].n;
     return {
       expired: total('expired'),
       removed: total('removed'),
       unverified: total('unverified'),
       editor: total('editor'),
       archived,
+      stale,
       applied: false,
     };
   }
@@ -107,6 +137,7 @@ export async function purgeEnded({
         unverified: 0,
         editor: 0,
         archived: 0,
+        stale: 0,
         applied: false,
       };
     const archived = (
@@ -115,6 +146,19 @@ export async function purgeEnded({
           published=NULL,version=version+1,updated_at=now()
          WHERE id IN (SELECT id ${expiredManual} ORDER BY updated_at,id LIMIT $1 FOR UPDATE OF j SKIP LOCKED)`,
         [batchSize],
+      )
+    ).rowCount;
+    const stale = (
+      await c.query(
+        `WITH gone AS (
+           UPDATE jobs SET status='archived',automation_reason='stale',needs_review=false,
+             published=NULL,version=version+1,updated_at=now()
+           WHERE id IN (SELECT j.id ${staleLeftovers} ORDER BY j.created_at,j.id LIMIT $1 FOR UPDATE OF j SKIP LOCKED)
+           RETURNING id)
+         INSERT INTO audit_log(job_id,action,actor,before_data,after_data)
+         SELECT id,'automation.archived','automation','{"status":"published"}'::jsonb,
+           '{"status":"archived","reason":"stale"}'::jsonb FROM gone`,
+        [staleBatchSize],
       )
     ).rowCount;
     // Oldest eligible records first; keep each transaction small and leave
@@ -157,6 +201,7 @@ export async function purgeEnded({
       unverified: count(rows, 'unverified'),
       editor: count(rows, 'editor'),
       archived: archived ?? 0,
+      stale: stale ?? 0,
       applied: true,
     };
   });

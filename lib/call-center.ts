@@ -206,6 +206,23 @@ export type CallLeadItem = {
   work: CallLeadWork | null;
   events: CallLeadEvent[];
 };
+/** Employers whose vacancies have all ended; their contacts stay in the directory. */
+export type PastEmployer = {
+  employerKey: string;
+  company: string;
+  phones: string[];
+  emails: string[];
+  cities: string[];
+  sourceLabels: string[];
+  lastTitle: string;
+  lastPosted: string;
+};
+export type PastEmployersResponse = {
+  total: number;
+  page: number;
+  sources: { id: string; label: string }[];
+  rows: PastEmployer[];
+};
 export type CallQueueSettings = {
   defaultRecentDays: number;
   requirePhoneForNew: boolean;

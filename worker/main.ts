@@ -10,6 +10,7 @@ import { runSourceCycle } from './cycle';
 import { reconcileSource } from './automation';
 import { purgeEnded } from './purge';
 import { purgeResumes } from '../lib/server/resumes';
+import { refreshEmployerDirectory } from '../lib/server/employer-directory';
 import { failureNeedsPerson, timeoutsBeforeAlarm } from './http';
 import { rollupAnalytics } from '../lib/server/analytics';
 import { refreshLandingCounts } from './landing-counts';
@@ -27,6 +28,9 @@ process.on('SIGINT', () => {
 const arg = process.argv.find((a) => a.startsWith('--source='))?.split('=')[1];
 const once = process.argv.includes('--once');
 const dueOnly = process.argv.includes('--due');
+// Employer matching and map pins cover every source, so one scheduled job does them for all.
+// It has to be a source that stays enabled: a switched-off one never gets a scheduled run.
+const sharedTasksSource = 'jobs';
 if (arg && !(arg in configs)) throw Error('Unknown source');
 try {
   do {
@@ -130,7 +134,7 @@ try {
         },
       });
     }
-    if (!arg || arg === 'hr')
+    if (!arg || arg === sharedTasksSource)
       await reconcileEmployers().catch(() =>
         console.warn('Employer identity automation will retry next cycle.'),
       );
@@ -162,6 +166,14 @@ try {
           );
           return null;
         });
+    // The call center keeps an employer's contacts after its last vacancy is deleted.
+    if (purgeDue && (!arg || arg === sharedTasksSource))
+      await refreshEmployerDirectory().catch((error) =>
+        console.warn(
+          'Employer directory refresh skipped:',
+          error instanceof Error ? error.message : error,
+        ),
+      );
     if (purgeDue)
       await purgeResumes().catch(() => console.warn('Resume purge skipped'));
     // Separate from the purge: an analytics failure must not hold back deleting ended vacancies.
@@ -183,7 +195,7 @@ try {
     // Map pins for new vacancies, a bounded handful of geocoder requests per cycle. The
     // scheduled scrape runs one process per source at once; only one of them places, so the
     // geocoder is never asked the same address twice or faster than once a second.
-    if (!arg || arg === 'hr')
+    if (!arg || arg === sharedTasksSource)
       await placeVacancies().catch((error) =>
         console.warn(
           'Vacancy map placement skipped:',
@@ -196,7 +208,8 @@ try {
         purged.removed +
         purged.unverified +
         purged.editor +
-        purged.archived >
+        purged.archived +
+        purged.stale >
         0
     )
       console.log(JSON.stringify({ cleanup: purged }));

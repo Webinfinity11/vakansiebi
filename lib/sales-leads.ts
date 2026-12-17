@@ -124,6 +124,8 @@ const AGGREGATOR_EMAIL_DOMAINS = new Set([
   'jobx.ge',
   'jobs.ge',
   'hr.ge',
+  'hr.com.ge',
+  'cv.ge',
   'ss.ge',
   'awork.ge',
   'myjobs.ge',
