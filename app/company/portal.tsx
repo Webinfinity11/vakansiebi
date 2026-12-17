@@ -21,8 +21,6 @@ import {
   PanelLeftOpen,
   Database,
   Check,
-  Eye,
-  EyeOff,
   X,
 } from "lucide-react";
 import { Brand } from "../brand";
@@ -46,6 +44,7 @@ import { BillingView } from "./billing-view";
 import { CompanyDetailsForm } from "./company-details";
 import { missingCompanyDetails, type CompanyDetails } from "@/lib/company-registration";
 import { JobsView } from "./jobs-view";
+import { NewPasswordInput } from "./new-password-input";
 import { SetupGuide } from "./setup-guide";
 import { CandidatesView } from "./candidates-view";
 import { UploadDialog } from "./talent-view";
@@ -105,51 +104,6 @@ function GoogleMark() {
   );
 }
 
-/* One field with a show button instead of typing the password twice; the length
-   rule appears only once the password is actually too short. */
-function NewPasswordInput() {
-  const [short, setShort] = useState(false);
-  const [shown, setShown] = useState(false);
-  const check = (input: HTMLInputElement) =>
-    setShort(input.value.length > 0 && input.value.length < 8);
-  return (
-    <>
-      <span className="cp-password-field">
-        <input
-          className="cp-input"
-          name="password"
-          type={shown ? "text" : "password"}
-          autoComplete="new-password"
-          required
-          minLength={8}
-          maxLength={128}
-          spellCheck={false}
-          aria-invalid={short || undefined}
-          aria-describedby={short ? "cp-password-short" : undefined}
-          onBlur={(e) => check(e.currentTarget)}
-          onInvalid={(e) => check(e.currentTarget)}
-          onChange={(e) => {
-            if (short) check(e.currentTarget);
-          }}
-        />
-        <button
-          type="button"
-          className="cp-password-toggle"
-          aria-label={shown ? "პაროლის დამალვა" : "პაროლის ჩვენება"}
-          aria-pressed={shown}
-          onClick={() => setShown(!shown)}
-        >
-          {shown ? <EyeOff size={16} /> : <Eye size={16} />}
-        </button>
-      </span>
-      {short && (
-        <small id="cp-password-short" className="cp-field-error">
-          სულ მცირე 8 სიმბოლო</small>
-      )}
-    </>
-  );
-}
-
 export function CompanyPortal({
   identity,
   googleEnabled = false,
@@ -158,10 +112,12 @@ export function CompanyPortal({
   googleEnabled?: boolean;
 }) {
   const [registering, setRegistering] = useState(false);
+  // "Forgot password": the address form, then the address the letter went to.
+  const [recovering, setRecovering] = useState<false | 'ask' | { sentTo: string }>(false);
   const [inviteToken, setInviteToken] = useState("");
   // A one-time "create your password" link from JOBX: whose account it opens.
   const [setupToken, setSetupToken] = useState("");
-  const [setupFor, setSetupFor] = useState<{ name: string; email: string } | null>(null);
+  const [setupFor, setSetupFor] = useState<{ name: string; email: string; reset?: boolean } | null>(null);
   const [google, setGoogle] = useState<{ email: string; name: string } | null>(
     null,
   );
@@ -433,6 +389,14 @@ export function CompanyPortal({
       }
     });
   }
+  async function recover(event: SubmitEvent<HTMLFormElement>) {
+    event.preventDefault();
+    const email = String(new FormData(event.currentTarget).get("email") ?? "").trim();
+    await action(async () => {
+      await request("password/reset", { email });
+      setRecovering({ sentTo: email });
+    });
+  }
   async function finishSetup(event: SubmitEvent<HTMLFormElement>) {
     event.preventDefault();
     const data = new FormData(event.currentTarget);
@@ -454,11 +418,6 @@ export function CompanyPortal({
       <div className="cp-settings-row">
         <div className="cp-settings-label">
           <h2>პაროლი</h2>
-          <p>
-            {identity?.mustChangePassword
-              ? "მოიფიქრეთ საკუთარი პაროლი, სულ მცირე 8 სიმბოლო."
-              : "სხვა მოწყობილობებზე ხელახლა შესვლა დაგჭირდებათ."}
-          </p>
         </div>
         <div className="cp-fields">
           {!identity?.mustChangePassword && (
@@ -540,7 +499,7 @@ export function CompanyPortal({
                  ბიზნესისთვის </Link>
             </div>
             <div className="cp-auth">
-              {choosing && (
+              {choosing && !recovering && (
                 <div
                   className="cp-auth-tabs"
                   role="group"
@@ -550,6 +509,7 @@ export function CompanyPortal({
                     type="button"
                     aria-pressed={!registering}
                     onClick={() => {
+                      setRecovering(false);
                       setRegistering(false);
                       setError("");
                     }}
@@ -559,6 +519,7 @@ export function CompanyPortal({
                     type="button"
                     aria-pressed={registering}
                     onClick={() => {
+                      setRecovering(false);
                       setRegistering(true);
                       setError("");
                     }}
@@ -566,8 +527,8 @@ export function CompanyPortal({
                      რეგისტრაცია </button>
                 </div>
               )}
-              {alert}
-              {choosing && googleEnabled && !google && (
+              {!(setupToken && !setupFor) && alert}
+              {choosing && googleEnabled && !google && !recovering && (
                 <div className="cp-auth-google">
                   <a
                     className="cp-btn cp-btn--google"
@@ -579,22 +540,32 @@ export function CompanyPortal({
                   <span className="cp-auth-or">ან</span>
                 </div>
               )}
-              {setupToken ? (
+              {setupToken && !setupFor && error ? (
+                <div className="cp-auth-form">
+                  <h1>{error}</h1>
+                  <button
+                    type="button"
+                    className="cp-btn cp-btn--primary cp-btn--block"
+                    onClick={() => {
+                      window.history.replaceState(null, "", "/company");
+                      setSetupToken("");
+                      setError("");
+                      setRecovering("ask");
+                    }}
+                  >
+                    ახალი ბმულის მიღება</button>
+                </div>
+              ) : setupToken ? (
                 <form className="cp-auth-form" onSubmit={finishSetup}>
-                  <h1>პაროლის შექმნა</h1>
-                  {setupFor && (
-                    <p>
-                      <strong>{setupFor.name}</strong> · {setupFor.email}
-                    </p>
-                  )}
+                  <h1>{setupFor?.reset ? "ახალი პაროლი" : "შექმენით პაროლი"}</h1>
+                  {setupFor && <p>{setupFor.email}</p>}
                   <input type="hidden" name="username" autoComplete="username" value={setupFor?.email ?? ""} readOnly />
                   <label>
-                    პაროლი, სულ მცირე 8 სიმბოლო <NewPasswordInput />
+                    პაროლი <NewPasswordInput />
                   </label>
                   <button className="cp-btn cp-btn--primary cp-btn--block" disabled={busy || !setupFor}>
-                    {busy ? "მიმდინარეობს…" : "შენახვა და შესვლა"}
+                    {busy ? "ინახება…" : "შენახვა"}
                   </button>
-                  {!setupFor && error && <Link href="/company">შესვლის გვერდზე გადასვლა</Link>}
                 </form>
               ) : registering || inviteToken ? (
                 <form className="cp-auth-form" onSubmit={register}>
@@ -603,15 +574,11 @@ export function CompanyPortal({
                       ? "გუნდში გაწევრიანება"
                       : "კომპანიის რეგისტრაცია"}
                   </h1>
-                  {!inviteToken && !google && (
-                    <p>ანგარიში ელფოსტის დადასტურებისთანავე ჩაირთვება.</p>
-                  )}
                   {google && !inviteToken && (
                     <div className="cp-auth-linked">
                       <GoogleMark />
                       <span>
                          Google ანგარიში: <strong>{google.email}</strong>
-                        <small>მიუთითეთ კომპანიის დასახელება.</small>
                       </span>
                       <button
                         type="button"
@@ -691,10 +658,6 @@ export function CompanyPortal({
                        პაროლი <NewPasswordInput />
                     </label>
                   )}
-                  {!inviteToken && (
-                    <p className="cp-auth-note">
-                       რეგისტრაციის შემდეგ ვაკანსიის მომზადებას მაშინვე შეძლებთ. </p>
-                  )}
                   <button
                     className="cp-btn cp-btn--primary cp-btn--block"
                     disabled={busy}
@@ -706,10 +669,50 @@ export function CompanyPortal({
                         : "რეგისტრაცია"}
                   </button>
                 </form>
+              ) : !identity && recovering ? (
+                <form className="cp-auth-form" onSubmit={recover}>
+                  {recovering === "ask" ? (
+                    <>
+                      <h1>პაროლის აღდგენა</h1>
+                      <label>
+                        ელფოსტა
+                        <input
+                          className="cp-input"
+                          name="email"
+                          type="email"
+                          autoComplete="email"
+                          defaultValue={loginUsername.includes("@") ? loginUsername : ""}
+                          required
+                          maxLength={254}
+                        />
+                      </label>
+                      <button className="cp-btn cp-btn--primary cp-btn--block" disabled={busy}>
+                        {busy ? "იგზავნება…" : "ბმულის მიღება"}
+                      </button>
+                    </>
+                  ) : (
+                    <div role="status" className="cp-auth-form">
+                      <h1>შეამოწმეთ ელფოსტა</h1>
+                      <p>
+                        თუ <strong>{recovering.sentTo}</strong> რეგისტრირებულია, ბმულს მიიღებთ. ნახეთ სპამიც.
+                      </p>
+                    </div>
+                  )}
+                  <p className="cp-auth-switch">
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setRecovering(false);
+                        setError("");
+                      }}
+                    >
+                      შესვლაზე დაბრუნება</button>
+                  </p>
+                  {recovering !== "ask" && <Link href="/contact">დახმარება</Link>}
+                </form>
               ) : !identity ? (
                 <form className="cp-auth-form" onSubmit={login}>
-                  <h1>კომპანიის ანგარიშში შესვლა</h1>
-                  <p>შედით ელფოსტით ან მომხმარებლის სახელით.</p>
+                  <h1>კომპანიის ანგარიში</h1>
                   {loginNotice && <p role="status">{loginNotice}</p>}
                   <label>
                      ელფოსტა ან მომხმარებლის სახელი <input
@@ -722,34 +725,32 @@ export function CompanyPortal({
                       maxLength={254}
                     />
                   </label>
-                  <label>
-                     პაროლი <input
-                      className="cp-input"
-                      name="password"
-                      type="password"
-                      autoComplete="current-password"
-                      required
-                      maxLength={128}
-                    />
-                  </label>
+                  <div className="cp-auth-password">
+                    <label>
+                      პაროლი <input
+                        className="cp-input"
+                        name="password"
+                        type="password"
+                        autoComplete="current-password"
+                        required
+                        maxLength={128}
+                      />
+                    </label>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setRecovering("ask");
+                        setError("");
+                      }}
+                    >
+                      დაგავიწყდათ პაროლი?</button>
+                  </div>
                   <button
                     className="cp-btn cp-btn--primary cp-btn--block"
                     disabled={busy}
                   >
                     {busy ? "მიმდინარეობს…" : "შესვლა"}
                   </button>
-                  <p className="cp-auth-switch">
-                     ანგარიში არ გაქვთ?{" "}
-                    <button
-                      type="button"
-                      onClick={() => {
-                        setRegistering(true);
-                        setError("");
-                      }}
-                    >
-                       დაარეგისტრირეთ კომპანია </button>
-                  </p>
-                  <Link href="/contact">ვერ შედიხართ? დაგვიკავშირდით</Link>
                 </form>
               ) : (
                 passwordForm
@@ -872,45 +873,39 @@ export function CompanyPortal({
       <main className="cp-main" data-wide={tab === "candidates" || undefined}>
         {alert}
         {!approved && (
-          <div className="cp-alert" role="status">
+          <div className={`cp-alert${identity.approvalStatus === "rejected" ? "" : " cp-alert--info"}`} role="status">
             <strong>
               {identity.approvalStatus === "rejected"
                 ? "კომპანიის რეგისტრაცია უარყოფილია. დეტალებისთვის დაგვიკავშირდით."
-                : identity.approvalStatus === "pending"
+                : identity.emailVerified
                   ? "კომპანია შემოწმების მოლოდინშია."
-                  : "ელფოსტა დასადასტურებელია."}
+                  : "დაადასტურეთ ელფოსტა"}
             </strong>
-            <p>
-               ვაკანსიის მომზადება შეგიძლიათ. გამოქვეყნება და კანდიდატებზე წვდომა {identity.approvalStatus === "approved" ? "ელფოსტის დადასტურებისთანავე ჩაირთვება." : "შესაძლებელი გახდება ელფოსტისა და კომპანიის დადასტურების შემდეგ."} </p>
-            {!identity.emailVerified && (
+            {!identity.emailVerified && identity.approvalStatus !== "rejected" && (
               <>
-                <p>ელფოსტის დასადასტურებლად გახსენით გამოგზავნილი ბმული.</p>
+                <p>
+                  ბმული გამოგზავნილია{identity.email ? <>: <strong>{identity.email}</strong></> : " ელფოსტაზე"}. ვაკანსიას დადასტურების შემდეგ გამოაქვეყნებთ.
+                </p>
                 <button
-                  className="cp-btn"
+                  className="cp-btn cp-btn--primary"
                   disabled={busy}
                   onClick={() =>
                     void action(async () => {
                       await request("register", {}, "PATCH");
-                      setNotice("დადასტურების ბმული ხელახლა გაიგზავნა.");
+                      setNotice("ბმული გაიგზავნა.");
                     })
                   }
                 >
-                   ბმულის ხელახლა გაგზავნა </button>
+                  ბმულის ხელახლა გაგზავნა</button>
               </>
             )}
           </div>
         )}
-        {/* Accounts registered before the phone was required, and pending reviews:
-            ask the owner for whom to call, whatever the approval state. */}
-        {identity.role === "owner" &&
-          (identity.approvalStatus === "pending" ? missing.length > 0 : !details.phone?.trim()) && (
-          <div className={`cp-alert${identity.approvalStatus === "pending" ? "" : " cp-alert--info"}`} role="status">
-            <strong>
-              {identity.approvalStatus === "pending"
-                ? `შემოწმების დასაწყებად შეავსეთ: ${missing.join(", ")}.`
-                : "დაამატეთ საკონტაქტო ტელეფონი"}
-            </strong>
-            <p>საჭიროების შემთხვევაში ამ ნომერზე დაგიკავშირდებით.</p>
+        {/* E-mail is the main contact; the phone is asked for only after it, while a review waits.
+            Otherwise it stays an ordinary field in the account settings. */}
+        {identity.role === "owner" && identity.emailVerified && identity.approvalStatus === "pending" && missing.length > 0 && (
+          <div className="cp-alert cp-alert--info" role="status">
+            <strong>შემოწმების დასაწყებად შეავსეთ: {missing.join(", ")}.</strong>
             {tab !== "security" && (
               <a
                 className="cp-btn"
@@ -924,7 +919,7 @@ export function CompanyPortal({
                   );
                 }}
               >
-                {identity.approvalStatus === "pending" ? "მონაცემების შევსება" : "ნომრის დამატება"}
+                მონაცემების შევსება
               </a>
             )}
           </div>

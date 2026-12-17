@@ -59,6 +59,67 @@ void test('an employer claims the vacancy a CV arrived for, once, and only with 
     assert.ok(await loginCompany(email, 'handover-pass-3', network));
     assert.equal((await readClaim(link))!.state, 'ready');
 
+    // Registered with this address but never confirmed: the link in the mailbox replaces the
+    // password, confirms the address and ends every session opened before.
+    const stranger = await loginCompany(email, 'handover-pass-3', network);
+    await db().query('UPDATE company_accounts SET email_verified=false WHERE email=$1', [email]);
+    await db().query('DELETE FROM company_job_ownership WHERE job_id=$1', [unnamed]);
+    assert.equal((await readClaim(link))!.state, 'unverified');
+    await assert.rejects(claimVacancy({ token: link }, network), /8 სიმბოლო/);
+    assert.equal((await db().query('SELECT 1 FROM company_job_ownership WHERE job_id=$1', [unnamed])).rowCount, 0);
+    const owner = await claimVacancy({ token: link, password: 'confirmed-pass-4' }, network);
+    assert.equal((await companyIdentity(owner.session!))?.emailVerified, true);
+    assert.equal(await companyIdentity(stranger), null);
+    await assert.rejects(loginCompany(email, 'handover-pass-3', network), /არასწორია/);
+    assert.equal((await db().query('SELECT 1 FROM company_job_ownership WHERE job_id=$1', [unnamed])).rowCount, 1);
+    assert.equal((await readClaim(link))!.state, 'ready');
+
+    // Forgot password: one mailbox link, one use; the admin's link never confirms an address.
+    const { companySetupToken, companyResetToken, completeCompanySetup, readCompanySetup, requestCompanyReset } =
+      await import('../lib/server/company-setup');
+    const row = async () =>
+      (await db().query('SELECT id,password_hash,email_verified FROM company_accounts WHERE email=$1', [email])).rows[0];
+    await db().query('UPDATE company_accounts SET email_verified=false WHERE email=$1', [email]);
+    let current = await row();
+    await completeCompanySetup(companySetupToken(current.id, current.password_hash), 'by-admin-pass-5', network);
+    current = await row();
+    assert.equal(current.email_verified, false);
+    const reset = companyResetToken(current.id, current.password_hash, email);
+    assert.equal((await readCompanySetup(reset)).reset, true);
+    await assert.rejects(readCompanySetup(companyResetToken(current.id, current.password_hash, 'old@example.com')), /აღარ მოქმედებს/);
+    await assert.rejects(readCompanySetup(companyResetToken(current.id, current.password_hash, email, Date.now() - 61 * 60000)), /აღარ მოქმედებს/);
+    const before = await loginCompany(email, 'by-admin-pass-5', network);
+    const renewed = await completeCompanySetup(reset, 'by-reset-pass-6', network);
+    assert.equal((await companyIdentity(renewed))?.emailVerified, true);
+    assert.equal(await companyIdentity(before), null);
+    await assert.rejects(completeCompanySetup(reset, 'by-reset-pass-7', network), /აღარ მოქმედებს/);
+    assert.ok(await loginCompany(email, 'by-reset-pass-6', network));
+
+    // The request answers the same for an unknown address, and sends at most three an hour.
+    const realFetch = globalThis.fetch, key = process.env.RESEND_API_KEY;
+    let letters = 0, healthy = true;
+    process.env.RESEND_API_KEY = 'test';
+    globalThis.fetch = (async (_url: unknown, init: { body: string }) => {
+      letters++;
+      const letter = JSON.parse(init.body);
+      assert.deepEqual(letter.to, [email]); assert.match(letter.text, /company\?setup=/);
+      return new Response('{}', { status: healthy ? 200 : 500 });
+    }) as typeof fetch;
+    try {
+      await requestCompanyReset({ email: 'nobody-' + email }, network);
+      assert.equal(letters, 0);
+      await requestCompanyReset({ email: email.toUpperCase() }, network);
+      healthy = false;
+      await assert.rejects(requestCompanyReset({ email }, network), /ვერ გაიგზავნა/);
+      healthy = true;
+      for (let i = 0; i < 3; i++) await requestCompanyReset({ email }, network);
+      assert.equal(letters, 3);
+      await assert.rejects(requestCompanyReset({ email: 'x' }, network), /სწორი ელფოსტა/);
+    } finally {
+      globalThis.fetch = realFetch;
+      if (key === undefined) delete process.env.RESEND_API_KEY; else process.env.RESEND_API_KEY = key;
+    }
+
     // Somebody else's address cannot take an owned vacancy or an existing company.
     await assert.rejects(claimVacancy({ token: token(unnamed, rival), company: 'X ' + tag, password }, network), /უკვე აქვს ანგარიში/);
     await assert.rejects(claimVacancy({ token: token(named, email) }, network), /უკვე აქვს ანგარიში/);

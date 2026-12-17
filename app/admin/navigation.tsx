@@ -20,6 +20,7 @@ import {
   Newspaper,
   PhoneCall,
   ReceiptText,
+  Route,
   ScrollText,
   Search,
   SlidersHorizontal,
@@ -46,6 +47,7 @@ const icons: Record<string, LucideIcon> = {
   runs: History,
   tracking: SlidersHorizontal,
   history: ScrollText,
+  how: Route,
 };
 export function AdminNavigation({
   active,

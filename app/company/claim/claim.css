@@ -1,15 +1,15 @@
 .vacancy-claim { max-width: 720px; margin: 48px auto; padding: 24px; color: var(--ds-ink); }
 .vacancy-claim h1 { margin: 36px 0 20px; font-size: 26px; line-height: 1.4; }
 .vacancy-claim p { margin: 0 0 18px; line-height: 1.7; overflow-wrap: anywhere; }
-.vacancy-claim dl { margin: 0 0 20px; padding: 6px 18px; border: 1px solid #dce6fa; border-radius: 10px; background: #f2f6ff; }
-.vacancy-claim dl div { display: grid; grid-template-columns: 110px 1fr; gap: 12px; padding: 10px 0; }
-.vacancy-claim dt { color: #536078; font-size: 14px; }
-.vacancy-claim dd { margin: 0; font-weight: 600; overflow-wrap: anywhere; }
 .vacancy-claim label { display: grid; gap: 8px; margin: 18px 0; font-weight: 600; }
 .vacancy-claim input { width: 100%; min-height: 48px; padding: 10px 14px; border: 1px solid #b9c5d8; border-radius: 8px; background: #fff; color: inherit; font: inherit; font-weight: 400; }
 .vacancy-claim label small { font-size: 14px; line-height: 1.6; font-weight: 400; color: #536078; }
-.vacancy-claim .vacancy-claim__show { display: flex; align-items: center; gap: 10px; min-height: 44px; margin: 0 0 12px; font-weight: 400; }
-.vacancy-claim .vacancy-claim__show input { width: 20px; min-height: 20px; height: 20px; margin: 0; }
 .vacancy-claim .ds-btn { height: auto; padding: 14px 22px; line-height: 1.5; white-space: normal; }
 .vacancy-claim__error { color: #b42318; }
 .vacancy-claim .vacancy-claim__help { margin-top: 32px; font-size: 14px; }
+.vacancy-claim .vacancy-claim__job { padding: 16px 18px; border-radius: 10px; background: #f2f6ff; color: #536078; font-size: 15px; }
+.vacancy-claim__job strong { display: block; color: var(--ds-ink); font-size: 17px; }
+.vacancy-claim .cp-password-field { position: relative; display: block; }
+.vacancy-claim .cp-password-field input { padding-right: 52px; }
+.vacancy-claim .cp-password-toggle { position: absolute; top: 2px; right: 2px; display: grid; place-items: center; width: 44px; height: 44px; border: 0; background: none; color: #536078; cursor: pointer; }
+.vacancy-claim label small.cp-field-error { color: #b42318; }

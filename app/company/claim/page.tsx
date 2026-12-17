@@ -15,7 +15,7 @@ export default async function ClaimPage({ searchParams }: { searchParams: Promis
   const { token } = await searchParams;
   const value = typeof token === 'string' ? token : '';
   let claim: Awaited<ReturnType<typeof readClaim>> = null;
-  let problem = 'ბმული არ მოქმედებს ან ვადა გაუვიდა.';
+  let problem = 'ბმული აღარ მოქმედებს';
   try {
     claim = await readClaim(value);
   } catch (error) {

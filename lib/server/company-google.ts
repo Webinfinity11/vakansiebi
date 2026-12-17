@@ -12,7 +12,7 @@ import {
   hashCompanyPassword,
   requireCompanyPortal,
 } from './company-auth';
-import { approvePendingOwner } from './company-accounts';
+import { approvePendingOwner } from './company-approval';
 
 /* Google sign-in for company accounts (OpenID Connect, authorization code + PKCE).
    A returning Google user is matched by subject id, then by verified email.

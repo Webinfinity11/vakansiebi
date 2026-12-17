@@ -105,6 +105,13 @@ export const adminSections = [
     label: 'ცვლილებების ჟურნალი',
     description: 'ვინ, რა და როდის შეცვალა',
   },
+  {
+    id: 'how',
+    group: 'სისტემა',
+    label: 'როგორ მუშაობს საიტი',
+    description: 'ყველა პროცესი, წერილი და მოსაგვარებელი ადგილი',
+    href: '/admin/how',
+  },
 ] as const;
 export const analyticsViews = [
   ['analytics', 'საიტის აქტივობა'],

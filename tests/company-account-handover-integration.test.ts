@@ -101,12 +101,12 @@ void test(
       // A new company gets a one-time link: it sets its own password and is signed in.
       const fresh = await createCompanyAccount({ name: 'ბმულის კომპანია', username: 'linkco', email: 'hr@link.example', confirmed: true });
       const token = new URL(fresh.setupLink).searchParams.get('setup')!;
-      assert.deepEqual(await readCompanySetup(token), { name: 'ბმულის კომპანია', email: 'hr@link.example' });
+      assert.deepEqual(await readCompanySetup(token), { name: 'ბმულის კომპანია', email: 'hr@link.example', reset: false });
       const linked = (await companyIdentity(await completeCompanySetup(token, 'link-pass', '127.0.0.5')))!;
       assert.equal(linked.mustChangePassword, false);
       assert.ok(await loginCompany('hr@link.example', 'link-pass', '127.0.0.5'));
-      await assert.rejects(readCompanySetup(token), /ვადა გაუვიდა ან უკვე გამოყენებულია/);
-      await assert.rejects(completeCompanySetup(token, 'other-pass', '127.0.0.5'), /ვადა გაუვიდა ან უკვე გამოყენებულია/);
+      await assert.rejects(readCompanySetup(token), /ბმული აღარ მოქმედებს/);
+      await assert.rejects(completeCompanySetup(token, 'other-pass', '127.0.0.5'), /ბმული აღარ მოქმედებს/);
 
       // Taken email or username: the error names exactly which one.
       await assert.rejects(

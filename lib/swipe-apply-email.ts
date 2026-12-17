@@ -58,6 +58,8 @@ export function swipeApplicationEmail(
   const manageUrl = job.companyOwned
     ? new URL('/company', origin).href
     : vacancyClaimLink(job.id, to, origin);
+  // The company already manages this vacancy: it only has to sign in.
+  const manageLabel = job.companyOwned ? 'კომპანიის გვერდზე შესვლა' : 'მართეთ თქვენი ვაკანსია';
   // Our own vacancies must not offer to remove JOBX from JOBX.
   const remove = fromOurDomain(to) ? null : removalLink(job.id, to, origin);
   const name = clean(candidate.name).slice(0, 120) || 'კანდიდატი';
@@ -84,7 +86,7 @@ export function swipeApplicationEmail(
       `${name} განაცხადს აკეთებს თქვენს ვაკანსიაზე „${title}“${company ? ` (${company})` : ''}, რომელიც JOBX-ზეა განთავსებული.`,
       ...rows.map(([label, value]) => `${label}: ${value}`),
       `ვაკანსია JOBX-ზე: ${url}`,
-      ...(manageUrl ? [`მართეთ თქვენი ვაკანსია: ${manageUrl}`] : []),
+      ...(manageUrl ? [`${manageLabel}: ${manageUrl}`] : []),
       ...(remove
         ? [
             `თქვენი კომპანიის ვაკანსიების ამოღება და მომავალი განთავსების შეჩერება: ${remove}`,
@@ -103,7 +105,7 @@ export function swipeApplicationEmail(
             `<tr><td style="padding:10px 16px;font-size:12px;line-height:20px;color:#536078;white-space:nowrap;vertical-align:top">${escapeEmailHtml(label)}</td><td style="padding:10px 16px;font-size:14px;line-height:20px;color:#202b3d;word-break:break-word">${escapeEmailHtml(value)}</td></tr>`,
         )
         .join('')}</table>
-${manageUrl ? emailButtonPair([manageUrl, 'მართეთ თქვენი ვაკანსია'], [url, 'ვაკანსიის ნახვა JOBX-ზე']) : emailButton(url, 'ვაკანსიის ნახვა JOBX-ზე')}<p style="margin:0;font-size:12px;line-height:20px;color:#738095">წერილი გაგზავნილია JOBX-ის მეშვეობით კანდიდატის თანხმობით.</p>${remove ? `<p style="font-size:12px;line-height:20px"><a href="${escapeEmailHtml(remove)}">თქვენი კომპანიის ვაკანსიების ამოღება და მომავალი განთავსების შეჩერება</a></p>` : ''}`,
+${manageUrl ? emailButtonPair([manageUrl, manageLabel], [url, 'ვაკანსიის ნახვა JOBX-ზე']) : emailButton(url, 'ვაკანსიის ნახვა JOBX-ზე')}<p style="margin:0;font-size:12px;line-height:20px;color:#738095">წერილი გაგზავნილია JOBX-ის მეშვეობით კანდიდატის თანხმობით.</p>${remove ? `<p style="font-size:12px;line-height:20px"><a href="${escapeEmailHtml(remove)}">თქვენი კომპანიის ვაკანსიების ამოღება და მომავალი განთავსების შეჩერება</a></p>` : ''}`,
       'JOBX-თან დაკავშირებით დაგვიკავშირდით:',
       swipeSender,
       760,

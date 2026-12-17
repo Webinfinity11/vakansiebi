@@ -8,6 +8,7 @@ import { isGenericCompanyName } from '../company-logo-identity';
 import { readVacancyClaim } from '../vacancy-claim';
 import { ApiError } from './auth';
 import { createCompanySession, hashCompanyPassword, recordAttempt, requireCompanyPortal } from './company-auth';
+import { approvePendingOwner } from './company-approval';
 import { db, transaction } from './db';
 
 /* An employer who received a CV from JOBX opens an account for that vacancy without an
@@ -16,7 +17,7 @@ import { db, transaction } from './db';
    and once the account has been used the link only leads to the ordinary sign-in. */
 
 const contact = 'hr@jobx.ge';
-const invalidLink = 'ბმული არ მოქმედებს ან ვადა გაუვიდა.';
+const invalidLink = 'ბმული აღარ მოქმედებს';
 const otherAccount = `ამ კომპანიას ან ვაკანსიას JOBX-ზე უკვე აქვს ანგარიში. თუ წვდომა არ გაქვთ, მოგვწერეთ ${contact}-ზე.`;
 
 type Claim = NonNullable<ReturnType<typeof readVacancyClaim>>;
@@ -25,12 +26,13 @@ export type VacancyClaimState = {
   title: string;
   /** Empty when the vacancy names no company: the employer types it. */
   company: string;
-  /** new: no account yet; waiting: made by JOBX, never signed in; ready: sign in; taken: someone else's. */
-  state: 'new' | 'waiting' | 'attach' | 'ready' | 'taken';
+  /** new: no account yet; waiting: made by JOBX, never signed in; unverified: registered, but the
+      address was never confirmed; ready: sign in; taken: someone else's. */
+  state: 'new' | 'waiting' | 'unverified' | 'attach' | 'ready' | 'taken';
   /** The same phone every registration asks for, unless the account has one. */
   needsPhone: boolean;
 };
-type Inspected = VacancyClaimState & { account: { id: string; company_key: string; name: string } | null };
+type Inspected = VacancyClaimState & { owned: boolean; account: { id: string; company_key: string; name: string } | null };
 
 async function inspect(claim: Claim, c: Pick<PoolClient, 'query'>, lock = false): Promise<Inspected> {
   const job = (
@@ -43,7 +45,7 @@ async function inspect(claim: Claim, c: Pick<PoolClient, 'query'>, lock = false)
   if (!job) throw new ApiError('ეს ვაკანსია საიტზე აღარ არის.', 410);
   const account = (
     await c.query(
-      `SELECT a.id,a.company_key,a.enabled,a.must_change_password,a.last_login_at,a.phone,p.name
+      `SELECT a.id,a.company_key,a.enabled,a.must_change_password,a.last_login_at,a.email_verified,a.phone,p.name
        FROM company_accounts a JOIN company_profiles p USING(company_key) WHERE lower(a.email)=$1`,
       [claim.email],
     )
@@ -56,9 +58,11 @@ async function inspect(claim: Claim, c: Pick<PoolClient, 'query'>, lock = false)
   let state: VacancyClaimState['state'];
   if (owner && owner.company_key !== account?.company_key) state = 'taken';
   else if (account && !account.enabled) state = 'taken';
-  else if (account && !owner)
-    state = !company || companyKey(company) === companyKey(account.name) ? 'attach' : 'taken';
-  else if (account) state = account.must_change_password && !account.last_login_at ? 'waiting' : 'ready';
+  else if (account && !owner && company && companyKey(company) !== companyKey(account.name))
+    state = 'taken';
+  else if (account?.must_change_password && !account.last_login_at) state = 'waiting';
+  else if (account && !account.email_verified) state = 'unverified';
+  else if (account) state = owner ? 'ready' : 'attach';
   else if (
     company &&
     (await c.query(
@@ -69,8 +73,8 @@ async function inspect(claim: Claim, c: Pick<PoolClient, 'query'>, lock = false)
   )
     state = 'taken';
   else state = 'new';
-  const needsPhone = state === 'new' || (state === 'waiting' && !account.phone?.trim());
-  return { email: claim.email, title: String(job.published.title || ''), company, state, needsPhone, account: account ?? null };
+  const needsPhone = state === 'new' || ((state === 'waiting' || state === 'unverified') && !account.phone?.trim());
+  return { email: claim.email, title: String(job.published.title || ''), company, state, needsPhone, owned: !!owner, account: account ?? null };
 }
 
 /** What the page shows. Reading never creates anything: mail scanners open links too. */
@@ -134,13 +138,22 @@ export async function claimVacancy(body: unknown, network: string) {
         await audit(c, 'company.vacancy_claimed', account.id, claim.job);
         return null;
       }
-      if (found.state === 'waiting') {
+      // The link reached this mailbox, so whoever registered the address without confirming it
+      // loses the old password and every open session.
+      if (found.state === 'waiting' || found.state === 'unverified') {
         await c.query(
           `UPDATE company_accounts SET password_hash=$2,must_change_password=false,email_verified=true,
            password_changed_at=now(),last_login_at=now(),phone=COALESCE($3,phone),version=version+1,updated_at=now() WHERE id=$1`,
           [found.account!.id, chosen(), found.needsPhone ? givenPhone() : null],
         );
+        await c.query('DELETE FROM company_sessions WHERE account_id=$1', [found.account!.id]);
+        await c.query('DELETE FROM company_email_tokens WHERE account_id=$1', [found.account!.id]);
+        await approvePendingOwner(c, found.account!.id);
         await audit(c, 'company.password_changed', found.account!.id, claim.job);
+        if (!found.owned) {
+          await attach(c, claim.job, found.account!.company_key, found.account!.name, !found.company);
+          await audit(c, 'company.vacancy_claimed', found.account!.id, claim.job);
+        }
         return found.account!.id;
       }
       const name = found.company || data.company || '';

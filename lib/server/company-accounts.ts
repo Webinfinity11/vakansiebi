@@ -21,6 +21,7 @@ import { safeEmail } from '../application-contact';
 import { isGenericCompanyName } from '../company-logo-identity';
 import { hashCompanyPassword, newCompanyPassword } from './company-auth';
 import { companySetupLink } from './company-setup';
+import { approvePendingOwner } from './company-approval';
 
 export async function companyAccounts() {
   const rows = (
@@ -649,16 +650,6 @@ export async function registerCompany(
       throw new ApiError('ამ კოდით ან ელფოსტით ანგარიში უკვე არსებობს.', 409);
     throw error;
   }
-}
-/* Registration approves a company at once. An owner who signed up while approval was
-   still manual is approved the moment their e-mail is confirmed; a refused company stays
-   refused. */
-export async function approvePendingOwner(c: PoolClient, accountId: string) {
-  await c.query(
-    `UPDATE company_profiles p SET approval_status='approved' FROM company_accounts a
-     WHERE a.id=$1 AND a.role='owner' AND p.company_key=a.company_key AND p.approval_status='pending'`,
-    [accountId],
-  );
 }
 export async function verifyCompanyEmail(token: string) {
   if (!/^[a-f0-9]{64}$/.test(token)) throw new ApiError('ბმული არასწორია.');

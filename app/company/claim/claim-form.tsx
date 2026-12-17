@@ -1,11 +1,11 @@
 'use client';
 import { useState, type FormEvent } from 'react';
+import { NewPasswordInput } from '../new-password-input';
 import type { VacancyClaimState } from '@/lib/server/vacancy-claims';
 
-const buttons = { new: 'შესვლა', waiting: 'შესვლა', attach: 'ვაკანსიის დამატება ანგარიშში' };
+const buttons = { new: 'შესვლა', waiting: 'შესვლა', unverified: 'შესვლა', attach: 'ანგარიშში დამატება' };
 
 export function ClaimForm({ token, claim }: { token: string; claim: VacancyClaimState }) {
-  const [shown, setShown] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const [done, setDone] = useState(false);
@@ -46,24 +46,16 @@ export function ClaimForm({ token, claim }: { token: string; claim: VacancyClaim
     );
   return (
     <>
-      <dl>
-        <div><dt>ვაკანსია</dt><dd>{title}</dd></div>
-        {company && <div><dt>კომპანია</dt><dd>{company}</dd></div>}
-        <div><dt>ელფოსტა</dt><dd>{email}</dd></div>
-      </dl>
+      <p className="vacancy-claim__job">
+        <strong>{title}</strong>
+        {[company, email].filter(Boolean).join(' · ')}
+      </p>
       {state === 'taken' ? (
-        <p role="alert">ამ კომპანიას ან ვაკანსიას JOBX-ზე უკვე აქვს ანგარიში. თუ წვდომა არ გაქვთ, მოგვწერეთ.</p>
+        <p role="alert">ამ ვაკანსიას სხვა ანგარიში მართავს. წვდომისთვის მოგვწერეთ.</p>
       ) : state === 'ready' ? (
         <><p>ვაკანსია უკვე თქვენს ანგარიშშია.</p>{signIn}</>
       ) : (
         <form onSubmit={submit}>
-          <p>
-            {state === 'new'
-              ? 'ანგარიშიდან შეცვლით ან დახურავთ ვაკანსიას, ნახავთ კანდიდატებს და დაამატებთ ახალ ვაკანსიებს.'
-              : state === 'waiting'
-                ? 'ანგარიში უკვე მზადაა. მოიფიქრეთ პაროლი და შედით.'
-                : 'ამ ელფოსტით ანგარიში უკვე გაქვთ.'}
-          </p>
           {state === 'new' && !company && (
             <label>
               კომპანიის სახელი
@@ -79,16 +71,8 @@ export function ClaimForm({ token, claim }: { token: string; claim: VacancyClaim
           )}
           {state !== 'attach' && (
             <label>
-              მოიფიქრეთ პაროლი
-              <input name="password" type={shown ? 'text' : 'password'} required minLength={8} maxLength={128}
-                autoComplete="new-password" spellCheck={false} aria-describedby="claim-password-hint" />
-              <small id="claim-password-hint">სულ მცირე 8 სიმბოლო. შემდეგში შეხვალთ ამ პაროლით და ზემოთ მითითებული ელფოსტით.</small>
-            </label>
-          )}
-          {state !== 'attach' && (
-            <label className="vacancy-claim__show">
-              <input type="checkbox" checked={shown} onChange={(e) => setShown(e.target.checked)} />
-              პაროლის ჩვენება
+              {state === 'unverified' ? 'ახალი პაროლი' : 'შექმენით პაროლი'}
+              <NewPasswordInput />
             </label>
           )}
           {error && <p className="vacancy-claim__error" role="alert">{error}</p>}

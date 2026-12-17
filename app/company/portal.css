@@ -852,6 +852,24 @@ textarea.cp-input {
   font-weight: 400;
   color: var(--cp-ink-3);
 }
+.cp-auth-password {
+  position: relative;
+}
+.cp-auth-password > button {
+  position: absolute;
+  top: 0;
+  right: 0;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--ds-accent, #2457e6);
+  font: inherit;
+  font-size: 13px;
+  cursor: pointer;
+}
+.cp-auth-password > button:hover {
+  text-decoration: underline;
+}
 .cp-auth-switch {
   margin: 0 !important;
   text-align: center;
@@ -4020,8 +4038,9 @@ textarea.cp-input {
 .cp-chip { min-height: 34px; height: auto; padding: 7px 12px; border-color: var(--cp-line); border-radius: 8px; color: var(--cp-ink-2); }
 .cp-chip[aria-pressed='true'] { border-color: var(--cp-accent); background: var(--cp-accent-soft); color: var(--cp-accent); }
 .cp-alert { background: var(--cp-bad-soft); color: var(--cp-bad); border-color: #f3cdcd; border-radius: var(--cp-radius-sm); }
-/* A request, not an error: an older account without a phone. */
+/* A request, not an error: confirm the e-mail. */
 .cp-alert--info { background: #e8eefb; color: var(--cp-ink); border-color: #d8e2f6; }
+.cp-alert--info .cp-btn--primary { margin-top: 10px; }
 .cp-toast { box-shadow: var(--cp-shadow-lg); animation: none; }
 .company-callout { border-radius: var(--cp-radius-sm); background: var(--cp-side); color: var(--cp-ink-2); }
 .company-callout--warn { background: var(--cp-warn-soft); color: var(--cp-warn); }
