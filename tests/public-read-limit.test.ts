@@ -48,6 +48,11 @@ void test('all protected routes pass through Proxy; unrelated operations are exc
     '/api/catalogue',
     '/api/company-links',
     '/api/suggest',
+    '/api/landing-facts',
+    '/api/popular-searches',
+    '/api/posting-options',
+    '/en',
+    '/en/jobs/driver',
   ]) {
     assert.ok(publicReadPolicy(path));
     assert.equal(
@@ -63,12 +68,20 @@ void test('all protected routes pass through Proxy; unrelated operations are exc
     '/api/admin/jobs',
     '/api/cron/invoice-email',
     '/api/events',
+    '/api/job-alerts',
     '/api/logos/abc',
     '/sitemap.xml',
     '/robots.txt',
     '/vacancies/a/opengraph-image',
-  ])
+  ]) {
     assert.equal(publicReadPolicy(path), null, path);
+    if (path.startsWith('/api/'))
+      assert.equal(
+        unstable_doesMiddlewareMatch({ config, nextConfig: {}, url: 'https://jobx.ge' + path }),
+        false,
+        path,
+      );
+  }
 });
 
 void test('map requests are refused before handler work, without caching the refusal', async () => {

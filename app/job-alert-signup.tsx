@@ -1,5 +1,5 @@
 'use client';
-import { useEffect, useState } from 'react';
+import { useState } from 'react';
 import { Bell } from 'lucide-react';
 import type { SearchFilters } from '@/lib/personal-space';
 import { useUi } from './ui-language';
@@ -7,20 +7,10 @@ import './job-alerts.css';
 
 export function JobAlertSignup({ filters }: { filters: SearchFilters }) {
   const { ui } = useUi();
-  const [enabled, setEnabled] = useState(false);
   const [email, setEmail] = useState('');
   const [busy, setBusy] = useState(false);
   const [done, setDone] = useState(false);
   const [error, setError] = useState('');
-  useEffect(() => {
-    const controller = new AbortController();
-    void fetch('/api/job-alerts', { signal: controller.signal })
-      .then((r) => r.json())
-      .then((b) => setEnabled(b.enabled === true))
-      .catch(() => {});
-    return () => controller.abort();
-  }, []);
-  if (!enabled) return null;
   return (
     <details className="job-alert-signup">
       <summary>

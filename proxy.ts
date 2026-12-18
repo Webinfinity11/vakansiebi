@@ -29,6 +29,14 @@ export const config = {
     '/companies/:path*',
     '/cv',
     '/post-job',
-    '/api/:path*',
+    // Keep every publicReadPolicy API covered. Other APIs have no proxy work.
+    '/api/jobs/:path*',
+    '/api/map',
+    '/api/catalogue',
+    '/api/company-links',
+    '/api/landing-facts',
+    '/api/popular-searches',
+    '/api/posting-options',
+    '/api/suggest',
   ],
 };

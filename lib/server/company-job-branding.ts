@@ -16,7 +16,7 @@ export async function jobCompanyProfiles(
 ) {
   if (!jobs.length) return new Map();
   const { rows } = await db().query(
-    `SELECT input.id, p.company_key, p.logo_url${summary ? '' : ',p.website,p.description,p.benefits,p.why_us'}
+    `SELECT input.id, p.company_key, p.logo_url${summary ? '' : ',(o.job_id IS NOT NULL) AS company_owned,p.website,p.description,p.benefits,p.why_us'}
      FROM unnest($1::uuid[], $2::text[]) AS input(id, company_key)
      LEFT JOIN company_job_ownership o ON o.job_id=input.id
      LEFT JOIN company_profiles p ON p.approval_status='approved'

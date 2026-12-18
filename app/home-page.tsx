@@ -20,6 +20,7 @@ import { cache, Suspense } from 'react';
 import { unstable_cache } from 'next/cache';
 import { notFound, redirect, permanentRedirect } from 'next/navigation';
 import { canonicalSearchParams } from '@/lib/search-url';
+import { jobAlertsEnabled } from '@/lib/server/job-alerts';
 import JobBoard from './job-board';
 import { SearchDirectoryProvider } from './search-directory-context';
 import { allLandingCounts, landingCounts } from '@/lib/server/sitemap-data';
@@ -144,6 +145,7 @@ async function InitialBoard({
         <JobBoard
           key={`${boardSearchKey(filters)}:${page}`}
           initial={initial}
+          alertsEnabled={jobAlertsEnabled()}
         />
       </LandingFactsProvider>
     </SearchDirectoryProvider>
@@ -343,7 +345,7 @@ export async function Home({
       />
       <Suspense fallback={<JobBoard pendingInitial />}>
         {params.get('preview') === '1' || params.get('saved') === '1' ? (
-          <JobBoard />
+          <JobBoard alertsEnabled={jobAlertsEnabled()} />
         ) : (
           <InitialBoard params={params} locale={locale} />
         )}

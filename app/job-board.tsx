@@ -380,9 +380,11 @@ function VacancySkeletons({ count }: { count: number }) {
 export default function JobBoard({
   initial,
   pendingInitial = false,
+  alertsEnabled = false,
 }: {
   initial?: BoardInitial;
   pendingInitial?: boolean;
+  alertsEnabled?: boolean;
 } = {}) {
   const { ui, locale, localHref } = useUi();
   const searchReturnPath = useCallback(
@@ -1692,7 +1694,7 @@ export default function JobBoard({
                   </div>
                 </div>
               </div>
-              {!savedOnly && !demo && (
+              {alertsEnabled && !savedOnly && !demo && (
                 <JobAlertSignup filters={currentSearch} />
               )}
               {!!activeCount && (

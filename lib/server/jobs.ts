@@ -86,13 +86,17 @@ type PublicJobsOptions = {
   jobIds?: readonly string[];
   /** Internal detail/recommendation reads do not need the saved-list status query. */
   skipSavedAvailability?: boolean;
+  /** Only for full, uncached vacancy detail reads. */
+  includeOwnership?: boolean;
 };
 export async function publicJobs(
   params: URLSearchParams,
   preview = false,
   options: PublicJobsOptions = {},
 ) {
-  const revision = await companyBrandingRevision();
+  // ID reads and their search retries bypass both listing caches. Branding
+  // still comes directly from the database in jobCompanyProfiles.
+  const revision = params.has("ids") ? "" : await companyBrandingRevision();
   const brandingKey = (params: URLSearchParams) => {
     const key = publicJobsCacheKey(params, preview, options.jobIds);
     return key === null ? null : `${revision}:${key}`;
@@ -363,6 +367,9 @@ async function loadPublicJobs(
           }
         : {}),
       summary,
+      ...(options.includeOwnership && !summary && params.has("ids")
+        ? { companyOwned: companyProfiles.get(r.id)?.company_owned === true }
+        : {}),
       ...(typeof r.published.salaryMin === "number" &&
       (!Number.isFinite(r.published.salaryMin) ||
         r.published.salaryMin > 100000000 ||
