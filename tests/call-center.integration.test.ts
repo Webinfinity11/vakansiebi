@@ -73,6 +73,7 @@ void test(
       'კონტაქტების სრული ჩანაწერი',
       'კონტაქტების ნაწილობრივი ჩანაწერი',
       'ქეშის ცვლილება',
+      'შედეგის გასწორება',
     ].map((x) => `${prefix} ${x}`);
     const identities = names.map((n) => employerIdentity(n, ['jobs'])!);
     const merge = [identities[0], identities[1]].sort();
@@ -1304,6 +1305,57 @@ void test(
             assert.equal(db().waitingCount, 0);
             assert.equal(db().totalCount, db().idleCount);
           }
+        },
+      );
+      await t.test(
+        'a corrected result is not another call; today counts only own calls',
+        async () => {
+          const actor = actors[0].actor;
+          const key = identities[28];
+          await seed(28, { phone: `+995 593 ${phoneDigits}` });
+          const before = (await service.loadCallQueue(actor)).today.calls;
+          const otherBefore = (await service.loadCallQueue(actors[1].actor)).today.calls;
+          let lead = await service.claimCallLead(actor, key, { expectedVersion: 0 });
+          lead = await service.saveCallLeadWork(actor, key, {
+            expectedVersion: lead.work!.version,
+            outcome: 'უარი',
+            rejectionReason: 'ძვირია',
+            note: 'შეცდომით',
+          });
+          const calledAt = lead.work!.lastCallAt;
+          assert.equal(lead.work!.attemptCount, 1);
+          assert.equal((await service.loadCallQueue(actor)).today.calls, before + 1);
+          lead = await service.saveCallLeadWork(actor, key, {
+            expectedVersion: lead.work!.version,
+            outcome: 'დაინტერესდა',
+            correction: true,
+            followupAt: new Date(Date.now() + 86400000).toISOString(),
+            note: 'დაინტერესდა',
+          });
+          assert.equal(lead.work!.outcome, 'დაინტერესდა');
+          assert.equal(lead.work!.attemptCount, 1);
+          assert.equal(lead.work!.lastCallAt, calledAt);
+          assert.equal(lead.work!.status, 'in_progress');
+          assert.equal(lead.events[0].eventType, 'note_updated');
+          assert.equal(lead.events[0].meta.correction, true);
+          assert.equal(lead.events[0].meta.previous, 'უარი');
+          assert.equal((await service.loadCallQueue(actor)).today.calls, before + 1);
+          assert.equal((await service.loadCallQueue(actors[1].actor)).today.calls, otherBefore);
+        },
+      );
+      await t.test(
+        'a skipped company is not handed out again by next company',
+        async () => {
+          const actor = actors[1].actor;
+          const first = await service.claimNextCallLead(actor, { source: fixtureSource });
+          assert.ok(first);
+          await service.releaseCallLead(actor, first.employerKey, first.work!.version);
+          const again = await service.claimNextCallLead(actor, { source: fixtureSource });
+          assert.equal(again?.employerKey, first.employerKey);
+          await service.releaseCallLead(actor, again!.employerKey, again!.work!.version);
+          const other = await service.claimNextCallLead(actor, { source: fixtureSource, skip: [first.employerKey] });
+          assert.notEqual(other?.employerKey, first.employerKey);
+          if (other) await service.releaseCallLead(actor, other.employerKey, other.work!.version);
         },
       );
       await t.test(

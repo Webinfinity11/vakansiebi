@@ -24,6 +24,7 @@ import {
   isoToTbilisiLocalInput,
   computeLeadPriority,
   computePhoneDuplicates,
+  callFirst,
   leadMatchesTab,
   callUsernameSchema,
   callLoginSchema,
@@ -296,6 +297,7 @@ void test('work schema trims optional contact and rejection fields and enforces 
 });
 void test('claim-next schema defaults filters and rejects non-boolean inputs', () => {
   assert.deepEqual(claimNextLeadSchema.parse({}), {
+    skip: [],
     recentOnly: false,
     phoneOnly: true,
     dateFilter: 'all', source: 'all', entityType: 'all', preset: 'all', tier: 'all',
@@ -303,6 +305,7 @@ void test('claim-next schema defaults filters and rejects non-boolean inputs', (
   for (const recentOnly of [false, true]) {
     for (const phoneOnly of [false, true]) {
       assert.deepEqual(claimNextLeadSchema.parse({ recentOnly, phoneOnly }), {
+        skip: [],
         recentOnly,
         phoneOnly,
         dateFilter: 'all', source: 'all', entityType: 'all', preset: 'all', tier: 'all',
@@ -503,9 +506,29 @@ void test('duplicate phone warnings carry the other company call history and DNC
   const result = computePhoneDuplicates([
     lead(), lead({ employerKey: 'other', company: 'სხვა', work: work({ outcome: 'აღარ დავუკავშირდეთ', assignedActorLabel: 'ნინო', lastCallAt, doNotContact: true }) }),
   ]);
-  assert.deepEqual(result.get('test-company'), [{ employerKey: 'other', company: 'სხვა', phone: '555112233', outcome: 'აღარ დავუკავშირდეთ', assignedActorLabel: 'ნინო', lastCallAt, doNotContact: true }]);
+  assert.deepEqual(result.get('test-company'), [{ employerKey: 'other', company: 'სხვა', match: 'phone', phone: '555112233', outcome: 'აღარ დავუკავშირდეთ', assignedActorLabel: 'ნინო', assignedOperatorId: null, assignedIsAdmin: false, calledBy: '', note: '', lastCallAt, doNotContact: true }]);
   assert.equal(result.get('other')?.[0].outcome, null);
   assert.equal(result.get('other')?.[0].doNotContact, false);
+});
+
+void test('a shared e-mail is shown with who called and what was said; a phone match is listed once', () => {
+  const lastCallAt = '2026-12-08T08:00:00Z';
+  const events = [{ id: '1', employerKey: 'other', actorType: 'operator' as const, actorOperatorId: null, actorName: 'ანა', eventType: 'outcome_saved' as const, outcome: 'უარი' as const, rejectionReason: 'ძვირია', followupAt: null, nextStep: '', note: 'ძვირია', meta: {}, createdAt: lastCallAt }];
+  const byMail = computePhoneDuplicates([
+    lead({ phones: ['599000001'], emails: ['hr@shared.ge'] }),
+    lead({ employerKey: 'other', company: 'სხვა', phones: ['599000002'], emails: ['HR@shared.ge'], events, work: work({ outcome: 'უარი', note: 'ძვირია', lastCallAt }) }),
+  ]).get('test-company')!;
+  assert.equal(byMail.length, 1);
+  assert.deepEqual([byMail[0].match, byMail[0].phone, byMail[0].calledBy, byMail[0].note], ['email', '', 'ანა', 'ძვირია']);
+  const both = computePhoneDuplicates([
+    lead({ emails: ['hr@shared.ge'] }), lead({ employerKey: 'other', emails: ['hr@shared.ge'] }),
+  ]).get('test-company')!;
+  assert.deepEqual(both.map(d => d.match), ['phone']);
+});
+
+void test('unfinished registrations and unpaid invoices are called first, the rest keep their order', () => {
+  const order = callFirst([lead({ employerKey: 'a' }), lead({ employerKey: 'b', unpaidInvoice: 'vip' }), lead({ employerKey: 'c' }), lead({ employerKey: 'd', accountUnverified: true })]);
+  assert.deepEqual(order.map(l => l.employerKey), ['b', 'd', 'a', 'c']);
 });
 
 void test('email source, date, entity, tier and sent-status filters compose', () => {

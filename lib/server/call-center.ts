@@ -35,6 +35,7 @@ import {
 } from '../sales-leads';
 import { vacancyUrl } from '../seo';
 import {
+  callFirst,
   CLOSED_OUTCOMES,
   callEmailFiltersSchema,
   markEmailOutreachSchema,
@@ -283,16 +284,21 @@ async function fetchBaseCatalog() {
           email: string;
           phone: string;
           name: string;
+          verified: boolean;
         }>(
-          "SELECT a.company_key,a.email,a.phone,COALESCE(p.name,'') name FROM company_accounts a LEFT JOIN company_profiles p ON p.company_key=a.company_key WHERE a.enabled",
+          "SELECT a.company_key,a.email,a.phone,COALESCE(p.name,'') name,COALESCE((to_jsonb(a)->>'email_verified')::boolean,true) verified FROM company_accounts a LEFT JOIN company_profiles p ON p.company_key=a.company_key WHERE a.enabled",
         )
         .catch((error: { code?: string }) => {
           if (error.code === '42P01') return { rows: [] };
           throw error;
         });
       const invoices = await client
-        .query<{ job_id: string; paid_count: number }>(
-          "SELECT job_id::text, count(*)::int AS paid_count FROM job_invoices WHERE status='paid' GROUP BY job_id",
+        .query<{
+          job_id: string;
+          paid_count: number;
+          pending_tier: 'vip' | 'premium' | null;
+        }>(
+          "SELECT job_id::text, (count(*) FILTER (WHERE status='paid'))::int AS paid_count, max(placement_tier) FILTER (WHERE status='pending') AS pending_tier FROM job_invoices WHERE status IN ('paid','pending') GROUP BY job_id",
         )
         .catch((error: { code?: string }) => {
           if (error.code === '42P01') return { rows: [] };
@@ -356,7 +362,7 @@ async function fetchBaseCatalog() {
     subByJob = new Map(submissions.rows.map((r) => [r.job_id, r]));
   const analyticsByJob = new Map(analytics.rows.map((r) => [r.job_id, r]));
   const invoicesByJob = new Map(
-    invoices.rows.map((r) => [r.job_id, r.paid_count]),
+    invoices.rows.map((r) => [r.job_id, r]),
   );
   const items = [];
   for (const job of jobs.rows) {
@@ -453,7 +459,8 @@ async function fetchBaseCatalog() {
       sentCvs: swipe?.sent_cvs ?? 0,
       isDirectSubmission: subByJob.has(job.id),
       analyticsMetrics: analyticsByJob.get(job.id),
-      paidInvoices: invoicesByJob.get(job.id) ?? 0,
+      paidInvoices: invoicesByJob.get(job.id)?.paid_count ?? 0,
+      pendingTier: invoicesByJob.get(job.id)?.pending_tier ?? null,
     });
   }
   type Account = (typeof accounts.rows)[number];
@@ -531,7 +538,7 @@ async function catalogWatermark() {
       (SELECT jsonb_build_array(count(*),max(processed_at),max(created_at)) FROM employer_removal_requests WHERE COALESCE(status,'')<>'rejected') AS removals,
       (SELECT jsonb_build_array(count(*),max(sent_at),max(created_at)) FROM swipe_applications WHERE status='sent') AS swipes,
       (SELECT jsonb_build_array(count(*),max(created_at)) FROM job_submissions WHERE NOT is_test) AS submissions,
-      (SELECT jsonb_build_array(count(*),max(paid_at)) FROM job_invoices WHERE status='paid') AS invoices,
+      (SELECT jsonb_build_array(count(*) FILTER (WHERE status='paid'),max(paid_at),count(*) FILTER (WHERE status='pending'),max(created_at)) FROM job_invoices) AS invoices,
       (SELECT jsonb_build_array(count(*),max(updated_at)) FROM company_accounts WHERE enabled) AS accounts,
       (SELECT jsonb_build_array(count(*),max(updated_at)) FROM company_profiles) AS profiles`);
       return JSON.stringify(combined.rows[0]);
@@ -548,7 +555,7 @@ async function catalogWatermark() {
       (SELECT jsonb_build_array(count(*),max(created_at)) FROM job_submissions WHERE NOT is_test) AS submissions`);
     const parts: unknown[] = [result.rows[0]];
     for (const sql of [
-      "SELECT count(*),max(paid_at) FROM job_invoices WHERE status='paid'",
+      "SELECT count(*) FILTER (WHERE status='paid') paid,max(paid_at),count(*) FILTER (WHERE status='pending') pending,max(created_at) FROM job_invoices",
       'SELECT count(*),max(updated_at) FROM company_accounts WHERE enabled',
       'SELECT count(*),max(updated_at) FROM company_profiles',
     ]) {
@@ -570,6 +577,7 @@ type Group = {
   actions30d: number;
   actionsTotal: number;
   paidInvoices: number;
+  pendingTier?: 'vip' | 'premium' | null;
   jobsLast30d: number;
   company: string;
   names: Set<string>;
@@ -616,11 +624,13 @@ function prepareEmployer(
     ])
       matchingAccounts.add(account);
   }
+  let hasVerifiedAccount = false;
   // Preserve account contact insertion order from the original query.
   for (const account of [...matchingAccounts].sort(
     (a, b) => accountOrder.get(a)! - accountOrder.get(b)!,
   )) {
     g.hasCompanyAccount = true;
+    if (account.verified) hasVerifiedAccount = true;
     const extra = extractContactsFromJob({
       extraEmails: [account.email],
       extraPhones: [account.phone],
@@ -734,6 +744,14 @@ function prepareEmployer(
     ],
     cities: [...g.cities],
     hasCompanyAccount: g.hasCompanyAccount,
+    accountUnverified: g.hasCompanyAccount && !hasVerifiedAccount,
+    unpaidInvoice: g.pendingTier ?? null,
+    mainVacancy:
+      [...g.vacancies].sort(
+        (a, b) =>
+          Number(b.active) - Number(a.active) ||
+          b.datePosted.localeCompare(a.datePosted),
+      )[0]?.title ?? '',
     directSubmissionsCount: g.directSubmissionsCount,
     vacancies: [],
     vacanciesLoaded: false,
@@ -810,6 +828,7 @@ async function fetchAndBuildBaseCatalog(today: string, now: Date) {
     group.actions30d += metrics?.actions_30d ?? 0;
     group.actionsTotal += metrics?.actions_total ?? 0;
     group.paidInvoices += job.paidInvoices;
+    group.pendingTier ??= job.pendingTier;
     if (job.publishedAtMs >= now.getTime() - 30 * 86400000) group.jobsLast30d++;
     for (const p of contacts.phones) group.phones.add(p);
     for (const e of contacts.emails) group.emails.add(e);
@@ -944,27 +963,44 @@ async function loadCallQueueInternal(
   const suppressedKeys = new Set(catalog.suppressedKeys),
     suppressedEmails = new Set(catalog.suppressedEmails),
     suppressedNames = new Set(catalog.suppressedNames);
-  const { stored, events, operators, settingsRows } = await withCallClient(
+  const { stored, events, operators, settingsRows, todayCalls } = await withCallClient(
     async (client) => {
       const result = await client.query<{
         stored: Record<string, unknown>[];
         events: Record<string, unknown>[];
         operators: Record<string, unknown>[];
         settings: Record<string, unknown>[];
+        today_calls: CallQueueResponse['today'];
       }>(`SELECT
+        (SELECT jsonb_build_object('calls',count(*),
+          'answered',count(*) FILTER (WHERE outcome NOT IN ('არ უპასუხა','არასწორი ნომერი')),
+          'interested',count(*) FILTER (WHERE outcome IN ('დაინტერესდა','პრეზენტაცია უნდა')),
+          'won',count(*) FILTER (WHERE outcome='შეკვეთა / დათანხმდა'))
+          FROM call_lead_events WHERE event_type='outcome_saved'
+            AND actor_type=$1 AND actor_operator_id IS NOT DISTINCT FROM $2::uuid
+            AND created_at >= ($3::date)::timestamp AT TIME ZONE 'Asia/Tbilisi'
+            AND created_at < ($3::date + 1)::timestamp AT TIME ZONE 'Asia/Tbilisi') AS today_calls,
         (SELECT COALESCE(jsonb_agg(to_jsonb(l)), '[]'::jsonb) FROM call_leads l) AS stored,
         (SELECT COALESCE(jsonb_agg(to_jsonb(e) ORDER BY e.created_at DESC,e.id DESC), '[]'::jsonb)
           FROM call_leads l CROSS JOIN LATERAL
           (SELECT * FROM call_lead_events WHERE employer_key=l.employer_key ORDER BY created_at DESC,id DESC LIMIT 15) e) AS events,
         (SELECT COALESCE(jsonb_agg(to_jsonb(o) ORDER BY o.display_name), '[]'::jsonb)
           FROM (SELECT ${operatorColumns} FROM call_operators) o) AS operators,
-        (SELECT COALESCE(jsonb_agg(to_jsonb(q)), '[]'::jsonb) FROM call_queue_settings q WHERE id=1) AS settings`);
+        (SELECT COALESCE(jsonb_agg(to_jsonb(q)), '[]'::jsonb) FROM call_queue_settings q WHERE id=1) AS settings`,
+        [actor.role === 'admin' ? 'admin' : 'operator', actor.id, today],
+      );
       const row = result.rows[0];
       const stored = { rows: row.stored },
         events = { rows: row.events },
         operators = { rows: row.operators },
         settingsRows = { rows: row.settings };
-      return { stored, events, operators, settingsRows };
+      return {
+        stored,
+        events,
+        operators,
+        settingsRows,
+        todayCalls: row.today_calls,
+      };
     },
   );
   const settings = camel<CallQueueSettings>(settingsRows.rows[0]);
@@ -1288,6 +1324,7 @@ async function loadCallQueueInternal(
       };
     }),
     settings,
+    today: todayCalls,
     generatedAt: now.toISOString(),
   };
   return {
@@ -1528,9 +1565,11 @@ export async function claimNextCallLead(
         !assigned(work) &&
         work.status !== 'closed' &&
         !work.doNotContact);
-    for (const candidate of queue.leads) {
+    // Unfinished registrations and unpaid invoices are offered before the rest.
+    for (const candidate of callFirst(queue.leads)) {
       if (
         !isLeadNewCallable(candidate) ||
+        opts.skip.includes(candidate.employerKey) ||
         !candidate.phones.length ||
         !leadMatchesDateFilter(candidate, opts.dateFilter) ||
         !leadMatchesPreset(candidate, opts.preset) ||
@@ -1661,10 +1700,11 @@ export async function saveCallLeadWork(
         : trimmedPhone === ''
           ? ''
           : (normalizeGeorgianPhone(trimmedPhone) ?? trimmedPhone);
-    const hasOutcome = data.outcome !== undefined && data.outcome !== null;
+    const hasOutcome =
+      data.outcome !== undefined && data.outcome !== null && !data.correction;
     const attemptCount = work!.attemptCount + (hasOutcome ? 1 : 0);
     const noAnswerCount =
-      data.outcome === 'არ უპასუხა'
+      data.outcome === 'არ უპასუხა' && hasOutcome
         ? work!.noAnswerCount + 1
         : hasOutcome
           ? 0
@@ -1680,7 +1720,7 @@ export async function saveCallLeadWork(
         note,
         isUrgent,
         doNotContact,
-        data.outcome !== undefined,
+        data.outcome !== undefined && !data.correction,
         actor.displayName,
         JSON.stringify(lead.vacancies),
         lead.vacancies.map((v) => v.id),
@@ -1697,8 +1737,11 @@ export async function saveCallLeadWork(
       c,
       key,
       actor,
-      data.outcome === undefined ? 'note_updated' : 'outcome_saved',
+      data.outcome === undefined || data.correction
+        ? 'note_updated'
+        : 'outcome_saved',
       { outcome, followupAt, nextStep, note, rejectionReason },
+      data.correction ? { correction: true, previous: work!.outcome } : {},
     );
     if (isUrgent !== work!.isUrgent)
       await event(c, key, actor, 'urgent_toggled', undefined, { isUrgent });

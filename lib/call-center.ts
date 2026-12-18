@@ -159,9 +159,17 @@ export type CallLeadPriorityKind =
   | 'recent'
   | 'active'
   | 'closed_vacancies';
+/** Another record of what looks like the same employer. Shown to the operator; it never blocks a call. */
 export type CallLeadDuplicate = {
+  match: 'phone' | 'email';
+  /** Who saved the last call result there, and what was written down. */
+  calledBy: string;
+  note: string;
   outcome: CallOutcome | null;
   assignedActorLabel: string;
+  /** Who holds it, so the page can say "you" instead of the holder's name. */
+  assignedOperatorId?: string | null;
+  assignedIsAdmin?: boolean;
   lastCallAt: string | null;
   doNotContact: boolean;
   employerKey: string;
@@ -183,6 +191,9 @@ export type CallLeadItem = {
   paidBoardNames: string[];
   cities: string[];
   hasCompanyAccount: boolean;
+  accountUnverified?: boolean;
+  unpaidInvoice?: 'vip' | 'premium' | null;
+  mainVacancy?: string;
   directSubmissionsCount: number;
   employerKey: string;
   company: string;
@@ -253,6 +264,8 @@ export type CallQueueResponse = {
   };
   operators: CallOperatorSummary[];
   settings: CallQueueSettings;
+  /** The signed-in person's own calls today. */
+  today: { calls: number; answered: number; interested: number; won: number };
   generatedAt: string;
 };
 export type AdminCallsOverviewResponse = {
@@ -305,6 +318,8 @@ export const claimCallLeadSchema = z.object({
   force: z.boolean().default(false),
 });
 export const claimNextLeadSchema = z.object({
+  /** Companies the operator already skipped in this session. */
+  skip: z.array(z.string().min(1).max(500)).max(200).default([]),
   recentOnly: z.boolean().default(false),
   phoneOnly: z.boolean().default(true),
   dateFilter: z.enum(CALL_DATE_FILTERS).default('all'),
@@ -351,6 +366,8 @@ export const saveCallWorkSchema = z.object({
   note: z.string().trim().max(10000).optional(),
   isUrgent: z.boolean().optional(),
   doNotContact: z.boolean().optional(),
+  // Fixes the last saved result; it is not counted as another call.
+  correction: z.boolean().optional(),
 });
 export const adminCreateOperatorSchema = z.object({
   username: callUsernameSchema,
@@ -544,41 +561,79 @@ export function computeLeadPriority({
     };
   return { kind: 'active', label: 'აქტიური ვაკანსია', isUrgent: false };
 }
+/** Records sharing a phone number or an e-mail, the already called ones first. */
 export function computePhoneDuplicates(
   leads: Array<{
     employerKey: string;
     company: string;
     phones: string[];
+    emails?: string[];
     work?: CallLeadWork | null;
+    events?: CallLeadEvent[];
   }>,
 ): Map<string, CallLeadDuplicate[]> {
-  const phones = new Map<string, CallLeadDuplicate[]>(),
+  const contactsOf = (lead: (typeof leads)[number]) => [
+    ...new Set([
+      ...lead.phones
+        .map(normalizePhoneKey)
+        .filter(Boolean)
+        .map((phone) => 'phone:' + phone),
+      ...(lead.emails ?? []).map((email) => 'email:' + email.toLowerCase()),
+    ]),
+  ];
+  const byContact = new Map<string, CallLeadDuplicate[]>(),
     result = new Map<string, CallLeadDuplicate[]>();
-  for (const lead of leads)
-    for (const phone of new Set(
-      lead.phones.map(normalizePhoneKey).filter(Boolean),
-    )) {
-      const entries = phones.get(phone) ?? [];
+  for (const lead of leads) {
+    const last = lead.work?.lastCallAt
+      ? lead.events?.find((event) => event.eventType === 'outcome_saved')
+      : undefined;
+    for (const contact of contactsOf(lead)) {
+      const entries = byContact.get(contact) ?? [];
       entries.push({
         employerKey: lead.employerKey,
         company: lead.company,
-        phone,
+        match: contact.startsWith('phone:') ? 'phone' : 'email',
+        phone: contact.startsWith('phone:') ? contact.slice(6) : '',
         outcome: lead.work?.outcome ?? null,
         assignedActorLabel: lead.work?.assignedActorLabel ?? '',
+        assignedOperatorId: lead.work?.assignedOperatorId ?? null,
+        assignedIsAdmin: lead.work?.assignedIsAdmin ?? false,
+        calledBy: last?.actorName ?? '',
+        note: lead.work?.note ?? '',
         lastCallAt: lead.work?.lastCallAt ?? null,
         doNotContact: lead.work?.doNotContact ?? false,
       });
-      phones.set(phone, entries);
+      byContact.set(contact, entries);
     }
+  }
   for (const lead of leads) {
-    const duplicates = new Map<string, CallLeadDuplicate>();
-    for (const phone of lead.phones)
-      for (const other of phones.get(normalizePhoneKey(phone)) ?? [])
-        if (other.employerKey !== lead.employerKey)
-          duplicates.set(other.employerKey + ':' + other.phone, other);
-    result.set(lead.employerKey, [...duplicates.values()]);
+    const duplicates: CallLeadDuplicate[] = [];
+    // Phones come first, so an employer matching by both is listed by its number.
+    for (const contact of contactsOf(lead))
+      for (const other of byContact.get(contact) ?? [])
+        if (
+          other.employerKey !== lead.employerKey &&
+          !duplicates.some(
+            (known) =>
+              known.employerKey === other.employerKey &&
+              (other.match === 'email' || known.phone === other.phone),
+          )
+        )
+          duplicates.push(other);
+    result.set(
+      lead.employerKey,
+      duplicates.sort((a, b) =>
+        (b.lastCallAt ?? '').localeCompare(a.lastCallAt ?? ''),
+      ),
+    );
   }
   return result;
+}
+/** Companies that registered but got stuck, or have not paid, go before the other new ones. */
+export function callFirst(leads: CallLeadItem[]): CallLeadItem[] {
+  const waits = (lead: CallLeadItem) =>
+    !!lead.accountUnverified || !!lead.unpaidInvoice;
+  return [...leads].sort((a, b) => Number(waits(b)) - Number(waits(a)));
 }
 export function leadMatchesTab(
   lead: CallLeadItem,

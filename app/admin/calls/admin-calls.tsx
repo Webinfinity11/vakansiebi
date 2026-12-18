@@ -1,8 +1,9 @@
 'use client';
 
-import { useCallback, useEffect, useRef, useState, useSyncExternalStore, type SyntheticEvent } from 'react';
+import { useCallback, useEffect, useRef, useState, useSyncExternalStore, type ReactNode, type SyntheticEvent } from 'react';
 import { useUrlState } from '../url-state';
 import { adminDate, adminTime } from '@/lib/admin-format';
+import { entityNames, outcomeLooks } from '@/app/calls/call-format';
 import {
   emailRowMatchesQuery,
   CALL_OPERATOR_ROLES,
@@ -22,6 +23,7 @@ import {
   type CallLeadItem,
   type CallOperatorPublic,
   type CallOperatorRole,
+  type CallOutcome,
   type CallQueueSettings,
 } from '@/lib/call-center';
 import './admin-calls.css';
@@ -38,31 +40,35 @@ function Pagination({ total, page, onPage }: { total: number; page: number; onPa
 }
 
 type Mutation = (body: Record<string, unknown>) => Promise<boolean>;
+type Tab = 'operators' | 'leads' | 'settings' | 'emails';
+type OperatorStats = AdminCallsOverviewResponse['operatorStats'][number];
+
+/** The same names the operators see on their own screen. */
 const emailSegmentNames: Record<CallEmailSegment, string> = {
-  hot_email: 'ცხელი / მაღალი (50+)', warm_cv_email: 'თბილი და CV', email_only: 'მხოლოდ ელფოსტით',
-  all_eligible: 'ყველა დაშვებული', presentation: 'პრეზენტაცია უნდა',
-  interested: 'დაინტერესდა', no_answer: 'არ უპასუხა', new_with_email: 'ახალი ელფოსტით',
+  all_eligible: 'ყველა', hot_email: 'მაღალი პრიორიტეტი', warm_cv_email: 'CV უკვე მიიღეს', email_only: 'ტელეფონი არ აქვს',
+  presentation: 'პრეზენტაცია ითხოვეს', interested: 'დაინტერესდა', no_answer: 'არ უპასუხა', new_with_email: 'ჯერ არ დაგვირეკავს',
 };
 const roleNames: Record<CallOperatorRole, string> = { operator: 'ოპერატორი', supervisor: 'ზედამხედველი' };
 const eventNames: Record<CallLeadEvent['eventType'], string> = {
-  email_outreach_marked: 'შეთავაზების ელფოსტა აღრიცხა',
-  claimed: 'ლიდი აიყვანა', reassigned: 'ლიდი გადაანაწილა', released: 'ლიდი გაათავისუფლა',
-  outcome_saved: 'ზარის შედეგი შეინახა', note_updated: 'შენიშვნა განაახლა',
-  urgent_toggled: 'სასწრაფო მონიშვნა შეცვალა', dnc_toggled: 'დაკავშირების შეზღუდვა შეცვალა',
+  email_outreach_marked: 'წერილი მონიშნა გაგზავნილად',
+  claimed: 'კომპანია აიღო', reassigned: 'კომპანია სხვას გადასცა', released: 'კომპანია დატოვა',
+  outcome_saved: 'ზარის შედეგი ჩაწერა', note_updated: 'შენიშვნა შეცვალა',
+  urgent_toggled: 'სასწრაფოობა შეცვალა', dnc_toggled: '„აღარ დაურეკოთ“ შეცვალა',
 };
-
-const entityNames = { company: 'კომპანია', individual: 'კერძო პირი', unknown: 'დაუზუსტებელი' };
 const dates = { all: 'ყველა', today: 'დღეს', yesterday: 'გუშინ', last7d: 'ბოლო 7 დღე' };
-const tiers = { all: 'ყველა', A: 'A — ცხელი', B: 'B — მაღალი', C: 'C — საშუალო', D: 'D — დაბალი' };
+const tiers = { all: 'ყველა', A: 'ცხელი', B: 'მაღალი', C: 'საშუალო', D: 'დაბალი' };
+const tierName = (tier: string) => tiers[tier.charAt(0) as keyof typeof tiers] ?? tier;
+const outcomeName = (outcome: CallOutcome | null | undefined) => outcome ? outcomeLooks[outcome]?.label ?? outcome : '';
+const statusNames = { all: 'ყველა', new: 'დასარეკი', working: 'მუშაობაში', today: 'დღეს გადასარეკი', tomorrow: 'ხვალ გადასარეკი', closed: 'დასრულებული', won: 'დათანხმდა' };
+const channelNames = { all: 'ყველა', phone: 'ტელეფონით', email_only: 'მხოლოდ ელფოსტა', none: 'კონტაქტი არ აქვს' };
+const tabNames: [Tab, string][] = [['operators', 'გუნდი'], ['leads', 'კომპანიები'], ['emails', 'წერილები'], ['settings', 'ისტორია და პარამეტრები']];
+
 function Options({ values }: { values: Record<string, string> }) {
   return Object.entries(values).map(([value, label]) => <option key={value} value={value}>{label}</option>);
 }
-function tierClass(tier: string) { return tier.startsWith('A') ? 'ac-danger' : tier.startsWith('B') ? 'ac-warning' : 'ac-blue'; }
-function outcomeClass(outcome: string | null | undefined) {
-  return ['შეკვეთა / დათანხმდა', 'დაინტერესდა'].includes(outcome ?? '') ? 'ac-success'
-    : ['უარი', 'არასწორი ნომერი', 'აღარ დავუკავშირდეთ'].includes(outcome ?? '') ? 'ac-danger' : 'ac-warning';
+function Field({ label, children, wide }: { label: string; children: ReactNode; wide?: boolean }) {
+  return <label className={wide ? 'ac-field ac-field-wide' : 'ac-field'}><span>{label}</span>{children}</label>;
 }
-
 function Roles() {
   return CALL_OPERATOR_ROLES.map(role => <option key={role} value={role}>{roleNames[role]}</option>);
 }
@@ -70,88 +76,136 @@ function Roles() {
 function Events({ events }: { events: CallLeadEvent[] }) {
   if (!events.length) return <p className="ac-muted">მოქმედებები ჯერ არ არის.</p>;
   return <ol className="ac-events">{events.map(event => <li key={event.id}>
-    <div className="ac-inline"><time dateTime={event.createdAt}>{adminTime(event.createdAt)}</time><strong>{event.actorName}</strong><span>{eventNames[event.eventType]}</span></div>
-    {(event.outcome || event.rejectionReason) && <p>{[event.outcome, event.rejectionReason].filter(Boolean).join(" · ")}</p>}
+    <div className="ac-event-line"><time dateTime={event.createdAt}>{adminTime(event.createdAt)}</time><strong>{event.actorName}</strong><span>{eventNames[event.eventType]}</span></div>
+    {(event.outcome || event.rejectionReason) && <p>{[outcomeName(event.outcome), event.rejectionReason].filter(Boolean).join(' · ')}</p>}
     {event.followupAt && <p>გადარეკვა: {adminTime(event.followupAt)}</p>}
-    {event.nextStep && <p>შემდეგი მოქმედება: {event.nextStep}</p>}
+    {event.nextStep && <p>შემდეგი ნაბიჯი: {event.nextStep}</p>}
     {event.note && <p className="ac-note">{event.note}</p>}
   </li>)}</ol>;
 }
 
-function OperatorRow({ operator, stats, busy, mutate }: {
+const columns = ['ზარი დღეს', 'უპასუხა', 'დაინტერესდა', 'დათანხმდა', 'გადასარეკი დღეს', 'მასზე კომპანია', 'ბოლო აქტივობა'] as const;
+
+function OperatorRow({ operator, stats, open, onToggle, onDone, onCompanies, busy, mutate }: {
   operator: CallOperatorPublic;
-  stats: AdminCallsOverviewResponse['operatorStats'][number] | undefined;
+  stats: OperatorStats | undefined;
+  open: boolean;
+  onToggle: () => void;
+  onDone: () => void;
+  onCompanies: () => void;
   busy: boolean;
   mutate: Mutation;
 }) {
   const [name, setName] = useState(operator.displayName);
   const [role, setRole] = useState(operator.role);
-  const [enabled, setEnabled] = useState(operator.enabled);
-  return <form className="ac-card ac-stack" onSubmit={event => {
-    event.preventDefault();
-    void mutate({ action: 'update-operator', id: operator.id, displayName: name, role, enabled, expectedVersion: operator.version });
-  }}>
-    <div className="ac-inline"><strong>{operator.username}</strong><span className="ac-muted">მიმაგრებული ლიდები: {stats?.assigned ?? 0} · დღევანდელი ზარები: {stats?.callsToday ?? 0}</span></div>
-    <div className="ac-fields">
-      <label>სახელი და გვარი<input required minLength={2} maxLength={80} value={name} onChange={event => setName(event.target.value)} /></label>
-      <label>როლი<select value={role} onChange={event => setRole(event.target.value as CallOperatorRole)}><Roles /></select></label>
-      <label className="ac-check"><input type="checkbox" checked={enabled} onChange={event => setEnabled(event.target.checked)} />აქტიურია</label>
-    </div>
-    <p className="ac-muted">ბოლო შესვლა: {operator.lastLoginAt ? adminTime(operator.lastLoginAt) : 'ჯერ არ შესულა'}. გათიშვის შენახვა მყისიერად წყვეტს აქტიურ სესიას.</p>
-    <div className="ac-inline">
-      <button disabled={busy} type="submit">შენახვა</button>
-      <button disabled={busy} type="button" onClick={() => {
-        if (window.confirm(`განვაახლოთ ${operator.displayName}-ის პაროლი? ძველი პაროლი აღარ იმუშავებს და აქტიური სესიები შეწყდება.`))
-          void mutate({ action: 'reset-password', id: operator.id, expectedVersion: operator.version });
-      }}>პაროლის განახლება</button>
-    </div>
-  </form>;
+  const panelId = `ac-op-${operator.id}`;
+  const values = [stats?.callsToday ?? 0, stats?.answeredToday ?? 0, stats?.interestedToday ?? 0, stats?.wonToday ?? 0, stats?.callbacksDue ?? 0];
+  const state = !operator.enabled ? 'გათიშულია' : !operator.lastLoginAt ? 'ჯერ არ შესულა' : operator.mustChangePassword ? 'პაროლი ჯერ არ შეუცვლია' : '';
+  const run = async (body: Record<string, unknown>) => { if (await mutate(body)) onDone(); };
+  const save = (fields: Record<string, unknown>) => run({ action: 'update-operator', id: operator.id, displayName: operator.displayName, role: operator.role, enabled: operator.enabled, expectedVersion: operator.version, ...fields });
+  return <>
+    <tr className={operator.enabled ? 'ac-op' : 'ac-op ac-off'}>
+      <th scope="row">
+        <strong>{operator.displayName}</strong>
+        <small>{operator.username} · {roleNames[operator.role]}{state && <> · <span className={operator.enabled ? '' : 'ac-off-label'}>{state}</span></>}</small>
+      </th>
+      {values.map((value, index) => <td key={columns[index]} data-label={columns[index]} className="ac-num">{value}</td>)}
+      <td data-label="მასზე კომპანია" className="ac-num">
+        {(stats?.assigned ?? 0) > 0 ? <button type="button" className="ac-link" title="ამ ოპერატორის კომპანიების ნახვა" onClick={onCompanies}>{stats?.assigned}</button> : 0}
+      </td>
+      <td data-label="ბოლო აქტივობა" className="ac-when">{stats?.lastActivityAt ? adminTime(stats.lastActivityAt) : '—'}</td>
+      <td className="ac-row-action">
+        <button type="button" aria-expanded={open} aria-controls={panelId} onClick={onToggle}>{open ? 'დახურვა' : 'მართვა'}</button>
+      </td>
+    </tr>
+    {open && <tr className="ac-op-panel" id={panelId}><td colSpan={columns.length + 2}>
+      <form className="ac-op-form" onSubmit={event => {
+        event.preventDefault();
+        void save({ displayName: name, role });
+      }}>
+        <Field label="სახელი და გვარი"><input required minLength={2} maxLength={80} value={name} onChange={event => setName(event.target.value)} /></Field>
+        <Field label="როლი"><select value={role} onChange={event => setRole(event.target.value as CallOperatorRole)}><Roles /></select></Field>
+        <button className="ac-primary" disabled={busy || (name.trim() === operator.displayName && role === operator.role)} type="submit">შენახვა</button>
+      </form>
+      <p className="ac-muted">ბოლო შესვლა: {operator.lastLoginAt ? adminTime(operator.lastLoginAt) : 'ჯერ არ შესულა'} · დამატებულია: {adminDate(operator.createdAt)}</p>
+      <div className="ac-op-danger">
+        <button type="button" disabled={busy} onClick={() => {
+          if (window.confirm(`შევუცვალოთ პაროლი: ${operator.displayName}?\n\nძველი პაროლი აღარ იმუშავებს და ის სისტემიდან გამოვა. ახალ დროებით პაროლს აქვე ნახავთ.`))
+            void run({ action: 'reset-password', id: operator.id, expectedVersion: operator.version });
+        }}>ახალი პაროლი</button>
+        {operator.enabled
+          ? <button type="button" className="ac-danger-btn" disabled={busy} onClick={() => {
+            if (window.confirm(`გავთიშოთ ${operator.displayName}?\n\nმაშინვე გამოვა სისტემიდან და ვეღარ შევა, სანამ ისევ არ ჩართავთ.${(stats?.assigned ?? 0) > 0 ? ` მასზე ${stats?.assigned} კომპანიაა: საჭიროების შემთხვევაში სხვას გადაეცით.` : ''}`))
+              void save({ enabled: false });
+          }}>გათიშვა</button>
+          : <button type="button" disabled={busy} onClick={() => void save({ enabled: true })}>ისევ ჩართვა</button>}
+      </div>
+    </td></tr>}
+  </>;
 }
 
 function LeadRow({ lead, operators, busy, mutate }: { lead: CallLeadItem; operators: CallOperatorPublic[]; busy: boolean; mutate: Mutation }) {
-  const [assignee, setAssignee] = useState(lead.work?.assignedOperatorId ?? '');
+  // An admin-held company shows as such, so choosing "free" is a real change.
+  const initial = lead.work?.assignedIsAdmin ? 'admin' : lead.work?.assignedOperatorId ?? '';
+  const [assignee, setAssignee] = useState(initial);
   const current = operators.find(operator => operator.id === lead.work?.assignedOperatorId);
   const change = (fields: Record<string, unknown>) => mutate({ action: 'update-lead', employerKey: lead.employerKey, expectedVersion: lead.work?.version ?? 0, ...fields });
-  return <article className="ac-card ac-stack">
-    <div className="ac-inline ac-between"><h3>{lead.company}</h3><span className={lead.isUrgent ? 'ac-badge ac-urgent' : 'ac-badge'}>{lead.priorityLabel}</span></div>
-    <p>{lead.phones.length ? lead.phones.join(' · ') : 'ტელეფონი არ არის'} · {lead.activeJobsCount ? `${lead.activeJobsCount} აქტიური ვაკანსია` : 'დახურულია'}</p>
-    <div className="ac-inline ac-badges">
-      <span className={`ac-badge ${tierClass(lead.tier)}`}>{lead.tier} · {lead.score}</span>
-      <span className={`ac-badge ${lead.phones.length ? 'ac-blue' : 'ac-violet'}`}>{lead.phones.length ? 'ტელეფონით' : lead.contactChannel === 'email_only' ? 'მხოლოდ ელფოსტა' : 'უკონტაქტო'}</span>
-      {lead.entityType !== 'company' && <span className="ac-badge ac-violet">{entityNames[lead.entityType]}</span>}
-      <span className={`ac-badge ${outcomeClass(lead.work?.outcome)}`}>{lead.work?.outcome ?? 'შედეგი ჯერ არ არის'}</span>
-      <span className={`ac-badge ${lead.work?.emailOutreachSentAt ? 'ac-success' : ''}`}>{lead.work?.emailOutreachSentAt ? 'ელფოსტა გაგზავნილია' : 'ელფოსტა გაუგზავნელია'}</span>
+  const owner = lead.work?.assignedIsAdmin ? lead.work.assignedActorLabel || 'ადმინი' : (current?.displayName ?? lead.work?.assignedActorLabel) || 'თავისუფალია';
+  const contact = lead.phones.length ? lead.phones.join(' · ') : lead.contactChannel === 'email_only' ? 'ტელეფონი არ აქვს, მხოლოდ ელფოსტა' : 'კონტაქტი არ აქვს';
+  const result = [
+    lead.work?.outcome ? outcomeName(lead.work.outcome) : 'ჯერ არ დაურეკავთ',
+    lead.work?.rejectionReason,
+    lead.work?.followupAt && `გადარეკვა: ${adminTime(lead.work.followupAt)}`,
+    (lead.work?.attemptCount ?? 0) > 0 && `მცდელობა: ${lead.work?.attemptCount}${(lead.work?.noAnswerCount ?? 0) >= 3 ? `, უპასუხო: ${lead.work?.noAnswerCount}` : ''}`,
+    lead.work?.emailOutreachSentAt ? 'წერილი გაგზავნილია' : null,
+  ].filter(Boolean).join(' · ');
+  return <article className="ac-lead">
+    <div className="ac-lead-main">
+      <h3>{lead.company}</h3>
+      <p>
+        {lead.work?.isUrgent && <><span className="ac-alert">სასწრაფო</span> · </>}
+        {lead.work?.doNotContact && <><span className="ac-alert">აღარ დაურეკოთ</span> · </>}
+        {[lead.priorityLabel, `${tierName(lead.tier)} (${lead.score})`, lead.entityType !== 'company' ? entityNames[lead.entityType] : null, lead.activeJobsCount ? `${lead.activeJobsCount} აქტიური ვაკანსია` : 'ვაკანსია დახურულია'].filter(Boolean).join(' · ')}
+      </p>
+      <p>{contact}</p>
+      <p className="ac-muted">{result}</p>
+      {lead.duplicatePhoneCompanies.length > 0 && <div className="ac-dup">
+        <strong>{lead.duplicatePhoneContacted ? 'ამ კონტაქტზე უკვე დარეკეს' : 'კონტაქტი სხვა კომპანიასაც აქვს'}</strong>
+        {lead.duplicatePhoneCompanies.map(other => <p key={`${other.employerKey}:${other.phone}`}>{other.company} · {other.phone || 'იგივე ელფოსტა'} · {outcomeName(other.outcome) || 'შედეგი არ არის'}{other.lastCallAt && ` · ${adminTime(other.lastCallAt)}`}{other.assignedActorLabel && ` · ${other.assignedActorLabel}`}{other.doNotContact && ' · აღარ დაურეკოთ'}</p>)}
+      </div>}
+      <details>
+        <summary>დეტალები და ისტორია</summary>
+        <div className="ac-lead-more">
+          <p>წყარო: {lead.sourceLabels.join(', ') || '—'} · ნახვა 30 დღეში: {lead.views30d} · CV: {lead.sentCvs} · გადახდილი ინვოისი: {lead.paidInvoices}</p>
+          <p>ბოლოს გამოქვეყნდა: {lead.latestDatePosted ? adminDate(lead.latestDatePosted) : '—'}{lead.emails.length > 0 && ` · ${lead.emails.join(' · ')}`}</p>
+          {(lead.work?.contactName || lead.work?.contactRole || lead.work?.contactEmail?.trim()) && <p>საკონტაქტო პირი: {[lead.work.contactName, lead.work.contactRole, lead.work.contactEmail?.trim()].filter(Boolean).join(' · ')}</p>}
+          <div className="ac-row-buttons">
+            <button type="button" disabled={busy} aria-pressed={!!lead.work?.isUrgent} onClick={() => void change({ isUrgent: !lead.work?.isUrgent })}>{lead.work?.isUrgent ? 'სასწრაფოს მოხსნა' : 'სასწრაფოდ მონიშვნა'}</button>
+            <button type="button" disabled={busy} aria-pressed={!!lead.work?.doNotContact} onClick={() => {
+              if (lead.work?.doNotContact || window.confirm(`${lead.company}: მოვნიშნოთ „აღარ დაურეკოთ“? კომპანია ზარების და წერილების სიებიდან გაქრება.`))
+                void change({ doNotContact: !lead.work?.doNotContact });
+            }}>{lead.work?.doNotContact ? '„აღარ დაურეკოთ“-ის მოხსნა' : 'აღარ დაურეკოთ'}</button>
+          </div>
+          <Events events={lead.events} />
+        </div>
+      </details>
     </div>
-    {lead.duplicatePhoneCompanies.length > 0 && <div className="ac-feedback ac-warning">
-      <strong>{lead.duplicatePhoneContacted ? 'ამ ნომერზე ზარი უკვე დაფიქსირებულია' : 'ნომერი სხვა ჩანაწერშიც არის'}</strong>
-      {lead.duplicatePhoneCompanies.map(other => <p key={`${other.employerKey}:${other.phone}`}>{other.company} · {other.phone} · {other.outcome ?? 'შედეგი არ არის'}{other.lastCallAt && ` · ${adminTime(other.lastCallAt)}`}{other.assignedActorLabel && ` · ${other.assignedActorLabel}`}{other.doNotContact && ' · აღარ დავუკავშირდეთ'}</p>)}
-    </div>}
-    <p className="ac-muted">წყაროები: {lead.sourceLabels.join(', ') || '—'} · ნახვა (30დ): {lead.views30d} · CV: {lead.sentCvs} · გადახდილი: {lead.paidInvoices}</p>
-    <p className="ac-muted">გამოქვეყნდა: {lead.latestDatePosted ? adminDate(lead.latestDatePosted) : '—'} · {lead.emails.join(' · ')}</p>
-    <p className="ac-muted">შედეგი: {lead.work?.outcome ?? 'ჯერ არ არის'}{lead.work?.rejectionReason && ` · ${lead.work.rejectionReason}`}{lead.work?.followupAt && <> · გადარეკვა: {adminTime(lead.work.followupAt)}</>}</p>
-    <div className="ac-lead-meta ac-muted">
-      {(lead.work?.attemptCount ?? 0) > 0 && <p>მცდელობა: {lead.work?.attemptCount}{(lead.work?.noAnswerCount ?? 0) >= 3 && ` · უპასუხო: ${lead.work?.noAnswerCount}`}</p>}
-      {(lead.work?.contactName || lead.work?.contactRole || lead.work?.contactEmail?.trim()) && <p>საკონტაქტო: {[lead.work.contactName, lead.work.contactRole, lead.work.contactEmail?.trim()].filter(Boolean).join(' · ')}</p>}
-    </div>
-    <p>მიმაგრებულია: {lead.work?.assignedIsAdmin ? lead.work.assignedActorLabel || 'ადმინი' : (current?.displayName ?? lead.work?.assignedActorLabel) || 'თავისუფალია'}</p>
-    <form className="ac-inline" onSubmit={event => {
+    <form className="ac-assign" onSubmit={event => {
       event.preventDefault();
       void mutate({ action: 'reassign-lead', employerKey: lead.employerKey, operatorId: assignee || null, expectedVersion: lead.work?.version ?? 0 });
     }}>
-      <div className="ac-grow ac-assignment"><label htmlFor={`ac-assign-${lead.employerKey}`}>გადანაწილება</label><select id={`ac-assign-${lead.employerKey}`} value={assignee} onChange={event => setAssignee(event.target.value)}>
-        <option value="">თავისუფალი</option>
-        {current && !current.enabled && <option value={current.id} disabled>{current.displayName} (გათიშულია)</option>}
-        {operators.filter(operator => operator.enabled).map(operator => <option key={operator.id} value={operator.id}>{operator.displayName}</option>)}
-      </select></div>
-      <button type="submit" disabled={busy || (!!assignee && !operators.some(operator => operator.id === assignee && operator.enabled))}>გადანაწილება</button>
-    </form>
-    <details><summary>ისტორია და სწრაფი მოქმედებები</summary>
-      <div className="ac-inline ac-detail-actions">
-        <button type="button" disabled={busy} aria-pressed={!!lead.work?.isUrgent} onClick={() => void change({ isUrgent: !lead.work?.isUrgent })}>{lead.work?.isUrgent ? 'სასწრაფო მონიშვნის მოხსნა' : 'სასწრაფოდ მონიშვნა'}</button>
-        <button type="button" disabled={busy} aria-pressed={!!lead.work?.doNotContact} onClick={() => void change({ doNotContact: !lead.work?.doNotContact })}>{lead.work?.doNotContact ? 'დაკავშირების შეზღუდვის მოხსნა' : 'აღარ დავუკავშირდეთ'}</button>
+      <span className="ac-muted">ახლა: {owner}</span>
+      <label className="ac-sr" htmlFor={`ac-assign-${lead.employerKey}`}>ვის გადაეცეს</label>
+      <div className="ac-assign-line">
+        <select id={`ac-assign-${lead.employerKey}`} value={assignee} onChange={event => setAssignee(event.target.value)}>
+          {lead.work?.assignedIsAdmin && <option value="admin" disabled>{owner}</option>}
+          <option value="">თავისუფალი</option>
+          {current && !current.enabled && <option value={current.id} disabled>{current.displayName} (გათიშულია)</option>}
+          {operators.filter(operator => operator.enabled).map(operator => <option key={operator.id} value={operator.id}>{operator.displayName}</option>)}
+        </select>
+        <button type="submit" disabled={busy || assignee === initial || assignee === 'admin' || (!!assignee && !operators.some(operator => operator.id === assignee && operator.enabled))}>გადაცემა</button>
       </div>
-      <Events events={lead.events} />
-    </details>
+    </form>
   </article>;
 }
 
@@ -163,11 +217,11 @@ function Settings({ settings, busy, mutate }: { settings: CallQueueSettings; bus
     event.preventDefault();
     void mutate({ action: 'update-settings', defaultRecentDays: days, requirePhoneForNew: phone, callScriptHint: hint, expectedVersion: settings.version });
   }}>
-    <h2>რიგის პარამეტრები</h2>
-    <label>ახალი ვაკანსიების ფანჯარა (დღეები)<input required type="number" min={1} max={90} step={1} value={days} onChange={event => setDays(Number(event.target.value))} /></label>
-    <label className="ac-check"><input type="checkbox" checked={phone} onChange={event => setPhone(event.target.checked)} />ტელეფონის გარეშე ახალი კომპანიების დამალვა</label>
-    <label>ოპერატორების ზარის მინიშნება<textarea rows={4} maxLength={10000} value={hint} onChange={event => setHint(event.target.value)} /></label>
-    <div><button disabled={busy} type="submit">პარამეტრების შენახვა</button></div>
+    <h2>პარამეტრები</h2>
+    <Field label="რამდენი დღის ვაკანსია ჩაითვალოს ახლად"><input className="ac-short" required type="number" min={1} max={90} step={1} value={days} onChange={event => setDays(Number(event.target.value))} /></Field>
+    <label className="ac-check"><input type="checkbox" checked={phone} onChange={event => setPhone(event.target.checked)} />ახალი კომპანია ტელეფონის გარეშე დასარეკებში არ გამოჩნდეს</label>
+    <Field label="მინიშნება ოპერატორებს ზარისთვის"><textarea rows={4} maxLength={10000} value={hint} onChange={event => setHint(event.target.value)} /></Field>
+    <div><button className="ac-primary" disabled={busy} type="submit">შენახვა</button></div>
   </form>;
 }
 
@@ -186,6 +240,8 @@ export function AdminCalls() {
   const url = useSyncExternalStore(() => () => {}, () => `${window.location.origin}/calls`, () => '/calls');
   const [copied, setCopied] = useState('');
   const [credentials, setCredentials] = useState<{ username: string; password: string } | null>(null);
+  const [adding, setAdding] = useState(false);
+  const [editing, setEditing] = useState<string | null>(null);
   const [search, setSearch] = useState('');
   const [status, setStatus] = useState('all');
   const [owner, setOwner] = useState('all');
@@ -202,8 +258,10 @@ export function AdminCalls() {
   if (previousFilterKey !== filterKey) {
     setPreviousFilterKey(filterKey); setPage(0); setEmailPage(0);
   }
-  const activeLeadFilters = [search.trim(), ...[status, owner, channel, entity, date, source, heat].map(value => value !== 'all')].filter(Boolean).length;
-  const activeEmailFilters = [emailSearch.trim(), emailSegment !== 'all_eligible', emailFilters.emailStatus !== 'unsent', ...[emailFilters.source, emailFilters.dateFilter, emailFilters.entityType, emailFilters.tier].map(value => value !== 'all')].filter(Boolean).length;
+  const moreLeadFilters = [channel, entity, date, source, heat].filter(value => value !== 'all').length;
+  const activeLeadFilters = [search.trim(), status !== 'all', owner !== 'all'].filter(Boolean).length + moreLeadFilters;
+  const moreEmailFilters = [emailFilters.source, emailFilters.dateFilter, emailFilters.entityType, emailFilters.tier].filter(value => value !== 'all').length;
+  const activeEmailFilters = [emailSearch.trim(), emailSegment !== 'all_eligible', emailFilters.emailStatus !== 'unsent'].filter(Boolean).length + moreEmailFilters;
 
   const emailQuery = new URLSearchParams({ segment: emailSegment, ...emailFilters }).toString();
   const changeEmailFilter = (key: keyof typeof emailFilters, value: string) => {
@@ -238,12 +296,12 @@ export function AdminCalls() {
       .then(async response => {
         if (controller.signal.aborted) return;
         if (response.status === 401) { window.location.assign('/admin'); return; }
-        if (!response.ok) throw new Error('ელფოსტები ვერ ჩაიტვირთა.');
+        if (!response.ok) throw new Error('წერილების სია ვერ ჩაიტვირთა.');
         const result = await response.json() as AdminCallEmailsResponse;
         if (!controller.signal.aborted) setEmailsData(result);
       })
       .catch(() => {
-        if (!controller.signal.aborted) setEmailError('ელფოსტები ვერ ჩაიტვირთა. სცადეთ განახლება.');
+        if (!controller.signal.aborted) setEmailError('წერილების სია ვერ ჩაიტვირთა. დააჭირეთ განახლებას.');
       });
     return () => controller.abort();
   }, [tab, emailQuery, emailReload]);
@@ -281,11 +339,11 @@ export function AdminCalls() {
         setCopied('');
         setCredentials({ username: result.operator.username, password: result.temporaryPassword });
       }
-      setMessage('ცვლილება შენახულია.');
+      setMessage('შენახულია.');
       await refresh();
       return true;
     } catch {
-      setError(saved ? 'ცვლილება შენახულია, მაგრამ სია ვერ განახლდა. დააჭირეთ განახლებას.' : 'მოქმედება ვერ დასრულდა. განაახლეთ სია და გადაამოწმეთ შედეგი ხელახლა ცდამდე.');
+      setError(saved ? 'შენახულია, მაგრამ სია ვერ განახლდა. დააჭირეთ განახლებას.' : 'მოქმედება ვერ დასრულდა. განაახლეთ სია და შედეგი გადაამოწმეთ, სანამ ხელახლა სცდით.');
       return saved;
     } finally { lock.current = false; setBusy(false); }
   };
@@ -301,13 +359,13 @@ export function AdminCalls() {
           body: JSON.stringify({ action: sent ? 'mark-sent' : 'unmark-sent', employerKeys: uniqueKeys.slice(offset, offset + 500) }),
         });
         if (response.status === 401) { window.location.assign('/admin'); return; }
-        if (!response.ok) throw new Error('აღრიცხვა ვერ დასრულდა. განაახლეთ სია და გადაამოწმეთ შედეგი.');
+        if (!response.ok) throw new Error('აღრიცხვა ვერ დასრულდა.');
         saved = true;
       }
-      setMessage(sent ? 'შეთავაზების გაგზავნა აღრიცხულია. სისტემა ელფოსტას ავტომატურად არ აგზავნის.' : 'გაგზავნის მონიშვნა მოხსნილია.');
+      setMessage(sent ? 'მოინიშნა, რომ წერილი გაიგზავნა. სისტემა წერილს თვითონ არ აგზავნის.' : 'მონიშვნა მოიხსნა.');
       await refresh();
     } catch {
-      setError(saved ? 'ცვლილებები ნაწილობრივ შენახულია. გადაამოწმეთ განახლებული სია.' : 'აღრიცხვა ვერ დასრულდა. განაახლეთ სია და გადაამოწმეთ შედეგი.');
+      setError(saved ? 'ნაწილი შენახულია. განახლებული სია გადაამოწმეთ.' : 'მონიშვნა ვერ შეინახა. განაახლეთ სია და შედეგი გადაამოწმეთ.');
     } finally {
       setEmailsData(null); setEmailError(''); setEmailReload(value => value + 1);
       lock.current = false; setBusy(false);
@@ -315,14 +373,22 @@ export function AdminCalls() {
   };
   const copy = async (text: string, kind: string) => {
     try { await navigator.clipboard.writeText(text); setCopied(kind); }
-    catch { setError('კოპირება ვერ მოხერხდა. მონიშნეთ და დააკოპირეთ ტექსტი ხელით.'); }
+    catch { setError('კოპირება ვერ მოხერხდა. მონიშნეთ ტექსტი და დააკოპირეთ ხელით.'); }
   };
   const create = async (event: SyntheticEvent<HTMLFormElement>) => {
     event.preventDefault();
     const form = event.currentTarget;
     const fields = new FormData(form);
-    if (await mutate({ action: 'create-operator', displayName: fields.get('displayName'), username: fields.get('username'), role: fields.get('role') })) form.reset();
+    if (await mutate({ action: 'create-operator', displayName: fields.get('displayName'), username: fields.get('username'), role: fields.get('role') })) { form.reset(); setAdding(false); }
   };
+  const openTab = (value: Tab) => {
+    if (value !== tab) { setEmailsData(null); setEmailError(''); setCopied(''); setTab(value); }
+  };
+  const showLeads = (filters: { status?: string; owner?: string }) => {
+    setStatus(filters.status ?? 'all'); setOwner(filters.owner ?? 'all');
+    openTab('leads');
+  };
+  const clearLeadFilters = () => { setSearch(''); setStatus('all'); setOwner('all'); setChannel('all'); setEntity('all'); setDate('all'); setSource('all'); setHeat('all'); };
   const leads = data?.leads.filter(lead => {
     const matchesSearch = `${lead.company} ${lead.phones.join(' ')} ${lead.emails.join(' ')} ${lead.work?.contactEmail ?? ''} ${lead.work?.contactName ?? ''}`.toLowerCase().includes(search.trim().toLowerCase());
     const matchesStatus = status === 'all' || (status === 'new' && isLeadNewCallable(lead)) || (status === 'working' && isLeadWorkPending(lead.work)) || (status === 'today' && isFollowupDueToday(lead.work)) || (status === 'tomorrow' && isFollowupDueTomorrow(lead.work)) || (status === 'closed' && lead.work?.status === 'closed') || (status === 'won' && lead.work?.outcome === 'შეკვეთა / დათანხმდა');
@@ -341,122 +407,181 @@ export function AdminCalls() {
   emailCsvParams.set('format', 'csv');
   const sourceOptions = Object.fromEntries(['all', ...new Set(data?.leads.flatMap(lead => lead.sourceLabels) ?? [])].map(value => [value, value === 'all' ? 'ყველა' : value]));
   const unsentKeys = [...new Set(emailRows.filter(row => !row.emailOutreachSentAt).map(row => row.employerKey))];
-  return <div className="admin-calls ac-stack" aria-busy={busy}>
-    <section className="ac-card ac-link-banner" aria-label="საერთო სამუშაო ბმული">
-      <h2>საერთო სამუშაო ბმული</h2><a className="ac-url" href="/calls" target="_blank" rel="noreferrer">{url}</a>
-      <div className="ac-inline"><button type="button" onClick={() => void copy(url, 'link')}>{copied === 'link' ? 'დაკოპირდა' : 'ბმულის კოპირება'}</button><a href="/calls" target="_blank" rel="noreferrer">ზარების რიგის გახსნა ↗</a></div>
-    </section>
-    <div className="ac-inline ac-between"><span className="ac-muted">{data ? `განახლდა: ${adminTime(data.generatedAt)}` : 'მონაცემების ჩატვირთვა'}</span><button type="button" disabled={busy} onClick={() => void reload()}>განახლება</button></div>
-    {error && <p className="ac-feedback ac-error" role="alert">{error}</p>}
+  const stats = data?.stats;
+  const enabledCount = data?.operators.filter(operator => operator.enabled).length ?? 0;
+
+  return <div className="admin-calls" aria-busy={busy}>
+    <div className="ac-topbar">
+      <p className="ac-link-line">
+        <span>ოპერატორების გვერდი:</span>
+        <a href="/calls" target="_blank" rel="noreferrer">{url.replace(/^https?:\/\//, '')} ↗</a>
+        <button type="button" className="ac-link" onClick={() => void copy(url, 'link')}>{copied === 'link' ? 'დაკოპირდა' : 'ბმულის კოპირება'}</button>
+      </p>
+      <p className="ac-refresh">
+        <span className="ac-muted">{data ? `განახლდა ${adminTime(data.generatedAt)}` : 'იტვირთება…'}</span>
+        <button type="button" disabled={busy} onClick={() => void reload()}>განახლება</button>
+      </p>
+    </div>
+    {error && <p className="ac-error" role="alert">{error}</p>}
     <output className="ac-live">{message}</output>
-    {data && <>
-      <dl className="ac-stats">
-        <div><dt>დასარეკები</dt><dd>{data.stats.new}</dd><small>ტელეფონით</small></div>
-        <div><dt>მუშაობაში</dt><dd>{data.stats.working}</dd></div>
-        <div><dt>გადასარეკები დღეს / ხვალ</dt><dd>{data.stats.today}</dd><small>ხვალ: {data.stats.tomorrow}</small>{data.stats.overdue > 0 && <span className="ac-badge ac-danger">ვადაგადაცილებული: {data.stats.overdue}</span>}</div>
-        <div><dt>დაფიქსირებული ზარები დღეს</dt><dd>{data.stats.callsToday}</dd><small>უპასუხა {data.stats.answeredToday} · დაინტერესდა {data.stats.interestedToday}</small></div>
-        <div><dt>გაუგზავნელი ელფოსტები</dt><dd>{data.stats.emailsUnsent}</dd></div>
-        <div><dt>შეკვეთა</dt><dd>{data.stats.won}</dd></div>
-      </dl>
-      <div className="ac-tabs" aria-label="მართვის განყოფილებები">{([['operators', 'ოპერატორები'], ['leads', 'ლიდები და გადანაწილება'], ['settings', 'პარამეტრები და ისტორია'], ['emails', 'ელფოსტები და ექსპორტი']] as const).map(([value, label]) => <button type="button" key={value} aria-pressed={tab === value} onClick={() => { if (value !== tab) { setEmailsData(null); setEmailError(''); setCopied(''); setTab(value); } }}>{label}</button>)}</div>
-      <section hidden={tab !== 'operators'} className="ac-stack" aria-label="ოპერატორები">
-        <section className="ac-card ac-stack" aria-label="თანამშრომლების დღის შეჯამება">
-          <h2>თანამშრომლების დღის შეჯამება</h2>
-          <p className="ac-muted">მაჩვენებლები ეფუძნება თანამშრომლის მიერ სისტემაში დაფიქსირებულ ზარებს.</p>
-          <div className="ac-operator-summary">{data.operatorStats.map(operator => <article className="ac-summary-card" key={operator.id}>
-            <h3>{operator.displayName}</h3>
-            <dl className="ac-summary-values">
-              <div><dt>მიმაგრებული</dt><dd>{operator.assigned}</dd></div>
-              <div><dt>დაფიქსირებული ზარი დღეს</dt><dd>{operator.callsToday}</dd></div>
-              <div><dt>უპასუხა</dt><dd>{operator.answeredToday}</dd></div>
-              <div><dt>დაინტერესდა</dt><dd>{operator.interestedToday}</dd></div>
-              <div><dt>შეთანხმდა</dt><dd>{operator.wonToday}</dd></div>
-              <div><dt>გადასარეკი დღეს</dt><dd>{operator.callbacksDue}</dd></div>
-            </dl>
-            <p className="ac-muted">ბოლო აქტივობა: {operator.lastActivityAt ? adminTime(operator.lastActivityAt) : '—'}</p>
-          </article>)}</div>
-        </section>
-        <form className="ac-card ac-stack" onSubmit={event => void create(event)}>
-          <h2>ოპერატორის დამატება</h2><div className="ac-fields">
-            <label>სახელი და გვარი<input name="displayName" required minLength={2} maxLength={80} autoComplete="off" /></label>
-            <label>მომხმარებლის სახელი<input name="username" required minLength={3} maxLength={64} pattern={'[a-z0-9][a-z0-9._\\-]*'} autoCapitalize="none" autoComplete="off" spellCheck={false} /><small>ლათინური პატარა ასოები, ციფრები, ., _, -; დაიწყეთ ასოთი ან ციფრით, მინიმუმ 3 სიმბოლო</small></label>
-            <label>როლი<select name="role"><Roles /></select></label>
-          </div><div><button type="submit" disabled={busy}>ოპერატორის დამატება</button></div>
-        </form>
-        {credentials && <section className="ac-card ac-credentials ac-stack" aria-label="ერთჯერადი წვდომის მონაცემები">
-          <h2>ერთჯერადი წვდომის მონაცემები</h2><p>მომხმარებელი: <code>{credentials.username}</code></p><p>დროებითი პაროლი: <code>{credentials.password}</code></p><p className="ac-url">{url}</p>
-          <p>პაროლი მხოლოდ ამ ბარათში ჩანს. პირველ შესვლაზე ოპერატორმა აუცილებლად უნდა შეცვალოს იგი.</p>
-          <div className="ac-inline"><button type="button" onClick={() => void copy(`მომხმარებელი: ${credentials.username}\nდროებითი პაროლი: ${credentials.password}\nბმული: ${url}`, 'credentials')}>{copied === 'credentials' ? 'დაკოპირდა' : 'მონაცემების კოპირება'}</button><button type="button" onClick={() => setCredentials(null)}>დახურვა</button></div>
-        </section>}
-        {!data.operators.length && <p className="ac-muted">ოპერატორები ჯერ არ დამატებულა.</p>}
-        {data.operators.map(operator => <OperatorRow key={`${operator.id}:${operator.version}`} operator={operator} stats={data.operatorStats.find(item => item.id === operator.id)} busy={busy} mutate={mutate} />)}
+    {stats && data && <>
+      <section className="ac-kpis" aria-label="დღის მაჩვენებლები">
+        <button type="button" onClick={() => openTab('operators')}>
+          <span>ზარი დღეს</span><strong>{stats.callsToday}</strong>
+          <small>უპასუხა {stats.answeredToday} · დაინტერესდა {stats.interestedToday}</small>
+        </button>
+        <button type="button" onClick={() => showLeads({ status: 'today' })}>
+          <span>გადასარეკი დღეს</span><strong>{stats.today}</strong>
+          {stats.overdue > 0 ? <small className="ac-alert">ვადაგასული: {stats.overdue}</small> : <small>ხვალ: {stats.tomorrow}</small>}
+        </button>
+        <button type="button" onClick={() => showLeads({ status: 'new' })}>
+          <span>დასარეკი</span><strong>{stats.new}</strong><small>ახალი, ტელეფონით</small>
+        </button>
+        <button type="button" onClick={() => showLeads({ status: 'working' })}>
+          <span>მუშაობაში</span><strong>{stats.working}</strong><small>ოპერატორებზე</small>
+        </button>
+        <button type="button" onClick={() => showLeads({ status: 'won' })}>
+          <span>დათანხმდა</span><strong>{stats.won}</strong><small>სულ</small>
+        </button>
+        <button type="button" onClick={() => openTab('emails')}>
+          <span>წერილი</span><strong>{stats.emailsUnsent}</strong><small>გასაგზავნი</small>
+        </button>
       </section>
-      <section hidden={tab !== 'leads'} className="ac-stack" aria-label="ლიდები და გადანაწილება">
-        <h2>სრული ბაზა</h2>
-        <div className="ac-fields ac-filters"><label>განმთავსებელი, ნომერი, ელფოსტა, საკონტაქტო პირი<input type="search" value={search} onChange={event => setSearch(event.target.value)} /></label>
-          <label>არხი<select value={channel} onChange={event => setChannel(event.target.value)}><Options values={{ all: 'ყველა', phone: 'ტელეფონით', email_only: 'მხოლოდ ელფოსტით', none: 'უკონტაქტო' }} /></select></label>
-          <label>ტიპი<select value={entity} onChange={event => setEntity(event.target.value)}><Options values={{ all: 'ყველა', ...entityNames }} /></select></label>
-          <label>გამოქვეყნების თარიღი<select value={date} onChange={event => setDate(event.target.value as CallDateFilter)}><Options values={dates} /></select></label>
-          <label>წყარო<select value={source} onChange={event => setSource(event.target.value)}><Options values={sourceOptions} /></select></label>
-          <label>Excel სიცხე / პრესეტი<select value={heat} onChange={event => setHeat(event.target.value)}><Options values={{ all: 'ყველა', quick_sme: 'სწრაფი SME', warm_cv: 'თბილი და CV', ...Object.fromEntries(Object.entries(tiers).filter(([key]) => key !== 'all')) }} /></select></label>
-          <label>სამუშაო სტატუსი<select value={status} onChange={event => setStatus(event.target.value)}><option value="all">ყველა</option><option value="new">დასარეკები</option><option value="working">მუშაობაში</option><option value="today">დღეს გადასარეკი</option><option value="tomorrow">ხვალ გადასარეკი</option><option value="closed">დასრულებული</option><option value="won">შეკვეთა / დათანხმდა</option></select></label>
-          <label>ოპერატორი<select value={owner} onChange={event => setOwner(event.target.value)}><option value="all">ყველა</option><option value="free">თავისუფალი</option><option value="admin">ადმინი</option>{data.operators.map(operator => <option key={operator.id} value={operator.id}>{operator.displayName}{!operator.enabled ? ' (გათიშულია)' : ''}</option>)}</select></label>
+
+      <nav className="ac-tabs" aria-label="განყოფილებები">{tabNames.map(([value, label]) => <button type="button" key={value} aria-pressed={tab === value} onClick={() => openTab(value)}>{label}</button>)}</nav>
+
+      <section hidden={tab !== 'operators'} className="ac-stack" aria-label="გუნდი">
+        {credentials && <section className="ac-credentials" aria-label="შესვლის მონაცემები">
+          <h2>შესვლის მონაცემები: {credentials.username}</h2>
+          <dl>
+            <div><dt>მომხმარებელი</dt><dd><code>{credentials.username}</code></dd></div>
+            <div><dt>დროებითი პაროლი</dt><dd><code>{credentials.password}</code></dd></div>
+            <div><dt>ბმული</dt><dd><code>{url}</code></dd></div>
+          </dl>
+          <p>პაროლი მხოლოდ ახლა ჩანს. პირველივე შესვლისას ოპერატორი მას შეცვლის.</p>
+          <div className="ac-row-buttons">
+            <button type="button" className="ac-primary" onClick={() => void copy(`მომხმარებელი: ${credentials.username}\nდროებითი პაროლი: ${credentials.password}\nბმული: ${url}`, 'credentials')}>{copied === 'credentials' ? 'დაკოპირდა' : 'კოპირება'}</button>
+            <button type="button" onClick={() => setCredentials(null)}>დახურვა</button>
+          </div>
+        </section>}
+        <section className="ac-card ac-team">
+          <header className="ac-section-head">
+            <h2>გუნდი <span className="ac-muted">{enabledCount} აქტიური{data.operators.length > enabledCount ? `, ${data.operators.length - enabledCount} გათიშული` : ''}</span></h2>
+            {!adding && <button type="button" className="ac-primary" onClick={() => setAdding(true)}>ოპერატორის დამატება</button>}
+          </header>
+          {adding && <form className="ac-add" onSubmit={event => void create(event)}>
+            <Field label="სახელი და გვარი"><input name="displayName" required minLength={2} maxLength={80} autoComplete="off" /></Field>
+            <label className="ac-field">
+              <span>შესვლის სახელი</span>
+              <input name="username" required minLength={3} maxLength={64} pattern={'[a-z0-9][a-z0-9._\\-]*'} title="ლათინური პატარა ასოები და ციფრები; შეიძლება . _ - (მინიმუმ 3 სიმბოლო)" autoCapitalize="none" autoComplete="off" spellCheck={false} placeholder="მაგ.: nino" />
+              <small>ლათინური პატარა ასოები და ციფრები, მინიმუმ 3</small>
+            </label>
+            <Field label="როლი"><select name="role"><Roles /></select></Field>
+            <div className="ac-add-actions">
+              <button type="submit" className="ac-primary" disabled={busy}>დამატება</button>
+              <button type="button" onClick={() => setAdding(false)}>გაუქმება</button>
+            </div>
+          </form>}
+          {data.operators.length
+            ? <table className="ac-table">
+              <thead><tr><th scope="col">ოპერატორი</th>{columns.map(column => <th scope="col" key={column}>{column}</th>)}<th scope="col"><span className="ac-sr">მოქმედება</span></th></tr></thead>
+              <tbody>{data.operators.map(operator => <OperatorRow
+                key={`${operator.id}:${operator.version}`}
+                operator={operator}
+                stats={data.operatorStats.find(item => item.id === operator.id)}
+                open={editing === operator.id}
+                onToggle={() => setEditing(editing === operator.id ? null : operator.id)}
+                onDone={() => setEditing(null)}
+                onCompanies={() => showLeads({ owner: operator.id })}
+                busy={busy}
+                mutate={mutate}
+              />)}</tbody>
+            </table>
+            : <p className="ac-muted">ოპერატორი ჯერ არ დამატებულა.</p>}
+          <p className="ac-muted ac-foot">რიცხვები ითვლის მხოლოდ იმ ზარებს, რომლებიც ოპერატორმა სისტემაში ჩაწერა.</p>
+        </section>
+      </section>
+
+      <section hidden={tab !== 'leads'} className="ac-stack" aria-label="კომპანიები">
+        <div className="ac-filters">
+          <Field label="ძებნა" wide><input type="search" placeholder="კომპანია, ნომერი, ელფოსტა ან საკონტაქტო პირი" value={search} onChange={event => setSearch(event.target.value)} /></Field>
+          <Field label="მდგომარეობა"><select value={status} onChange={event => setStatus(event.target.value)}><Options values={statusNames} /></select></Field>
+          <Field label="ოპერატორი"><select value={owner} onChange={event => setOwner(event.target.value)}><option value="all">ყველა</option><option value="free">თავისუფალი</option><option value="admin">ადმინი</option>{data.operators.map(operator => <option key={operator.id} value={operator.id}>{operator.displayName}{!operator.enabled ? ' (გათიშულია)' : ''}</option>)}</select></Field>
         </div>
-        {activeLeadFilters > 0 && <button className="ac-clear-filters" type="button" onClick={() => { setSearch(''); setStatus('all'); setOwner('all'); setChannel('all'); setEntity('all'); setDate('all'); setSource('all'); setHeat('all'); }}>ფილტრების გასუფთავება ({activeLeadFilters})</button>}
-        <p className="ac-muted">ნაპოვნია: {leads.length}</p>
-        {!leads.length && <p>არჩეული ფილტრებით ლიდები ვერ მოიძებნა.</p>}
-        {leads.slice(safePage * PAGE_SIZE, (safePage + 1) * PAGE_SIZE).map(lead => <LeadRow key={`${lead.employerKey}:${lead.work?.version ?? 0}`} lead={lead} operators={data.operators} busy={busy} mutate={mutate} />)}
+        <details className="ac-more" open={moreLeadFilters > 0 || undefined}>
+          <summary>სხვა ფილტრები{moreLeadFilters > 0 && <b>{moreLeadFilters}</b>}</summary>
+          <div className="ac-filters">
+            <Field label="კონტაქტი"><select value={channel} onChange={event => setChannel(event.target.value)}><Options values={channelNames} /></select></Field>
+            <Field label="ტიპი"><select value={entity} onChange={event => setEntity(event.target.value)}><Options values={{ all: 'ყველა', ...entityNames }} /></select></Field>
+            <Field label="გამოქვეყნდა"><select value={date} onChange={event => setDate(event.target.value as CallDateFilter)}><Options values={dates} /></select></Field>
+            <Field label="წყარო"><select value={source} onChange={event => setSource(event.target.value)}><Options values={sourceOptions} /></select></Field>
+            <Field label="პრიორიტეტი"><select value={heat} onChange={event => setHeat(event.target.value)}><Options values={{ all: 'ყველა', quick_sme: 'მცირე ბიზნესი, მობილურით', warm_cv: 'CV უკვე მიიღეს', ...Object.fromEntries(Object.entries(tiers).filter(([key]) => key !== 'all')) }} /></select></Field>
+          </div>
+        </details>
+        <div className="ac-count-line">
+          <span>ნაპოვნია: <strong>{leads.length}</strong></span>
+          {activeLeadFilters > 0 && <button type="button" className="ac-link" onClick={clearLeadFilters}>ფილტრების მოხსნა ({activeLeadFilters})</button>}
+        </div>
+        {!leads.length && <p className="ac-empty">ამ ფილტრებით კომპანია ვერ მოიძებნა.</p>}
+        {leads.length > 0 && <div className="ac-card ac-list">{leads.slice(safePage * PAGE_SIZE, (safePage + 1) * PAGE_SIZE).map(lead => <LeadRow key={`${lead.employerKey}:${lead.work?.version ?? 0}`} lead={lead} operators={data.operators} busy={busy} mutate={mutate} />)}</div>}
         <Pagination total={leads.length} page={safePage} onPage={setPage} />
       </section>
-      {tab === 'emails' && <section className="ac-stack" aria-label="ელფოსტები და ექსპორტი" aria-busy={!emailsData && !emailError}>
-        <div className="ac-inline" aria-label="ელფოსტების სეგმენტები">
+
+      {tab === 'emails' && <section className="ac-stack" aria-label="წერილები" aria-busy={!emailsData && !emailError}>
+        <div className="ac-segments" aria-label="ვის მივწეროთ">
           {CALL_EMAIL_SEGMENTS.map(segment => <button type="button" key={segment} aria-pressed={emailSegment === segment} onClick={() => {
             if (segment !== emailSegment) { setEmailSegment(segment); setEmailsData(null); setEmailError(''); setCopied(''); }
-          }}>{emailSegmentNames[segment]} ({emailsData?.counts[segment] ?? '…'})</button>)}
+          }}>{emailSegmentNames[segment]} <span>{emailsData?.counts[segment] ?? '…'}</span></button>)}
         </div>
-        <div className="ac-fields ac-filters">
-          <label>გამოქვეყნების თარიღი<select value={emailFilters.dateFilter} onChange={event => changeEmailFilter('dateFilter', event.target.value)}><Options values={dates} /></select></label>
-          <label>წყარო<select value={emailFilters.source} onChange={event => changeEmailFilter('source', event.target.value)}><Options values={sourceOptions} /></select></label>
-          <label>ტიპი<select value={emailFilters.entityType} onChange={event => changeEmailFilter('entityType', event.target.value)}><Options values={{ all: 'ყველა', ...entityNames }} /></select></label>
-          <label>სიცხე<select value={emailFilters.tier} onChange={event => changeEmailFilter('tier', event.target.value)}><Options values={tiers} /></select></label>
-          <label>გაგზავნის სტატუსი<select value={emailFilters.emailStatus} onChange={event => changeEmailFilter('emailStatus', event.target.value)}><Options values={{ unsent: 'გაუგზავნელი', sent: 'გაგზავნილი', all: 'ყველა' }} /></select></label>
+        <div className="ac-filters">
+          <Field label="ძებნა" wide><input type="search" placeholder="კომპანია, ელფოსტა ან საკონტაქტო პირი" value={emailSearch} onChange={event => { setEmailSearch(event.target.value); setCopied(''); }} /></Field>
+          <Field label="წერილი"><select value={emailFilters.emailStatus} onChange={event => changeEmailFilter('emailStatus', event.target.value)}><Options values={{ unsent: 'ჯერ არ გაგზავნილა', sent: 'გაგზავნილია', all: 'ყველა' }} /></select></Field>
         </div>
-        {activeEmailFilters > 0 && <button className="ac-clear-filters" type="button" onClick={() => { setEmailSearch(''); setEmailSegment('all_eligible'); setEmailFilters({ source: 'all', dateFilter: 'all', entityType: 'all', tier: 'all', emailStatus: 'unsent' }); setEmailReload(value => value + 1); setEmailsData(null); setEmailError(''); setCopied(''); }}>ფილტრების გასუფთავება ({activeEmailFilters})</button>}
-        {emailError && <p className="ac-feedback ac-error" role="alert">{emailError}</p>}
-        {!emailsData && !emailError && <output>ელფოსტები იტვირთება…</output>}
-        {emailsData && <p className="ac-muted">ავტომატურად გამორიცხულია „აღარ დავუკავშირდეთ“ და „უარი“ ({emailsData.excludedDncOrRejected}), ასევე დაბლოკილი/ამოღებული კომპანიები ({emailsData.excludedSuppressed}); ელფოსტები დედუპლიცირებულია.</p>}
-        <div className="ac-inline ac-email-actions">
-          <label className="ac-grow">კომპანია, ელფოსტა ან კონტაქტი<input type="search" value={emailSearch} onChange={event => { setEmailSearch(event.target.value); setCopied(''); }} /></label>
-          {emailRows.length > 0
-            ? <a className="ac-btn-primary" href={`/api/admin/calls/emails?${emailCsvParams}`} download>CSV ჩამოტვირთვა ({emailRows.length})</a>
-            : <button className="ac-btn-primary" type="button" disabled>CSV ჩამოტვირთვა (0)</button>}
-          <button type="button" disabled={!emailRows.length} onClick={() => void copy([...new Set(emailRows.map(row => row.email.trim().toLowerCase()))].join('\n'), 'emails')}>ელფოსტების კოპირება</button>
-          <output className="ac-live">{copied === 'emails' ? 'დაკოპირდა' : ''}</output>
-        </div>
-        <p className="ac-muted">CSV შეიცავს სრულ გაფილტრულ სიას (სეგმენტი, ფილტრები და ძებნა); სისტემა წერილებს ავტომატურად არ აგზავნის.</p>
-        <button type="button" disabled={busy || !unsentKeys.length} onClick={() => void markEmails(unsentKeys, true)}>გაფილტრული გაუგზავნელების აღრიცხვა — შეთავაზება გაგზავნილია ({unsentKeys.length})</button>
-        {emailsData && <output>ნაპოვნია: {emailRows.length}</output>}
-        {emailsData && !emailRows.length && <p>არჩეული ფილტრებით ელფოსტები ვერ მოიძებნა.</p>}
-        <ul className="ac-email-list">{emailRows.slice(safeEmailPage * PAGE_SIZE, (safeEmailPage + 1) * PAGE_SIZE).map(row => <li className="ac-card ac-email-row" key={row.email}>
-          <div className="ac-stack">
-            <div className="ac-inline"><span className={`ac-badge ${tierClass(row.tier)}`}>{row.tier}</span><span className="ac-badge ac-violet">{entityNames[row.entityType]}</span></div>
-            <span className={`ac-badge ${row.emailOutreachSentAt ? 'ac-success' : ''}`}>{row.emailOutreachSentAt ? `გაგზავნილია · ${adminTime(row.emailOutreachSentAt)} · ${row.emailOutreachSentBy}` : 'გაუგზავნელი'}</span>
-            <strong className="ac-email-address">{row.email}</strong><p>{row.company}</p></div>
-          <div className="ac-lead-meta ac-muted">
-            {(row.contactName || row.contactRole) && <p>საკონტაქტო: {[row.contactName, row.contactRole].filter(Boolean).join(' · ')}</p>}
-            {row.outcome && <p>შედეგი: {row.outcome}</p>}
-            <p>გამოქვეყნდა: {row.latestDatePosted ? adminDate(row.latestDatePosted) : '—'}</p>
-            <p>აქტიური ვაკანსიები: {row.activeJobsCount}</p>
-            {row.sources.length > 0 && <p>წყარო: {row.sources.join(', ')}</p>}
-            {row.sentCvs > 0 && <p>CV: {row.sentCvs}</p>}
+        <details className="ac-more" open={moreEmailFilters > 0 || undefined}>
+          <summary>სხვა ფილტრები{moreEmailFilters > 0 && <b>{moreEmailFilters}</b>}</summary>
+          <div className="ac-filters">
+            <Field label="გამოქვეყნდა"><select value={emailFilters.dateFilter} onChange={event => changeEmailFilter('dateFilter', event.target.value)}><Options values={dates} /></select></Field>
+            <Field label="წყარო"><select value={emailFilters.source} onChange={event => changeEmailFilter('source', event.target.value)}><Options values={sourceOptions} /></select></Field>
+            <Field label="ტიპი"><select value={emailFilters.entityType} onChange={event => changeEmailFilter('entityType', event.target.value)}><Options values={{ all: 'ყველა', ...entityNames }} /></select></Field>
+            <Field label="პრიორიტეტი"><select value={emailFilters.tier} onChange={event => changeEmailFilter('tier', event.target.value)}><Options values={tiers} /></select></Field>
           </div>
-            <button type="button" disabled={busy} aria-label={`${row.company}: ${row.emailOutreachSentAt ? 'გაგზავნის მონიშვნის მოხსნა' : 'შეთავაზება გაგზავნილია'}`} onClick={() => void markEmails([row.employerKey], !row.emailOutreachSentAt)}>{row.emailOutreachSentAt ? 'მოხსნა' : 'გაგზავნილია'}</button>
-        </li>)}</ul>
+        </details>
+        <div className="ac-count-line">
+          <span>{emailsData ? <>ნაპოვნია: <strong>{emailRows.length}</strong></> : !emailError && 'იტვირთება…'}</span>
+          {activeEmailFilters > 0 && <button type="button" className="ac-link" onClick={() => { setEmailSearch(''); setEmailSegment('all_eligible'); setEmailFilters({ source: 'all', dateFilter: 'all', entityType: 'all', tier: 'all', emailStatus: 'unsent' }); setEmailReload(value => value + 1); setEmailsData(null); setEmailError(''); setCopied(''); }}>ფილტრების მოხსნა ({activeEmailFilters})</button>}
+          <span className="ac-count-actions">
+            {emailRows.length > 0
+              ? <a className="ac-button" href={`/api/admin/calls/emails?${emailCsvParams}`} download>CSV ფაილი</a>
+              : <button type="button" disabled>CSV ფაილი</button>}
+            <button type="button" disabled={!emailRows.length} onClick={() => void copy([...new Set(emailRows.map(row => row.email.trim().toLowerCase()))].join('\n'), 'emails')}>{copied === 'emails' ? 'დაკოპირდა' : 'მისამართების კოპირება'}</button>
+            <button type="button" className="ac-primary" disabled={busy || !unsentKeys.length} onClick={() => {
+              if (window.confirm(`მოვნიშნოთ, რომ წერილი გაეგზავნა ${unsentKeys.length} კომპანიას?\n\nსისტემა წერილს თვითონ არ აგზავნის: ეს მხოლოდ აღრიცხავს, რომ თქვენ უკვე გაგზავნეთ.`))
+                void markEmails(unsentKeys, true);
+            }}>ყველა გაგზავნილად ({unsentKeys.length})</button>
+          </span>
+        </div>
+        {emailError && <p className="ac-error" role="alert">{emailError}</p>}
+        {emailsData && <p className="ac-muted">სიაში არ შედის „აღარ დაურეკოთ“ და „უარი“ ({emailsData.excludedDncOrRejected}), დაბლოკილი ან წაშლილი კომპანიები ({emailsData.excludedSuppressed}). ერთი მისამართი ერთხელ ჩანს. CSV-ში მოხვდება ზუსტად ეს სია.</p>}
+        {emailsData && !emailRows.length && <p className="ac-empty">ამ ფილტრებით წერილის ადრესატი ვერ მოიძებნა.</p>}
+        {emailRows.length > 0 && <ul className="ac-card ac-list ac-mails">{emailRows.slice(safeEmailPage * PAGE_SIZE, (safeEmailPage + 1) * PAGE_SIZE).map(row => <li key={row.email}>
+          <div className="ac-mail-who">
+            <strong className="ac-email-address">{row.email}</strong>
+            <span>{row.company}{(row.contactName || row.contactRole) && ` · ${[row.contactName, row.contactRole].filter(Boolean).join(', ')}`}</span>
+          </div>
+          <p className="ac-muted">
+            {[`${tierName(row.tier)}`, row.entityType !== 'company' ? entityNames[row.entityType] : null, row.outcome ? outcomeName(row.outcome) : null, `${row.activeJobsCount} აქტიური ვაკანსია`, row.sentCvs > 0 ? `CV: ${row.sentCvs}` : null, `გამოქვეყნდა: ${row.latestDatePosted ? adminDate(row.latestDatePosted) : '—'}`, row.sources.length ? row.sources.join(', ') : null].filter(Boolean).join(' · ')}
+          </p>
+          <div className="ac-mail-state">
+            <span>{row.emailOutreachSentAt ? `გაიგზავნა ${adminTime(row.emailOutreachSentAt)}${row.emailOutreachSentBy ? `, ${row.emailOutreachSentBy}` : ''}` : 'არ გაგზავნილა'}</span>
+            <button type="button" disabled={busy} aria-label={`${row.company}: ${row.emailOutreachSentAt ? 'მონიშვნის მოხსნა' : 'მონიშვნა, რომ გაიგზავნა'}`} onClick={() => void markEmails([row.employerKey], !row.emailOutreachSentAt)}>{row.emailOutreachSentAt ? 'მოხსნა' : 'გაიგზავნა'}</button>
+          </div>
+        </li>)}</ul>}
         <Pagination total={emailRows.length} page={safeEmailPage} onPage={setEmailPage} />
       </section>}
-      <section hidden={tab !== 'settings'} className="ac-stack" aria-label="პარამეტრები და ისტორია">
-        <Settings key={data.settings.version} settings={data.settings} busy={busy} mutate={mutate} />
+
+      <section hidden={tab !== 'settings'} className="ac-settings" aria-label="ისტორია და პარამეტრები">
         <section className="ac-card ac-stack"><h2>ბოლო მოქმედებები</h2><Events events={data.recentEvents} /></section>
+        <Settings key={data.settings.version} settings={data.settings} busy={busy} mutate={mutate} />
       </section>
     </>}
   </div>;

@@ -14,7 +14,7 @@ export const metadata: Metadata = {
 export default async function CallsPage() {
   if (!(await isAdmin())) return <Login />;
   return (
-    <AdminWorkspace active="calls" title="ზარების რიგი" description="საერთო სამუშაო ბმული, ოპერატორების ანგარიშები და ლიდების გადანაწილება.">
+    <AdminWorkspace active="calls" title="ზარების რიგი" description="დღის ზარები, ოპერატორები და კომპანიების გადანაწილება.">
       <AdminCalls />
     </AdminWorkspace>
   );

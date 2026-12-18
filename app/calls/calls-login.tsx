@@ -5,6 +5,12 @@ import { ShieldCheck } from 'lucide-react';
 import { Brand } from '../brand';
 import type { CallActor } from '@/lib/call-center';
 
+/** A failed connection or a broken answer reads in Georgian, never as the browser's English text. */
+export function errorText(error: unknown) {
+  if (error instanceof TypeError) return 'სერვერთან კავშირი ვერ დამყარდა. შეამოწმეთ ინტერნეტი და სცადეთ ხელახლა.';
+  if (error instanceof SyntaxError) return 'სერვერმა პასუხი ვერ დააბრუნა. სცადეთ ხელახლა.';
+  return (error as Error)?.message || 'მოქმედება ვერ შესრულდა. სცადეთ ხელახლა.';
+}
 export async function callRequest<T>(url: string, body?: unknown, method = 'POST'): Promise<T> {
   const response = await fetch(url, {
     method, cache: 'no-store',
@@ -30,11 +36,11 @@ export function CallsLogin() {
     try {
       await callRequest('/api/calls/session', { username: values.get('username'), password: values.get('password') });
       window.location.reload();
-    } catch (error) { setError((error as Error).message); }
+    } catch (error) { setError(errorText(error)); }
     finally { lock.current = false; setBusy(false); }
   }
   return <main className="calls-page calls-auth"><Brand /><form method="post" className="calls-auth-card" onSubmit={submit}>
-    <ShieldCheck aria-hidden="true" /><h1>ზარების რიგი</h1><p>შედით თქვენი მომხმარებლის სახელითა და პაროლით.</p>
+    <ShieldCheck aria-hidden="true" /><h1>ქოლცენტრი</h1><p>შედით თქვენი მომხმარებლის სახელითა და პაროლით.</p>
     <label>მომხმარებლის სახელი<input name="username" autoComplete="username" required maxLength={64} autoCapitalize="none" spellCheck={false} /></label>
     <label>პაროლი<input name="password" type="password" autoComplete="current-password" required maxLength={128} /></label>
     {error && <p className="calls-alert" role="alert">{error}</p>}
@@ -54,7 +60,7 @@ export function CallsPasswordForm({ actor, onDone }: { actor: CallActor; onDone?
     try {
       await callRequest('/api/calls/password', { currentPassword: values.get('currentPassword') || '', nextPassword: values.get('nextPassword') });
       if (onDone) onDone(); else window.location.reload();
-    } catch (error) { setError((error as Error).message); }
+    } catch (error) { setError(errorText(error)); }
     finally { lock.current = false; setBusy(false); }
   }
   return <form method="post" className="calls-password-form" onSubmit={submit}>
@@ -73,6 +79,6 @@ export function CallsPasswordGate({ actor }: { actor: CallActor }) {
     <h1>შეცვალეთ დროებითი პაროლი</h1><p>{actor.displayName}, მუშაობის დაწყებამდე შექმენით თქვენი პირადი პაროლი.</p>
     <CallsPasswordForm actor={actor} />
     {error && <p role="alert" className="calls-alert">{error}</p>}
-    <button className="ds-btn ds-btn--ghost" onClick={() => void logoutCalls(actor).catch(error => setError(error.message))}>გასვლა</button>
+    <button className="ds-btn ds-btn--ghost" onClick={() => void logoutCalls(actor).catch(error => setError(errorText(error)))}>გასვლა</button>
   </section></main>;
 }
