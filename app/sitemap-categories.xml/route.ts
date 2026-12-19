@@ -15,3 +15,5 @@ export async function GET() {
     'categories',
   )();
 }
+
+export const HEAD = GET;

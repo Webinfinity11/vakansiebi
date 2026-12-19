@@ -10,3 +10,5 @@ export const GET = createSitemapHandler(
   undefined,
   'content',
 );
+
+export const HEAD = GET;

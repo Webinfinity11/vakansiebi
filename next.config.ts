@@ -70,6 +70,23 @@ const config: NextConfig = {
         headers: [{ key: 'X-Robots-Tag', value: 'noindex' }],
       },
       {
+        // Keep generated social preview card endpoints out of web search results
+        // via HTTP header rather than robots.txt Disallow (which caused "Indexed,
+        // though blocked by robots.txt" in Search Console).
+        source: '/vacancies/:id/opengraph-image',
+        headers: [{ key: 'X-Robots-Tag', value: 'noindex' }],
+      },
+      {
+        source: '/vacancies/:id/twitter-image',
+        headers: [{ key: 'X-Robots-Tag', value: 'noindex' }],
+      },
+      {
+        // Prevent *.vercel.app deployment aliases from competing with jobx.ge in search results.
+        source: '/:path*',
+        has: [{ type: 'host', value: '.*\\.vercel\\.app' }],
+        headers: [{ key: 'X-Robots-Tag', value: 'noindex, nofollow' }],
+      },
+      {
         source: '/:path*',
         headers: [
           { key: 'X-Content-Type-Options', value: 'nosniff' },

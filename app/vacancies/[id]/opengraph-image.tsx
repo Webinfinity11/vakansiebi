@@ -132,7 +132,10 @@ export default async function Image({
     {
       ...size,
       // Cache real cards at the CDN; a missing vacancy must recover quickly.
+      // Exclude generated share-card PNGs from web search results via HTTP header
+      // rather than robots.txt so Googlebot can crawl <meta property="og:image"> cleanly.
       headers: {
+        'X-Robots-Tag': 'noindex',
         'Cache-Control': job
           ? 'public, max-age=0, s-maxage=86400, stale-while-revalidate=604800'
           : 'public, max-age=0, s-maxage=300, must-revalidate',

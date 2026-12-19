@@ -13,3 +13,5 @@ export const GET = createSitemapHandler(
   undefined,
   'companies',
 );
+
+export const HEAD = GET;

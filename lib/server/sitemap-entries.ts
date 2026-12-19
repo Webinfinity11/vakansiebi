@@ -54,11 +54,17 @@ export async function vacanciesEntries() {
   return vacancySitemapEntries(vacancies);
 }
 
+const testVacancyTitlePattern =
+  /(?:^|[^ა-ჰa-z0-9])(?:test(?:\s+test)+|ტესტ(?:\s+ტესტ)+)(?:$|[^ა-ჰa-z0-9])/iu;
+
 export function vacancySitemapEntries(vacancies: readonly DatedVacancy[]) {
   return (
     vacancies
-      // Titles with no URL slug have no indexable vacancy page.
-      .filter(({ title }) => vacancySlug(title) !== '')
+      // Titles with no URL slug or repeated test placeholders are excluded from public sitemaps.
+      .filter(
+        ({ title }) =>
+          vacancySlug(title) !== '' && !testVacancyTitlePattern.test(title),
+      )
       .map(({ id, title, lastModified }) => ({
         url: siteUrl + vacancyPath({ id, title }),
         lastModified,

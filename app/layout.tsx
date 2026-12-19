@@ -2,6 +2,8 @@ import { siteUrl, shareImage, homeTitle, homeDescription } from '@/lib/seo';
 import { siteName } from '@/lib/site-brand';
 import type { Metadata, Viewport } from 'next';
 import { Suspense } from 'react';
+import { Analytics } from '@vercel/analytics/next';
+import { SpeedInsights } from '@vercel/speed-insights/next';
 import { SiteTracking } from './site-tracking';
 import './tokens.css';
 import './globals.css';
@@ -80,6 +82,8 @@ export default function RootLayout({
         <Suspense fallback={null}>
           <SiteTracking />
         </Suspense>
+        <Analytics />
+        <SpeedInsights />
       </body>
     </LocaleDocument>
   );

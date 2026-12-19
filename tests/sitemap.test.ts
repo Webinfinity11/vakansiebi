@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
 import { GET as indexGET } from '../app/sitemap.xml/route';
+import { GET as indexV2GET } from '../app/sitemap-v2.xml/route';
 import { GET as vacanciesIndexGET } from '../app/vacancies-sitemap.xml/route';
 import { GET as pagesGET } from '../app/sitemap-pages.xml/route';
 import { GET as categoriesGET } from '../app/sitemap-categories.xml/route';
@@ -22,7 +23,7 @@ import {
   sitemapLeaves,
 } from '../lib/sitemap';
 
-void test('search crawlers skip vacancy images while social previews keep wildcard access', () => {
+void test('search crawlers can read vacancy share image headers so X-Robots-Tag noindex clears blocked index bloat', () => {
   const { rules } = robots();
   assert.ok(Array.isArray(rules));
   const wildcard = rules.find((rule) => rule.userAgent === '*');
@@ -38,10 +39,8 @@ void test('search crawlers skip vacancy images while social previews keep wildca
     assert.ok(group, bot);
     assert.deepEqual(group.allow, wildcard.allow);
     assert.ok(group.allow?.includes('/'));
-    assert.deepEqual(group.disallow, [
-      ...(wildcard.disallow as string[]),
-      ...imagePaths,
-    ]);
+    assert.deepEqual(group.disallow, wildcard.disallow);
+    for (const path of imagePaths) assert.ok(!group.disallow?.includes(path));
   }
   for (const path of imagePaths) assert.ok(!wildcard.disallow?.includes(path));
 });
@@ -54,6 +53,11 @@ void test('vacancy sitemap omits titles with no slug and preserves normal entrie
       { id, title: '🇬🇪', lastModified },
       { id: 'empty', title: '', lastModified },
       { id: 'punctuation', title: '!!!', lastModified },
+      {
+        id: 'test-spam',
+        title: '!!!! TEST TEST TEST რამდენიმეს დამატება',
+        lastModified,
+      },
       { id, title: 'დეველოპერი', lastModified },
     ]),
     [{ url: `https://jobx.ge/vacancies/developeri-${id}`, lastModified }],
@@ -142,7 +146,7 @@ void test('the sitemap indexes list all leaves even when the network and databas
     throw new Error('network unavailable');
   });
   await withoutDatabase(async () => {
-    for (const get of [indexGET, vacanciesIndexGET]) {
+    for (const get of [indexGET, indexV2GET, vacanciesIndexGET]) {
       const response = get();
       assert.equal(response.status, 200);
       assert.equal(

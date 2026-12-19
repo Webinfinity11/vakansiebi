@@ -12,3 +12,5 @@ export const dynamic = 'force-dynamic';
 export function GET() {
   return sitemapIndexResponse(sitemapLeaves(siteUrl));
 }
+
+export const HEAD = GET;

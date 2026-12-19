@@ -37,10 +37,10 @@ import { createHash } from 'node:crypto';
 export function brokenConnection(error: unknown) {
   if (!error || typeof error !== 'object') return false;
   const code = 'code' in error ? String(error.code) : '';
-  if (/^08/.test(code) || /^57P0[123]$/.test(code) || code === '25P03')
+  if (code.startsWith('08') || /^57P0[123]$/.test(code) || code === '25P03')
     return true;
   const message = error instanceof Error ? error.message : '';
-  return /Connection terminated|server conn crashed|ECONNRESET|EPIPE|timeout exceeded when trying to connect|terminating connection|Client has encountered a connection error/i.test(
+  return /Connection terminated|server conn crashed|ECONNRESET|EPIPE|ETIMEDOUT|ECONNREFUSED|ENOTFOUND|ENETUNREACH|timeout exceeded when trying to connect|terminating connection|Client has encountered a connection error/i.test(
     message,
   );
 }
@@ -317,8 +317,11 @@ export function searchPlan(
   options: SearchPlanOptions = {},
 ) {
   const filters = readSearch(params);
-  const interleave = options.interleaveEmployers && !preview && !params.has('ids')
-    && ['', 'new'].includes(params.get('sort') || '');
+  const interleave =
+    options.interleaveEmployers &&
+    !preview &&
+    !params.has('ids') &&
+    ['', 'new'].includes(params.get('sort') || '');
   const snapshot = preview ? 'j.draft' : 'j.published';
   const args: unknown[] = [];
   const bind = (value: unknown) => {

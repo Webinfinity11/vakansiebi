@@ -200,6 +200,79 @@ const townsIn = (city: string) => {
   const found = Object.keys(towns).filter((town) => wordIn(city, town));
   return found.length === 1 ? found : [];
 };
+/* Official Georgian Post (gpost.ge) 4-digit municipal headquarters codes for
+   named cities and municipal centres: a geographic fact of the municipality,
+   never emitted when only a region or country is known. */
+const postalCodes: Record<string, string> = {
+  თბილისი: '0100',
+  აბაშა: '0200',
+  ადიგენი: '0300',
+  ამბროლაური: '0400',
+  ასპინძა: '0500',
+  ახალქალაქი: '0700',
+  ახალციხე: '0800',
+  ახმეტა: '0900',
+  ბაღდათი: '1000',
+  ბოლნისი: '1100',
+  ბორჯომი: '1200',
+  გარდაბანი: '1300',
+  გორი: '1400',
+  გურჯაანი: '1500',
+  დედოფლისწყარო: '1600',
+  დმანისი: '1700',
+  დუშეთი: '1800',
+  ვანი: '1900',
+  ზესტაფონი: '2000',
+  ზუგდიდი: '2100',
+  თელავი: '2200',
+  თეთრიწყარო: '2300',
+  თერჯოლა: '2400',
+  თიანეთი: '2500',
+  კასპი: '2600',
+  ლაგოდეხი: '2700',
+  ლანჩხუთი: '2800',
+  ლენტეხი: '2900',
+  მარნეული: '3000',
+  მარტვილი: '3100',
+  მესტია: '3200',
+  მცხეთა: '3300',
+  ნინოწმინდა: '3400',
+  ოზურგეთი: '3500',
+  ონი: '3600',
+  რუსთავი: '3700',
+  საგარეჯო: '3800',
+  სამტრედია: '3900',
+  საჩხერე: '4000',
+  სენაკი: '4100',
+  სიღნაღი: '4200',
+  ტყიბული: '4300',
+  ფოთი: '4400',
+  ქარელი: '4500',
+  ქუთაისი: '4600',
+  ყაზბეგი: '4700',
+  სტეფანწმინდა: '4700',
+  ყვარელი: '4800',
+  ჩხოროწყუ: '5000',
+  ცაგერი: '5100',
+  წალენჯიხა: '5200',
+  წალკა: '5300',
+  წყალტუბო: '5400',
+  ჭიათურა: '5500',
+  ხარაგაული: '5600',
+  ხაშური: '5700',
+  ხობი: '5800',
+  ხონი: '5900',
+  ბათუმი: '6000',
+  ქედა: '6100',
+  ქობულეთი: '6200',
+  შუახევი: '6300',
+  ხელვაჩაური: '6400',
+  ხულო: '6500',
+};
+const explicitPostalCode = (street: string) =>
+  street.match(/(?:ინდექსი\s*:?\s*|GE-)(\d{4})\b/i)?.[1] ||
+  street.match(/(?:^|[,\s])(01\d{2})(?:$|[,\s])/)?.[1] ||
+  '';
 /* A street address is published only when the posting states one for a single workplace:
    something with a street word or a house number, never a bare city or a region. */
 const streetAddress = (value: string) =>
@@ -209,6 +282,7 @@ const streetAddress = (value: string) =>
     : '';
 const place = (city: string, street = '', region = '') => {
   const addressRegion = regions[city] || towns[city] || region;
+  const postalCode = explicitPostalCode(street) || postalCodes[city] || '';
   return {
     '@type': 'Place',
     address: {
@@ -216,6 +290,7 @@ const place = (city: string, street = '', region = '') => {
       ...(street ? { streetAddress: street } : {}),
       ...(city ? { addressLocality: city } : {}),
       ...(addressRegion ? { addressRegion } : {}),
+      ...(postalCode ? { postalCode } : {}),
       addressCountry: 'GE',
     },
   };
@@ -241,7 +316,7 @@ function employmentOf(job: PublicJob): string {
   // Some sources publish the type only as a labelled fact or description line.
   // Exact values avoid treating past experience or working hours as a contract type.
   const label =
-    /^(?:(?:დასაქმების|სამუშაოს?)\s+ტიპი|განაკვეთი|employment(?:\s+type)?|job\s+type)$/i;
+    /^(?:(?:დასაქმების|სამუშაოს?)\s+ტიპი|(?:სამუშაო\s+)?განაკვეთი|employment(?:\s+type)?|job\s+type)$/i;
   const stated = (job.facts ?? [])
     .filter((fact) => label.test(fact.label.trim()))
     .map((fact) => fact.value);
@@ -259,16 +334,20 @@ function employmentOf(job: PublicJob): string {
       .toLowerCase()
       .trim()
       .replace(/[.;]+$/, '');
-    if (/^(?:სრულ(?:ი)?\s+განაკვეთ(?:ი|ზე)|full[ -]time)$/u.test(normalized))
+    if (
+      /^(?:სრულ(?:ი)?(?:\s+განაკვეთ(?:ი|ზე))?|full[ -]?time)$/u.test(normalized)
+    )
       types.add('FULL_TIME');
     if (
-      /^(?:(?:ნახევარი?|არასრული?|ნაწილობრივი?)\s+განაკვეთ(?:ი|ზე)|part[ -]time)$/u.test(
+      /^(?:(?:ნახევარი?|არასრული?|ნაწილობრივი?)(?:\s+განაკვეთ(?:ი|ზე))?|part[ -]?time)$/u.test(
         normalized,
       )
     )
       types.add('PART_TIME');
-    if (/^(?:სტაჟირება|internship)$/u.test(normalized)) types.add('INTERN');
-    if (/^(?:დროებითი|temporary)$/u.test(normalized)) types.add('TEMPORARY');
+    if (/^(?:სტაჟირება|სტაჟიორი|intern(?:ship)?)$/u.test(normalized))
+      types.add('INTERN');
+    if (/^(?:დროებითი?(?:\s+სამუშაო)?|temporary)$/u.test(normalized))
+      types.add('TEMPORARY');
   }
   return types.size === 1 ? [...types][0] : '';
 }
@@ -311,7 +390,9 @@ export function jobPosting(
      stays alongside it: those are the hybrid roles. */
   const telecommute = remote(job);
   const website = safeExternalUrl(job.companyProfile?.website || '');
-  const logo = isLocalLogoUrl(job.logoUrl) ? siteUrl + job.logoUrl : safeExternalUrl(job.logoUrl || '');
+  const logo = isLocalLogoUrl(job.logoUrl)
+    ? siteUrl + job.logoUrl
+    : safeExternalUrl(job.logoUrl || '');
   const pay = salaryFacts(job.salary || '', job.salaryPeriod || '');
   const employment = employmentOf(job);
   const street = working.length === 1 ? streetAddress(address) : '';
@@ -324,8 +405,13 @@ export function jobPosting(
       .filter(Boolean)
       .map((line) => `<p>${htmlText(line)}</p>`)
       .join(''),
-    ...(job.companyOwned && job.companyProfile?.benefits?.some(benefit => benefit.trim())
-      ? { jobBenefits: job.companyProfile.benefits.filter(benefit => benefit.trim()).join('; ') }
+    ...(job.companyOwned &&
+    job.companyProfile?.benefits?.some((benefit) => benefit.trim())
+      ? {
+          jobBenefits: job.companyProfile.benefits
+            .filter((benefit) => benefit.trim())
+            .join('; '),
+        }
       : {}),
     // The same id the canonical vacancy URL carries, so Google can tell one
     // posting from its copies on other boards.
@@ -366,9 +452,22 @@ export function jobPosting(
         }),
     ...(employment ? { employmentType: employment } : {}),
     ...(() => {
-      const value = job.facts?.find(f => f.label === 'გამოცდილება')?.value ?? '';
-      const months = ({ '1–3 წელი': 12, '3–5 წელი': 36, '5 წელზე მეტი': 60 } as Record<string, number>)[value];
-      return months ? { experienceRequirements: { '@type': 'OccupationalExperienceRequirements', monthsOfExperience: months } } : {};
+      const value =
+        job.facts?.find((f) => f.label === 'გამოცდილება')?.value ?? '';
+      const months = (
+        { '1–3 წელი': 12, '3–5 წელი': 36, '5 წელზე მეტი': 60 } as Record<
+          string,
+          number
+        >
+      )[value];
+      return months
+        ? {
+            experienceRequirements: {
+              '@type': 'OccupationalExperienceRequirements',
+              monthsOfExperience: months,
+            },
+          }
+        : {};
     })(),
     /* Google prints the pay beside a job result when the posting publishes it,
        and thousands here do. Only what the board itself shows is published: one
@@ -428,7 +527,11 @@ export function siteIdentity(locale: 'ka' | 'en' = 'ka') {
       url: siteUrl + '/',
       logo: siteUrl + '/brand/jobx-mark.png',
       sameAs: siteSocialProfiles.map((profile) => profile.url),
-      areaServed: { '@type': 'Country', name: 'Georgia' },
+      areaServed: {
+        '@type': 'Country',
+        name: 'Georgia',
+        sameAs: 'https://www.wikidata.org/wiki/Q230',
+      },
       contactPoint: [
         {
           '@type': 'ContactPoint',
@@ -463,7 +566,9 @@ export function employerPage(employer: {
   offset?: number;
 }) {
   const website = safeExternalUrl(employer.website || '');
-  const logo = isLocalLogoUrl(employer.logoUrl) ? siteUrl + employer.logoUrl : safeExternalUrl(employer.logoUrl || '');
+  const logo = isLocalLogoUrl(employer.logoUrl)
+    ? siteUrl + employer.logoUrl
+    : safeExternalUrl(employer.logoUrl || '');
   const url = siteUrl + employer.path;
   return [
     {

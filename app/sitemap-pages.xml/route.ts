@@ -8,3 +8,5 @@ export const revalidate = 3600;
 export async function GET() {
   return combinedSitemapResponse(pagesEntries());
 }
+
+export const HEAD = GET;

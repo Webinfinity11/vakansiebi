@@ -301,6 +301,15 @@ void test('JobPosting reads an explicit labelled employment type but never infer
     type({ description: 'დასაქმების ტიპი: სრული განაკვეთი' }),
     'FULL_TIME',
   );
+  assert.equal(type({ description: 'განაკვეთი: სრული' }), 'FULL_TIME');
+  assert.equal(
+    type({ description: 'სამუშაო განაკვეთი: ნახევარი' }),
+    'PART_TIME',
+  );
+  assert.equal(
+    type({ facts: [{ label: 'განაკვეთი', value: 'არასრული' }] }),
+    'PART_TIME',
+  );
   assert.equal(
     type({ description: 'განაკვეთი: ნახევარ განაკვეთზე' }),
     'PART_TIME',
@@ -343,6 +352,7 @@ void test('job locations carry the region, a stated street, and the employment t
     '2026-09-14',
   ) as unknown as { jobLocation: Loc[]; employmentType?: string };
   assert.equal(located.jobLocation[0].address.addressRegion, 'აჭარა');
+  assert.equal(located.jobLocation[0].address.postalCode, '6000');
   assert.equal(
     located.jobLocation[0].address.streetAddress,
     'ჭავჭავაძის ქუჩა 28',
@@ -387,17 +397,39 @@ void test('job locations carry the region, a stated street, and the employment t
 });
 
 void test('JobPosting experience uses only recognized lower bounds in months', () => {
-  for (const [value, months] of [['1–3 წელი',12],['3–5 წელი',36],['5 წელზე მეტი',60],['1 წლამდე',undefined],['გამოცდილების გარეშე',undefined],['უცნობი',undefined]] as const) {
-    const result = jobPosting({...job, facts:[{label:'გამოცდილება',value}]}, job.datePosted);
+  for (const [value, months] of [
+    ['1–3 წელი', 12],
+    ['3–5 წელი', 36],
+    ['5 წელზე მეტი', 60],
+    ['1 წლამდე', undefined],
+    ['გამოცდილების გარეშე', undefined],
+    ['უცნობი', undefined],
+  ] as const) {
+    const result = jobPosting(
+      { ...job, facts: [{ label: 'გამოცდილება', value }] },
+      job.datePosted,
+    );
     assert.equal(result?.experienceRequirements?.monthsOfExperience, months);
-    if (months) assert.equal(result?.experienceRequirements?.['@type'],'OccupationalExperienceRequirements');
+    if (months)
+      assert.equal(
+        result?.experienceRequirements?.['@type'],
+        'OccupationalExperienceRequirements',
+      );
   }
 });
 
 void test('jobBenefits is explicit company-owned profile content and leaves identity metadata unchanged', () => {
-  const profile = { website: '', description: '', benefits: ['დაზღვევა', ' ', 'ტრენინგები'], whyUs: 'გუნდური მუშაობა' };
+  const profile = {
+    website: '',
+    description: '',
+    benefits: ['დაზღვევა', ' ', 'ტრენინგები'],
+    whyUs: 'გუნდური მუშაობა',
+  };
   const base = jobPosting(job, '2026-09-14')!;
-  const data = jobPosting({ ...job, companyOwned: true, companyProfile: profile }, '2026-09-14')!;
+  const data = jobPosting(
+    { ...job, companyOwned: true, companyProfile: profile },
+    '2026-09-14',
+  )!;
   assert.equal(data.jobBenefits, 'დაზღვევა; ტრენინგები');
   assert.equal(data.title, base.title);
   assert.equal(data.url, base.url);
@@ -408,5 +440,9 @@ void test('jobBenefits is explicit company-owned profile content and leaves iden
     { companyOwned: true, companyProfile: { ...profile, benefits: [] } },
     { companyOwned: true, companyProfile: { ...profile, benefits: [' '] } },
     { companyOwned: true },
-  ]) assert.equal('jobBenefits' in jobPosting({ ...job, ...patch }, '2026-09-14')!, false);
+  ])
+    assert.equal(
+      'jobBenefits' in jobPosting({ ...job, ...patch }, '2026-09-14')!,
+      false,
+    );
 });

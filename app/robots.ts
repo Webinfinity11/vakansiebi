@@ -39,17 +39,11 @@ export default function robots(): MetadataRoute.Robots {
     rules: [
       { userAgent: '*', ...open },
       { userAgent: aiBots, ...open },
-      // Keep search crawlers focused on vacancy pages. Social preview bots
-      // retain the wildcard rules so shared links can still load their cards.
-      {
-        userAgent: ['Googlebot', 'Bingbot'],
-        ...open,
-        disallow: [
-          ...open.disallow,
-          '/vacancies/*/opengraph-image',
-          '/vacancies/*/twitter-image',
-        ],
-      },
+      // Do not block /vacancies/*/opengraph-image or /twitter-image in robots.txt:
+      // blocking URLs linked in <head> meta tags prevents Googlebot from reading
+      // their X-Robots-Tag: noindex header and produces thousands of "Indexed,
+      // though blocked by robots.txt" entries in Search Console.
+      { userAgent: ['Googlebot', 'Bingbot'], ...open },
     ],
     /* The index first, then every leaf on its own line. A crawler that cannot
        process the index — which is what Search Console reported for days — can

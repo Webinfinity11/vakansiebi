@@ -19,6 +19,14 @@ export function db() {
     pool.on('error', (error) => {
       console.warn('Idle database connection closed:', error.message);
     });
+    // pg's pool 'error' event only covers idle clients. A checked-out client whose TCP socket
+    // drops or hits write ETIMEDOUT (e.g. after a raced cache timeout) emits 'error' directly
+    // on the Client instance — without this listener Node exits with status 129.
+    pool.on('connect', (client) => {
+      client.on('error', (error) => {
+        console.warn('Active database connection error:', error.message);
+      });
+    });
     globalDb.ertadPool = pool;
   }
   return globalDb.ertadPool;
