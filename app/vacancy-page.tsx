@@ -57,7 +57,7 @@ import {
   factAlreadyVisible,
 } from '@/lib/vacancy-presentation';
 import { explicitWorkCity } from '@/lib/work-location';
-import { vacancyLinks } from '@/lib/vacancy-links';
+import { isJobBoardUrl, vacancyLinks } from '@/lib/vacancy-links';
 import { useVacancyActivity } from './use-vacancy-activity';
 import { SimilarVacancies } from './similar-vacancies';
 import { useSiteFeatures } from './site-features';
@@ -359,6 +359,8 @@ export default function VacancyPage({
       Number(wide(a[1])) - Number(wide(b[1])),
   );
   const links = vacancyLinks(job);
+  // A board's copy is not the employer's text; boards are not linked.
+  const employerTextUrl = isJobBoardUrl(job.fullTextUrl) ? '' : job.fullTextUrl;
   const marker = 'სრული ინფორმაცია დამსაქმებლისგან:';
   const split = job.fullTextUrl ? job.description.indexOf(marker) : -1;
   const sourceExcerpt =
@@ -786,15 +788,15 @@ export default function VacancyPage({
           )}
           {/* The source site is not named or linked (owner, 2026-12-21); only
               the employer's own full text and a changed-terms warning remain. */}
-          {(job.fullTextUrl || job.sourceChanged) && (
+          {(employerTextUrl || job.sourceChanged) && (
             <footer
               className="vacancy-source compact-source"
               id="vacancy-source"
               aria-label={ui('განცხადების წყარო')}
             >
-              {job.fullTextUrl && (
+              {employerTextUrl && (
                 <a
-                  href={job.fullTextUrl}
+                  href={employerTextUrl}
                   target="_blank"
                   rel="noopener noreferrer"
                 >
@@ -803,7 +805,7 @@ export default function VacancyPage({
               )}
               {job.sourceChanged && (
                 <span>
-                  {job.fullTextUrl && ' · '}
+                  {employerTextUrl && ' · '}
                   {ui(
                     'წყაროზე პირობები შეიცვალა, გადაამოწმე განაცხადის გაგზავნამდე.',
                   )}
