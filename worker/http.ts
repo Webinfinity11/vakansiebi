@@ -52,6 +52,41 @@ export class SourceHttpError extends Error {
     super(`Source returned HTTP ${status}${diagnostic}`);
   }
 }
+/**
+ * A 404/410 means a removed vacancy only while the board itself still answers. jobs.ge began
+ * answering 410 to every request from this crawler on 2026-12-17, including its own listing,
+ * and each recheck then archived a live vacancy as removed (153 in one run). When the listing
+ * refuses too, the answer is about the crawler, so it is reported under a name that no removal
+ * rule matches; the vacancy keeps its last verified version.
+ */
+export class SourceBlockedError extends SourceHttpError {
+  constructor(
+    public answered: number,
+    public listingStatus: number,
+    diagnostic = '',
+  ) {
+    super(403, diagnostic);
+    this.message = `Source refused the crawler (HTTP ${answered}, listing HTTP ${listingStatus})${diagnostic}`;
+  }
+}
+// One listing check per source every ten minutes, shared by concurrent detail workers.
+const listingChecks = new Map<
+  SourceId,
+  { at: number; status: Promise<number> }
+>();
+async function listingStatus(source: SourceId) {
+  const cached = listingChecks.get(source);
+  if (cached && Date.now() - cached.at < 600000) return cached.status;
+  const status = allowedFetch(source, getSourceConfig(source).list).then(
+    (r) => r.status,
+    () => 0,
+  );
+  listingChecks.set(source, { at: Date.now(), status });
+  return status;
+}
+export function forgetListingChecks() {
+  listingChecks.clear();
+}
 // Source leases serialize each source's run. Keep just its first HTTP diagnostic,
 // including a recovered 403, for source_runs.error; never cache response headers/body.
 const sourceDiagnostics = new Map<SourceId, string>();
@@ -250,6 +285,11 @@ export async function sourceFetch(
       // A JSON route's 404 can mean a stale build ID. Keep the HTML 403 so no
       // caller mistakes a failed fallback for a removed vacancy.
     }
+  }
+  if (result.status === 404 || result.status === 410) {
+    const listing = await listingStatus(source);
+    if (listing < 200 || listing >= 300)
+      throw new SourceBlockedError(result.status, listing, result.diagnostic);
   }
   throw error;
 }

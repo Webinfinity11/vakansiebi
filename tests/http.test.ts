@@ -1,16 +1,20 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
+  forgetListingChecks,
   sourceFetch,
+  SourceBlockedError,
   SourceHttpError,
   hostTurn,
   sourceDelayMs,
 } from '../worker/http';
 
 void test('removed pages retain HTTP status for moderation instead of becoming a parser failure', async (t) => {
+  forgetListingChecks();
+  // The board's own listing still answers, so the 410 is about this vacancy.
   const mock = t.mock.method(globalThis, 'fetch', async (url: URL) => {
-    return new Response('', {
-      status: url.pathname === '/robots.txt' ? 404 : 410,
+    return new Response('<html>listing</html>', {
+      status: url.pathname === '/robots.txt' ? 404 : url.pathname === '/' ? 200 : 410,
     });
   });
   try {
@@ -118,5 +122,57 @@ void test('crawl delay defaults per source and the override never drops below a 
   } finally {
     if (saved === undefined) delete process.env.CRAWL_DELAY_MS;
     else process.env.CRAWL_DELAY_MS = saved;
+  }
+});
+
+void test('a board that refuses its own listing too is blocking the crawler, not removing vacancies', async (t) => {
+  forgetListingChecks();
+  const requested: string[] = [];
+  const mock = t.mock.method(globalThis, 'fetch', async (url: URL) => {
+    requested.push(url.pathname + url.search);
+    return new Response('<html>410 Gone</html>', {
+      status: url.pathname === '/robots.txt' ? 200 : 410,
+    });
+  });
+  try {
+    for (const id of [775501, 775502])
+      await assert.rejects(
+        () => sourceFetch('jobs', `https://jobs.ge/ge/?view=jobs&id=${id}`),
+        (error: unknown) =>
+          error instanceof SourceBlockedError &&
+          error.status !== 404 &&
+          error.status !== 410 &&
+          // The removal rules match these exact texts; a refusal must never look like one.
+          !/^(Source returned HTTP (404|410)|Source vacancy unavailable)$/.test(error.message) &&
+          error.message.startsWith('Source refused the crawler (HTTP 410, listing HTTP 410)'),
+      );
+    // Two refused vacancies, one shared listing check.
+    assert.equal(requested.filter((path) => path === '/ge/ads/').length, 1);
+  } finally {
+    mock.mock.restore();
+    forgetListingChecks();
+  }
+});
+
+void test('a vacancy gone from a board that still answers is reported as removed', async (t) => {
+  forgetListingChecks();
+  const mock = t.mock.method(globalThis, 'fetch', async (url: URL) => {
+    if (url.pathname === '/robots.txt') return new Response('', { status: 404 });
+    return url.pathname === '/ge/ads/'
+      ? new Response('<html>listing</html>', { status: 200 })
+      : new Response('', { status: 410 });
+  });
+  try {
+    await assert.rejects(
+      () => sourceFetch('jobs', 'https://www.jobs.ge/ge/?view=jobs&id=775503'),
+      (error: unknown) =>
+        error instanceof SourceHttpError &&
+        !(error instanceof SourceBlockedError) &&
+        error.status === 410 &&
+        error.message === 'Source returned HTTP 410',
+    );
+  } finally {
+    mock.mock.restore();
+    forgetListingChecks();
   }
 });
