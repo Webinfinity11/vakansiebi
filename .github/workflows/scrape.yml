@@ -74,7 +74,10 @@ jobs:
           # The first listing page still gets priority; robots.txt spacing is unchanged.
           SCRAPE_CRON_MINUTES: '180'
           CRAWL_BATCH_SIZE: '200'
-          SCRAPE_BUDGET_MINUTES: '8'
+          # The ceiling; each source's own budget_minutes is lower (4-8) except jobs.ge. Since
+          # 2026-12-21 every source runs once a day, and jobs.ge's ~100 new vacancies at its
+          # 5-second crawl delay used all of 8 minutes, leaving its daily removal walk unfinished.
+          SCRAPE_BUDGET_MINUTES: '15'
           DETAIL_CONCURRENCY: '3'
           DISCOVERY_PAGE_BUDGET: '60'
 
