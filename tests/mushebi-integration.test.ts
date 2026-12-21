@@ -8,7 +8,7 @@ import { db } from '../lib/server/db';
 import { runSource } from '../worker/run';
 
 void test(
-  'Mushebi imports once, refreshes daily pay, removes missing roles and preserves editor changes',
+  'Mushebi imports once, refreshes daily pay, keeps roles a page omits and preserves editor changes',
   { skip: process.env.RUN_DB_TESTS !== '1' },
   async () => {
     const target = new URL(process.env.DATABASE_URL!);
@@ -96,7 +96,8 @@ void test(
       );
       assert.equal(
         updated.find((r) => r.draft.title === 'დამხმარე მუშა')?.status,
-        'archived',
+        'published',
+        'a shared careers page may omit a role for a while: absence alone never removes it',
       );
       assert.equal(
         updated.find((r) => r.draft.title === 'სატვირთო მძღოლი')?.published
@@ -113,7 +114,7 @@ void test(
             "SELECT count(*)::int AS n FROM jobs WHERE status='published'",
           )
         ).rows[0].n,
-        2,
+        3,
         'network/structure failure must not remove valid roles',
       );
     } finally {

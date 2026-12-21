@@ -33,6 +33,19 @@ export async function stageVacancy(itemId: string, v: Vacancy, _hours = 6) {
     if (!item) throw Error('Item missing');
     // Successful source snapshots are immutable in the new-only worker.
     if (item.job_id || item.raw) return 'unchanged';
+    // Check before duplicate linking: a blocked secondary snapshot must not be
+    // attached to an otherwise clean job and later become its public candidate.
+    const suppression = (await c.query(
+      'SELECT employer_suppression_for($1::jsonb) id', [v],
+    )).rows[0]?.id;
+    if (suppression) {
+      await c.query(
+        `UPDATE source_items SET raw=$2,content_hash=$3,last_checked_at=now(),
+          next_check_at='infinity'::timestamptz,error='Employer opt-out',failures=0,
+          ${clearedQualitySql} WHERE id=$1`, [itemId, v, hashVacancy(v)],
+      );
+      return 'suppressed';
+    }
     const quality = assessVacancy(item.raw, v, {
       signature: item.quality_signature,
       firstSeen: item.quality_first_seen,

@@ -1,6 +1,6 @@
 import type { Source } from './types';
 export function sourceHealth(source: Source, now: number) {
-  if (!source.enabled) return { tone: 'muted', label: 'წყარო გამორთულია' };
+  if (!source.enabled) return { tone: 'muted', label: 'გამორთულია' };
   const latest = source.latest_run;
   if (latest?.status === 'running') {
     if (now - Date.parse(latest.started_at) < 25 * 60_000)
@@ -18,5 +18,5 @@ export function sourceHealth(source: Source, now: number) {
     return { tone: 'amber', label: 'მუშაობს · ნაწილის გამეორება საჭიროა' };
   if (now - Date.parse(source.next_run_at) > 90 * 60_000)
     return { tone: 'amber', label: 'განახლება დაგვიანებულია' };
-  return { tone: 'green', label: 'ავტომატური ძებნა ჩართულია' };
+  return { tone: 'green', label: 'ჩართულია' };
 }

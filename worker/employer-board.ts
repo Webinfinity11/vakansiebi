@@ -4,7 +4,7 @@ import { modules, externalId } from './adapters';
 import { hashVacancy, audit } from './importer';
 import { publishable, reconcileJob } from './automation';
 
-/** Only complete, validated employer boards can update or withdraw existing roles.
+/** Only validated employer boards can update existing roles.
  * Ordinary dated sources retain their immutable new-only collection behaviour. */
 export async function refreshEmployerBoard(
   source: SourceId,
@@ -25,8 +25,8 @@ export async function refreshEmployerBoard(
       [source],
     )
   ).rows;
-  let changed = 0,
-    removed = 0;
+  let changed = 0;
+  const removed = 0;
   for (const { id } of items) {
     const outcome = await transaction(async (c) => {
       const item = (
@@ -56,16 +56,12 @@ export async function refreshEmployerBoard(
         await reconcileJob(c, item.job_id);
         return hash !== item.content_hash ? 'changed' : 'unchanged';
       }
-      if (item.error === 'Source vacancy unavailable') return 'unchanged';
-      await c.query(
-        "UPDATE source_items SET last_checked_at=now(),error='Source vacancy unavailable',next_check_at='infinity'::timestamptz WHERE id=$1",
-        [id],
-      );
-      await reconcileJob(c, item.job_id);
-      return 'removed';
+      // This is a shared careers listing, not a vacancy-specific endpoint.
+      // Even a structurally valid page may omit a role temporarily. Absence
+      // alone must never permanently remove an imported vacancy.
+      return 'unchanged';
     });
     if (outcome === 'changed') changed++;
-    if (outcome === 'removed') removed++;
   }
   return { changed, removed };
 }

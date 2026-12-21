@@ -24,6 +24,14 @@ import {
 import { db } from '../lib/server/db';
 import { reconcileAndNotify } from './automation';
 import { archiveRemovedByHand, sweepRemovals } from './removal-sweep';
+import {
+  candidateSources,
+  checkRemovals,
+  countShadowAbsences,
+  markRemovalCandidates,
+  removalAllowance,
+  shadowSources,
+} from './removal-check';
 import type { SourceId } from '../lib/types';
 import {
   getSourceConfig,
@@ -88,12 +96,15 @@ export async function runSource(
     linked = 0,
     expired = 0,
     qualityHeld = 0,
+    suppressed = 0,
     dateSkipped = 0,
     budgetExhausted = false;
   let newAttempts = 0,
     recheckAttempts = 0,
     unchanged = 0;
+  let removalCheck: Awaited<ReturnType<typeof checkRemovals>> | null = null;
   let removalSweep: Awaited<ReturnType<typeof sweepRemovals>> = null;
+  let removalShadow: number | null = null;
   const metrics = () => ({
     new_attempts: newAttempts,
     recheck_attempts: recheckAttempts,
@@ -103,11 +114,14 @@ export async function runSource(
     blank,
     expired,
     quality_held: qualityHeld,
+    suppressed,
     date_skipped: dateSkipped,
     budget_exhausted: budgetExhausted,
     batch_limit: limit,
     budget_minutes: budgetMs / 60_000,
+    ...(removalCheck ? { removal_check: removalCheck } : {}),
     ...(removalSweep ? { removal_sweep: removalSweep } : {}),
+    ...(removalShadow === null ? {} : { removal_shadow: removalShadow }),
   });
   try {
     locked = await acquireSourceLease(source, owner, ttlMs);
@@ -309,10 +323,23 @@ export async function runSource(
     discovered = new Set(links.map((a) => a.externalId)).size;
     // Only recent unseen records; completed snapshots and the historical backlog
     // are never queued. Migration 033 retires the pre-switch backlog once.
+    // A complete single-response listing nominates absent records; confirming them
+    // spends part of the existing detail allowance. No extra listing requests.
+    const listedIds = links.map((link) => link.externalId);
+    if (!discoveryWarning && candidateSources.includes(source)) {
+      await markRemovalCandidates(source, listedIds);
+      removalCheck = await checkRemovals(
+        source, removalAllowance(limit), startedAt + budgetMs,
+      );
+      recheckAttempts += removalCheck.attempted;
+      removed += removalCheck.removed;
+    }
+    if (!discoveryWarning && shadowSources.includes(source))
+      removalShadow = await countShadowAbsences(source, listedIds);
     const pending = (
       await db().query(pendingNewItemsSql(detailQueueProjection), [
         source,
-        limit,
+        limit - (removalCheck?.attempted ?? 0),
       ])
     ).rows;
     let consecutiveDetailFailures = 0;
@@ -344,6 +371,7 @@ export async function runSource(
         );
         consecutiveDetailFailures = 0;
         if (outcome === 'imported') imported++;
+        if (outcome === 'suppressed') suppressed++;
         if (outcome === 'changed') changed++;
         if (outcome === 'unchanged') unchanged++;
         if (outcome === 'linked') linked++;
@@ -422,6 +450,9 @@ export async function runSource(
         discoveryWarning,
         removalSweep && !removalSweep.complete
           ? `Removal check incomplete (${removalSweep.seen} listed)`
+          : null,
+        removalCheck?.unknown
+          ? 'Removal verification stopped after an inconclusive response'
           : null,
         qualityHeld ? `${qualityHeld} invalid new snapshots skipped` : null,
         stoppedEarly

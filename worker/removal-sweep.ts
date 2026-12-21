@@ -117,6 +117,7 @@ export async function sweepRemovals(source: SourceId) {
       `UPDATE source_items SET error='Source vacancy unavailable',last_checked_at=now(),
           next_check_at='infinity'::timestamptz
         WHERE source_id=$1 AND job_id IS NOT NULL AND error IS NULL
+          AND NOT EXISTS (SELECT 1 FROM job_submissions sub WHERE sub.job_id=source_items.job_id)
           AND missing_since < now() - interval '${SWEEP_HOURS} hours'
           AND NOT (external_id=ANY($2::text[]))
         RETURNING id,job_id`,
@@ -131,6 +132,7 @@ export async function sweepRemovals(source: SourceId) {
           FROM jobs j
           WHERE si.source_id=$1 AND si.job_id=j.id AND j.status IN ('published','pending')
             AND si.error IS NULL AND si.missing_since IS NULL
+            AND NOT EXISTS (SELECT 1 FROM job_submissions sub WHERE sub.job_id=j.id)
             AND si.discovered_at < now() - interval '6 hours'
             AND NOT (si.external_id=ANY($2::text[]))`,
         [source, ids],
@@ -162,7 +164,7 @@ export async function archiveRemovedByHand(jobId: string, itemId: string) {
        WHERE id=$1 AND automation_paused AND status IN ('pending','published')
          AND NOT EXISTS (SELECT 1 FROM job_submissions sub WHERE sub.job_id=$1)
          AND NOT EXISTS (SELECT 1 FROM source_items o JOIN sources s ON s.id=o.source_id
-           WHERE o.job_id=$1 AND o.id<>$2 AND o.error IS NULL AND s.enabled AND NOT s.retired)
+           WHERE o.job_id=$1 AND o.id<>$2 AND COALESCE(o.error,'') !~ '^(Source returned HTTP (404|410)|Source vacancy unavailable)$' AND s.enabled AND NOT s.retired)
        RETURNING id)
      INSERT INTO audit_log(job_id,action,actor,before_data,after_data)
      SELECT a.id,'automation.archived','automation',jsonb_build_object('status',b.status),

@@ -61,3 +61,40 @@ item is marked `Source vacancy unavailable` and the usual reconciliation archive
 `removed`, unless another board still lists it. Reappearing clears the mark. Cost: jobs.ge
 19 pages at its 5-second crawl delay, hr.ge 35 pages, jobs.ss.ge ~176 pages, about six minutes a
 day in total.
+
+## Removal verification (written 2026-12-08, released 2026-12-21)
+
+`hr`, `jobs` and `ss` keep the full-listing sweep described above, unchanged except that
+JOBX submissions are never marked. There is no rotation over stored vacancies.
+
+`infobatumi` and `liberty` publish their whole listing in the one response discovery already
+fetches. After a parse without warnings, absent published/pending records become candidates
+(`missing_since`). Only candidates get a detail request, from the existing detail allowance
+(`min(10, ceil(batch / 5))`), confirmations first. Removal needs two explicit 404/410 or
+adapter-unavailable answers at least 20 hours apart; the first is stored as
+`listing_hints.removalMissingAt`. An inconclusive answer removes nothing, voids that first
+answer, ends verification for the run and does not stop new imports. A live but unlisted page
+is not nominated again for seven days. Reappearing clears everything. JOBX submissions are
+excluded; another source keeps its existing protection.
+
+`awork` is shadow only: `source_runs.metrics.removal_shadow` counts absences, nothing changes.
+
+No automatic removal is guaranteed for `joob`, `gancxadebebi`, `dk`, `myjobs`, `worknet`,
+`hrgov` (deadline or the 30-day undated hiding only), `ss` (blocked) or `mushebi` (shared
+page). `liberty` has no independent total to prove its embedded list complete; that can
+only cost extra candidate requests, since the vacancy page still decides.
+
+Phone opt-outs require `106_employer_phone_suppression.sql` **before** deploying
+this worker/server code. Admin POST `/api/admin/removals` accepts
+`{ "action": "block", "phones": ["597024455"], "reason": "მფლობელის მოთხოვნით" }`.
+This is a release instruction, not an executed request. The worker checks the
+shared suppression function before duplicate linking and retains a nonimportable
+source tombstone. The DB jobs trigger also rejects any direct publication path.
+Phone matching covers description, facts and application links, with Georgian
+local/+995/995/00995/leading-zero formats; source URL numeric IDs are excluded.
+Existing approved-source exceptions and rule release behavior are preserved.
+The existing admin removal UI now accepts a phone, previews matched counts, confirms
+blocking and lists/releases active phone rules. Each active rule also supports
+additive phone editing by ID with preview, confirmation and before/after audit;
+existing criteria and source exemptions remain unchanged. Preview/count and
+confirmation expose the exempt source hosts and exclude their matching vacancies. Phone-only requests send no email.

@@ -20,7 +20,7 @@ void test(
   async () => {
     const url = new URL(process.env.DATABASE_URL!);
     assert.ok(['127.0.0.1', 'localhost'].includes(url.hostname));
-    assert.equal(url.pathname, '/ertad_test');
+    assert.ok(['/ertad_test', '/jobx_calls_local'].includes(url.pathname));
     const schema = 'sweep_' + randomUUID().replaceAll('-', '');
     const c = new Client({ connectionString: url.href });
     const originalFetch = globalThis.fetch;
