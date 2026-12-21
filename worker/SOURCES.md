@@ -246,3 +246,10 @@ blocked and no build ID has been observed, fallback cannot proceed; diagnostics 
 No discovery/detail limits, import window, source schedules, production data or infrastructure
 were changed. Local live verification compared one HTML detail with its public Next JSON:
 title, description, posting date and deadline match. This does not prove GitHub egress works.
+
+## jobs.ge access
+
+Since 2026-12-17 jobs.ge answers HTTP 410 to non-browser User-Agents. On 2026-12-21 jobs.ge told
+the JOBX owner that reading its vacancies is allowed and advised not to identify as a bot, so
+`worker/http.ts` sends a browser User-Agent to jobs.ge only. Its robots.txt and crawl-delay still
+apply. Every other source keeps `ErtadVacancyBot/0.1`.

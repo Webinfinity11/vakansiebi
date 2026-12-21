@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
   forgetListingChecks,
+  requestAgent,
   sourceFetch,
   SourceBlockedError,
   SourceHttpError,
@@ -175,4 +176,10 @@ void test('a vacancy gone from a board that still answers is reported as removed
     mock.mock.restore();
     forgetListingChecks();
   }
+});
+
+void test('only jobs.ge, which allowed it, is read under a browser name', () => {
+  assert.match(requestAgent('jobs'), /^Mozilla\/5\.0 .*Safari/);
+  for (const source of ['ss', 'myjobs', 'hr', 'infobatumi'] as const)
+    assert.equal(requestAgent(source), 'ErtadVacancyBot/0.1');
 });

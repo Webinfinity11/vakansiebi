@@ -97,6 +97,14 @@ export function takeSourceHttpDiagnostic(source: SourceId) {
 }
 const ssNext = new SsNextFallback();
 const agent = 'ErtadVacancyBot/0.1';
+/* jobs.ge answers 410 to every non-browser User-Agent since 2026-12-17. Its owners told the
+   JOBX owner on 2026-12-21 that reading the vacancies is allowed, the block is aimed at
+   others, and advised not to come as a bot. Only jobs.ge gets a browser name; its robots.txt
+   rules for every agent and its crawl-delay still apply. */
+const sourceAgents: Partial<Record<SourceId, string>> = {
+  jobs: 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.0 Safari/605.1.15',
+};
+export const requestAgent = (source: SourceId) => sourceAgents[source] ?? agent;
 const robotsCache = new Map<
   string,
   { at: number; rules: ReturnType<typeof robotsParser> }
@@ -168,7 +176,7 @@ async function rawFetch(
     try {
       r = await fetch(url, {
         headers: {
-          'User-Agent': agent,
+          'User-Agent': requestAgent(source),
           Accept: 'text/html,application/xml,text/xml,text/plain',
         },
         redirect: 'manual',
