@@ -33,10 +33,11 @@ void test('limit validation accepts pauses and rejects unbounded or fractional s
     schema.safeParse({ discoveryPageLimit: 0, repairLimit: 0 }).success,
     true,
   );
+  assert.equal(schema.safeParse({ budgetMinutes: 15 }).success, true);
   for (const value of [
     { batchLimit: 0 },
     { batchLimit: 201 },
-    { budgetMinutes: 9 },
+    { budgetMinutes: 16 },
     { budgetMinutes: 1.5 },
     { discoveryPageLimit: 61 },
     { repairLimit: -1 },

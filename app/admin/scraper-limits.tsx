@@ -14,7 +14,7 @@ const fields = [
     field: 'budget_minutes',
     key: 'budgetMinutes',
     label: 'ძებნის დრო, წუთი',
-    values: [1, 2, 4, 5, 8],
+    values: [1, 2, 4, 5, 8, 15],
     fallback: 8,
   },
   {
