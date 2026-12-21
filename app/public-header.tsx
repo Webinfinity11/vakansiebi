@@ -31,6 +31,7 @@ import { Brand } from './brand';
 import { ThemeToggle } from './theme-toggle';
 import { LanguageToggle } from './ui-language';
 import { enterTab } from '@/lib/vacancy-navigation';
+import { useSiteFeatures } from './site-features';
 import {
   readSavedVacancies,
   subscribeSavedVacancies,
@@ -71,6 +72,7 @@ export function PublicHeader({
   onSearch?: () => void;
 }) {
   const { ui, localHref } = useUi();
+  const features = useSiteFeatures();
   const [menuOpen, setMenuOpen] = useState(false);
   /* The header is on every public page, so this is where the tab's first
      history entry is recognised — before any page decides whether its own
@@ -328,7 +330,10 @@ export function PublicHeader({
               icon: ChartNoAxesCombined,
             },
             { href: '/blog', label: 'ბლოგი', place: 'blog', icon: BookOpen },
-          ].map(({ href, label, place, icon: Icon, action }) => (
+          ]
+            // Swipe is switched on and off in the admin.
+            .filter(({ place }) => place !== 'swipe' || features.swipe)
+            .map(({ href, label, place, icon: Icon, action }) => (
             <Link
               key={place}
               href={localHref(href)}

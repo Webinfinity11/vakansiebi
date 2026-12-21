@@ -7,6 +7,7 @@ import {
   sendSwipeApplication,
   swipeApplyEnabled,
 } from '@/lib/server/swipe-apply';
+import { cachedSiteFeatures } from '@/lib/server/site-features';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
@@ -15,6 +16,8 @@ export const dynamic = 'force-dynamic';
 export async function POST(request: Request) {
   try {
     checkOrigin(request);
+    if (!(await cachedSiteFeatures()).swipe)
+      throw new ApiError('Swipe დროებით გამორთულია', 503);
     if (!swipeApplyEnabled())
       throw new ApiError('გაგზავნა ამჟამად მიუწვდომელია', 503);
     const client = clientKey(request);

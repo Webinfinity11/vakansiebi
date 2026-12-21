@@ -88,6 +88,72 @@ function SendLine({ application: a }: { application: Application }) {
   );
 }
 
+/** Swipe on the public site: one switch, saved at once. */
+function SwipeSwitch() {
+  const [on, setOn] = useState<boolean | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState('');
+  useEffect(() => {
+    const controller = new AbortController();
+    void fetch('/api/admin/features', {
+      cache: 'no-store',
+      signal: controller.signal,
+    })
+      .then(async (r) => {
+        const data = await r.json();
+        if (!r.ok) throw new Error(data.error || 'პარამეტრი ვერ ჩაიტვირთა');
+        setOn(data.swipe === true);
+      })
+      .catch((e: Error) => {
+        if (!controller.signal.aborted) setError(e.message);
+      });
+    return () => controller.abort();
+  }, []);
+  async function toggle(next: boolean) {
+    setBusy(true);
+    setError('');
+    try {
+      const r = await fetch('/api/admin/features', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ swipe: next }),
+      });
+      const data = await r.json();
+      if (!r.ok) throw new Error(data.error || 'შენახვა ვერ მოხერხდა');
+      setOn(data.swipe === true);
+    } catch (e) {
+      setError((e as Error).message);
+    } finally {
+      setBusy(false);
+    }
+  }
+  return (
+    <div className="swipe-switch">
+      <label>
+        <input
+          type="checkbox"
+          checked={on === true}
+          disabled={on === null || busy}
+          onChange={(e) => void toggle(e.target.checked)}
+        />
+        <span>
+          <strong>Swipe საიტზე</strong>{' '}
+          {on === null
+            ? 'იტვირთება…'
+            : on
+              ? 'ჩართულია'
+              : 'გამორთულია: ღილაკები დამალულია და ახალი CV არ იგზავნება'}
+        </span>
+      </label>
+      {error && (
+        <p role="alert" className="records-error">
+          {error}
+        </p>
+      )}
+    </div>
+  );
+}
+
 export function SwipeApplications({ q = '' }: { q?: string }) {
   const [rows, setRows] = useState<Candidate[]>([]);
   const [summary, setSummary] = useState<CvSummary | null>(null);
@@ -126,6 +192,7 @@ export function SwipeApplications({ q = '' }: { q?: string }) {
       className="reports-section swipe-applications"
       aria-label="Swipe-ით გაგზავნილი CV-ები"
     >
+      <SwipeSwitch />
       <div className="reports-heading">
         <CvSummaryLine
           summary={q ? null : summary}

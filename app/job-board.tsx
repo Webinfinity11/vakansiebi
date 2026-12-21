@@ -98,6 +98,7 @@ import { CompanyIdentity } from "./company-identity";
 import { ShortcutMark } from "./shortcut-mark";
 import { useVacancyActivity } from "./use-vacancy-activity";
 import { takeSwipeFilters } from "@/lib/swipe-history";
+import { useSiteFeatures } from "./site-features";
 import type { SearchFilters } from "@/lib/personal-space";
 import type { PublicJob as Job } from "@/lib/types";
 import { cityOptions } from "@/lib/cities";
@@ -552,7 +553,9 @@ export default function JobBoard({
   const resultsPending =
     !error &&
     (loading || loadedResult.key !== filterKey || loadedResult.page !== page);
-  const showDeckInvite = !demo && !savedOnly && !deckInviteClosed;
+  const features = useSiteFeatures();
+  const showDeckInvite =
+    features.swipe && !demo && !savedOnly && !deckInviteClosed;
   const savedSet = useMemo(() => new Set(saved), [saved]);
   const seenSet = useMemo(() => new Set(activity.seen), [activity.seen]);
   const savedFilter = savedOnly ? saved.join(",") : "";
@@ -1650,6 +1653,7 @@ export default function JobBoard({
                     </span>
                   </Link>
                   {/* Secondary: the same list, one vacancy at a time. */}
+                  {features.swipe && (
                   <Link
                     href={`/swipe${searchParams(currentSearch).size ? "?" + searchParams(currentSearch) : ""}`}
                     prefetch={false}
@@ -1662,6 +1666,7 @@ export default function JobBoard({
                       {ui("სიახლე")}
                     </span>
                   </Link>
+                  )}
                   <button
                     className="mobile-filter-toggle secondary-button"
                     aria-label={ui("ფილტრები{0}", [

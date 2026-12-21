@@ -60,6 +60,7 @@ import { explicitWorkCity } from '@/lib/work-location';
 import { vacancyLinks } from '@/lib/vacancy-links';
 import { useVacancyActivity } from './use-vacancy-activity';
 import { SimilarVacancies } from './similar-vacancies';
+import { useSiteFeatures } from './site-features';
 import './search-features.css';
 
 /* Whole days from today's local midnight to the deadline's; negative once it has passed. */
@@ -403,7 +404,8 @@ export default function VacancyPage({
   const hasAction = hasContact || Boolean(applicationDestination(job));
   /* A vacancy with an application inbox opens the quick-choice deck on itself,
      followed by others of its kind (same field, same town). */
-  const similarDeck = contacts.emails.length
+  const features = useSiteFeatures();
+  const similarDeck = features.swipe && contacts.emails.length
     ? (() => {
         const p = searchParams({
           ...readSearch(new URLSearchParams()),
@@ -782,43 +784,15 @@ export default function VacancyPage({
               )}
             </section>
           )}
-          {/* One quiet line: where the posting came from, each site once, in the
-              text's own colour. It is a credit, not a way out of the page. */}
-          <footer
-            className="vacancy-source compact-source"
-            id="vacancy-source"
-            aria-label={ui('განცხადების წყარო')}
-          >
-            {job.source !== 'JOBX' && (
-              <>
-                <span>{ui('წყარო: ')}</span>
-                {/* One link per site: the vacancy's own address, else the
-                    newest. A grouped posting lists every repost, newest first;
-                    keeping the last one linked to the oldest, often removed. */}
-                {[
-                  ...(job.sources.length
-                    ? job.sources
-                    : [{ source: job.source, url: job.url }]
-                  )
-                    .reduce((sites, { source, url }) => {
-                      if (!sites.has(source) || url === job.url)
-                        sites.set(source, url);
-                      return sites;
-                    }, new Map<string, string>())
-                    .entries(),
-                ].map(([name, url], index) => (
-                  <span key={name}>
-                    {index > 0 && ', '}
-                    <a href={url} target="_blank" rel="noopener noreferrer">
-                      {name}
-                    </a>
-                  </span>
-                ))}
-              </>
-            )}
-            {job.fullTextUrl && (
-              <>
-                {job.source !== 'JOBX' && ' · '}
+          {/* The source site is not named or linked (owner, 2026-12-21); only
+              the employer's own full text and a changed-terms warning remain. */}
+          {(job.fullTextUrl || job.sourceChanged) && (
+            <footer
+              className="vacancy-source compact-source"
+              id="vacancy-source"
+              aria-label={ui('განცხადების წყარო')}
+            >
+              {job.fullTextUrl && (
                 <a
                   href={job.fullTextUrl}
                   target="_blank"
@@ -826,17 +800,17 @@ export default function VacancyPage({
                 >
                   {ui('სრული ტექსტი დამსაქმებელთან')}
                 </a>
-              </>
-            )}
-            {job.sourceChanged && (
-              <span>
-                {(job.source !== 'JOBX' || job.fullTextUrl) && ' · '}
-                {ui(
-                  'წყაროზე პირობები შეიცვალა, გადაამოწმე განაცხადის გაგზავნამდე.',
-                )}
-              </span>
-            )}
-          </footer>
+              )}
+              {job.sourceChanged && (
+                <span>
+                  {job.fullTextUrl && ' · '}
+                  {ui(
+                    'წყაროზე პირობები შეიცვალა, გადაამოწმე განაცხადის გაგზავნამდე.',
+                  )}
+                </span>
+              )}
+            </footer>
+          )}
           {!preview && !embedded && (
             <>
               {relatedSearches}

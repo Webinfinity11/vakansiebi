@@ -1,4 +1,6 @@
 import type { Metadata } from 'next';
+import { redirect } from 'next/navigation';
+import { cachedSiteFeatures } from '@/lib/server/site-features';
 import { siteName } from '@/lib/site-brand';
 import { Suspense } from 'react';
 import { PublicHeader } from '../public-header';
@@ -11,7 +13,18 @@ export const metadata: Metadata = {
   robots: { index: false, follow: true },
 };
 
-export default function SwipePage() {
+export default async function SwipePage({
+  searchParams,
+}: {
+  searchParams: Promise<Record<string, string | string[] | undefined>>;
+}) {
+  // Paused in the admin: the same search on the ordinary list.
+  if (!(await cachedSiteFeatures()).swipe) {
+    const query = new URLSearchParams();
+    for (const [key, value] of Object.entries(await searchParams))
+      if (key !== 'from' && typeof value === 'string') query.set(key, value);
+    redirect(query.size ? `/?${query}` : '/');
+  }
   return (
     <div className="board-shell swipe-page">
       <PublicHeader />

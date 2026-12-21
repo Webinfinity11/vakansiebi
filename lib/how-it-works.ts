@@ -165,7 +165,7 @@ export const flows: Flow[] = [
       [
         "candidate",
         "აგზავნის CV-ს JOBX-ით",
-        "Swipe-ის გვერდიდან: ატვირთული PDF ან JOBX-ზე შექმნილი რეზიუმე."
+        "Swipe-ის გვერდიდან: ატვირთული PDF ან JOBX-ზე შექმნილი რეზიუმე. Swipe ადმინში, CV-ების განყოფილების „Swipe-ით გაგზავნილი“ ჩანართში ირთვება და ითიშება; 2026 წლის 21 დეკემბრიდან გამორთულია."
       ],
       [
         "auto",
@@ -221,6 +221,7 @@ export const flows: Flow[] = [
     ],
     "code": [
       "lib/server/swipe-apply.ts",
+      "lib/server/site-features.ts",
       "lib/swipe-apply-email.ts",
       "lib/application-contact.ts",
       "app/quick-apply.tsx"

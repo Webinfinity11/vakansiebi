@@ -265,3 +265,19 @@
     align-items: stretch;
   }
 }
+
+/* The public switch sits above the list it governs. */
+.swipe-switch {
+  margin-bottom: 16px;
+}
+.swipe-switch label {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  cursor: pointer;
+}
+.swipe-switch input {
+  width: 18px;
+  height: 18px;
+  flex: none;
+}
