@@ -10,6 +10,7 @@
   --bz-title: #14234a;
   --bz-card: #f1f5fd;
   --bz-line: #d5e0f5;
+  --bz-band: #e6eeff;
   --bz-blue: #1a45b8;
   --bz-link: #1a45b8;
   --bz-paper: #fff;
@@ -21,6 +22,7 @@
   --bz-title: #eef2fb;
   --bz-card: #16203a;
   --bz-line: #2a3a61;
+  --bz-band: #1a2850;
   --bz-link: #9db8ff;
   --bz-paper: #0f172b;
 }
@@ -76,17 +78,24 @@
   color: #fff;
 }
 .business-hero {
+  position: relative;
+  overflow: hidden;
   padding: 64px 64px 32px;
 }
+.business-hero-mark {
+  position: absolute;
+  top: -72px;
+  right: -110px;
+  width: 620px;
+  height: auto;
+  opacity: 0.55;
+}
 .business-hero-body {
+  position: relative;
   display: grid;
-  grid-template-columns: minmax(0, 1fr) minmax(0, 380px);
+  grid-template-columns: minmax(0, 1fr) minmax(0, 440px);
   align-items: center;
   gap: 64px;
-}
-.business-hero-mark {
-  width: 100%;
-  height: auto;
 }
 .business-hero-copy {
   display: grid;
@@ -135,6 +144,7 @@
   color: #fff;
 }
 .business-hero-foot {
+  position: relative;
   display: flex;
   flex-wrap: wrap;
   gap: 10px 40px;
@@ -180,177 +190,343 @@
   line-height: 1;
 }
 
-/* ── Three steps: posting (one card) and the company account (three cards) ── */
-.business-process,
-.business-account-steps {
+/* The employer's vacancy at the top of the results */
+.bl {
   display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 12px;
 }
-.business-process {
-  border: 1px solid var(--bz-line);
-  border-radius: 14px;
-  background: var(--bz-card);
-}
-.business-process li {
+.bl-card {
   display: grid;
-  align-content: start;
-  gap: 10px;
-  margin-block: var(--bz-pad);
-  padding-inline: var(--bz-pad);
-}
-.business-process li + li {
-  border-left: 1px solid var(--bz-line);
-}
-.business-process .business-number,
-.business-account-steps .business-number {
-  margin-bottom: 8px;
-}
-.business-process p,
-.business-account-steps li > p {
-  color: var(--ds-ink-2);
-  font-size: 15px;
-  line-height: 1.7;
-}
-.business-account-steps {
-  gap: var(--bz-gap);
-}
-.business-account-steps > li {
-  display: grid;
-  grid-row: span 4;
-  grid-template-rows: subgrid;
-  gap: 10px;
-  padding: var(--bz-pad);
-  border: 1px solid var(--bz-line);
-  border-radius: 14px;
-  background: var(--bz-card);
-}
-.business-account-end {
-  display: flex;
-  flex-wrap: wrap;
+  grid-template-columns: auto minmax(0, 1fr);
   align-items: center;
-  justify-content: space-between;
-  gap: 16px 32px;
-  margin-top: var(--bz-head);
-}
-.business-account-end p {
-  color: var(--bz-title);
-  font-size: 16px;
-  font-weight: 600;
-  line-height: 1.7;
-}
-
-/* Pieces of the workspace */
-.ba-stage-area {
-  display: grid;
-  margin-top: 14px;
-}
-.ba-screen {
-  display: flex;
-  flex-direction: column;
-  gap: 14px;
-  min-height: 236px;
-  padding: 20px;
-  border: 1px solid var(--bz-line);
-  border-radius: 12px;
-  background: var(--bz-paper);
-  color: var(--ds-ink);
+  gap: 20px 18px;
+  padding: 24px;
+  border-radius: 16px;
+  background: #fff;
+  box-shadow: 0 24px 60px rgb(4 14 48 / 0.38);
+  color: #14234a;
   font-size: 15px;
   line-height: 1.5;
 }
-.ba-screen small {
-  color: var(--ds-ink-2);
-  font-size: 14px;
+.bl-logo {
+  display: grid;
+  align-self: start;
+  place-items: center;
+  width: 64px;
+  height: 64px;
+  border-radius: 14px;
+  background: #1a45b8;
+  color: #fff;
 }
-.ba-row {
+.bl-body {
+  display: grid;
+  gap: 4px;
+}
+.bl-body > span {
+  color: #4b5872;
+}
+.bl-body > .bl-tier {
+  color: #1a45b8;
+  font-size: 14px;
+  font-weight: 700;
+}
+.bl-body strong {
+  font-size: 22px;
+  line-height: 1.35;
+}
+.bl-place {
   display: flex;
   align-items: center;
-  gap: 12px;
+  gap: 6px;
 }
-.ba-grow {
+.bl-pay {
+  font-size: 22px;
+  white-space: nowrap;
+}
+.bl-button {
+  justify-self: end;
+  padding: 11px 18px;
+  border-radius: 10px;
+  background: #2457e6;
+  color: #fff;
+  font-weight: 600;
+}
+.bl-next {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  margin-inline: 16px;
+  padding: 16px 20px;
+  border: 1px solid rgb(255 255 255 / 0.2);
+  border-radius: 14px;
+  background: rgb(23 54 146 / 0.72);
+}
+.bl-next + .bl-next {
+  margin-inline: 32px;
+  opacity: 0.65;
+}
+.bl-next i {
+  width: 36px;
+  height: 36px;
+  border-radius: 10px;
+  background: rgb(255 255 255 / 0.28);
+}
+.bl-next span {
   display: grid;
   flex: 1;
-  min-width: 0;
+  gap: 8px;
 }
-.ba-logo {
+.bl-next b {
+  width: 62%;
+  height: 8px;
+  border-radius: 4px;
+  background: rgb(255 255 255 / 0.4);
+}
+.bl-next b + b {
+  width: 38%;
+  background: rgb(255 255 255 / 0.22);
+}
+
+/* ── Posting in three steps: open text on a rule, no boxes ── */
+.business-process {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: var(--bz-gap) 40px;
+}
+.business-process li {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  align-content: start;
+  align-items: baseline;
+  gap: 8px 16px;
+  padding-top: 24px;
+  border-top: 3px solid var(--bz-blue);
+}
+.business-process p {
+  grid-column: 2;
+  color: var(--ds-ink-2);
+  font-size: 16px;
+  line-height: 1.7;
+}
+.business-main :is(.business-process, .business-account) h3 {
+  font-feature-settings: normal;
+  font-size: 20px;
+}
+
+/* ── Company account: what it does beside the workspace itself ── */
+.business-account {
+  display: grid;
+  grid-template-columns: minmax(0, 5fr) minmax(0, 8fr);
+  align-items: center;
+  gap: 56px;
+  overflow: hidden;
+  padding: 64px 0 64px 64px;
+  border-radius: 20px;
+  background: var(--bz-band);
+}
+.business-account-copy {
+  display: grid;
+  justify-items: start;
+  gap: 12px;
+}
+.business-account-copy > p {
+  color: var(--ds-ink-2);
+  font-size: 17px;
+  line-height: 1.7;
+}
+.business-account-copy ul {
+  display: grid;
+  gap: 22px;
+}
+.business-main .business-account-copy ul {
+  margin: 20px 0 24px;
+}
+.business-account-copy li p {
+  margin-top: 4px;
+  color: var(--ds-ink-2);
+  font-size: 15px;
+  line-height: 1.7;
+}
+
+.bp {
+  display: grid;
+  grid-template-columns: 178px minmax(0, 1fr);
+  overflow: hidden;
+  border-radius: 16px 0 0 16px;
+  background: var(--bz-paper);
+  box-shadow: 0 28px 64px rgb(20 44 120 / 0.2);
+  color: var(--bz-title);
+  font-size: 14px;
+  line-height: 1.45;
+}
+.bp-side {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 18px 12px;
+  background: linear-gradient(170deg, #1f46b4, #0f2158 70%);
+  color: rgb(255 255 255 / 0.82);
+}
+.bp-side > span {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 10px;
+  border-radius: 9px;
+}
+.bp-side svg {
+  flex: none;
+}
+.bp-side > [data-current] {
+  background: rgb(255 255 255 / 0.17);
+  color: #fff;
+  font-weight: 600;
+}
+.bp-side > .bp-company {
+  margin-bottom: 10px;
+  border: 1px solid rgb(255 255 255 / 0.2);
+  color: #fff;
+  font-weight: 600;
+}
+.bp-company b {
   display: grid;
   flex: none;
   place-items: center;
-  width: 44px;
-  height: 44px;
-  border-radius: 10px;
-  background: var(--bz-blue);
-  color: #fff;
-  font-size: 18px;
+  width: 30px;
+  height: 30px;
+  border-radius: 8px;
+  background: #fff;
+  color: #1a45b8;
 }
-.ba-pay {
-  color: var(--bz-title);
-  font-size: 24px;
-  line-height: 1.3;
+.bp-main {
+  min-width: 0;
+  padding: 22px 0 0 22px;
 }
-.ba-line {
+.bp-top {
   display: flex;
   align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  padding-right: 24px;
+}
+.bp-top strong {
+  font-size: 22px;
+}
+.bp-primary {
+  white-space: nowrap;
+  display: inline-flex;
+  align-items: center;
   gap: 8px;
-  color: var(--ds-ink-2);
-}
-.ba-foot {
-  margin-top: auto;
-  padding-top: 14px;
-  border-top: 1px solid var(--bz-line);
-  color: var(--bz-link);
+  padding: 10px 14px;
+  border-radius: 9px;
+  background: #2457e6;
+  color: #fff;
   font-weight: 600;
 }
-.ba-figures {
+.bp-split {
   display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.2fr);
+  margin-top: 20px;
+  border-top: 1px solid var(--bz-line);
+}
+.bp-list {
+  margin-left: -22px;
+  border-right: 1px solid var(--bz-line);
+}
+.bp-list > div {
+  display: flex;
+  align-items: center;
   gap: 12px;
-  color: var(--ds-ink-2);
-  font-size: 14px;
+  padding: 14px 14px 14px 22px;
 }
-.ba-figures span {
-  display: grid;
-}
-.ba-figures strong {
-  color: var(--bz-title);
-  font-size: 24px;
-  line-height: 1.3;
-}
-.ba-screen li {
-  padding-block: 10px;
+.bp-list > div + div {
   border-top: 1px solid var(--bz-line);
 }
-.ba-screen li:last-child {
-  padding-bottom: 0;
+.bp-list > [data-current] {
+  background: var(--bz-card);
+  box-shadow: inset 3px 0 #2457e6;
 }
-.ba-screen em {
+.bp-list i {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 38px;
+  height: 38px;
+  border-radius: 50%;
+  background: var(--bz-band);
   color: var(--bz-link);
+  font-size: 13px;
   font-style: normal;
-  font-weight: 600;
+  font-weight: 700;
 }
-.ba-stage {
+.bp-list span {
+  display: grid;
+  min-width: 0;
+}
+.bp small {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  color: var(--ds-ink-2);
+  font-size: 13px;
+}
+.bp small[data-stage='interview'] {
   color: #6940a6;
   font-weight: 600;
 }
-:root[data-theme='dark'] .ba-stage {
+:root[data-theme='dark'] .bp small[data-stage='interview'] {
   color: #c4a5f0;
 }
-.ba-message {
-  padding: 14px 16px;
-  border-radius: 10px;
-  background: var(--bz-card);
-  line-height: 1.65;
+.bp-person {
+  display: grid;
+  align-content: start;
+  gap: 18px;
+  padding: 20px 20px 0 18px;
 }
-.ba-send {
+.bp-person-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+.bp-person-head > span:first-child {
+  min-width: 0;
+}
+.bp-person-head strong {
+  display: block;
+  font-size: 16px;
+}
+.bp-write {
   display: inline-flex;
   align-items: center;
-  align-self: flex-start;
-  gap: 8px;
-  margin-top: auto;
-  padding: 10px 18px;
-  border-radius: 10px;
-  background: var(--bz-blue);
-  color: #fff;
+  gap: 7px;
+  padding: 8px 10px;
+  border: 1px solid var(--bz-line);
+  border-radius: 9px;
   font-weight: 600;
+}
+.bp-cv {
+  display: grid;
+  gap: 11px;
+  padding: 18px 20px 26px;
+  border: 1px solid var(--bz-line);
+  border-bottom: 0;
+  border-radius: 12px 12px 0 0;
+}
+.bp-cv-title {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  color: var(--bz-link);
+  font-weight: 700;
+}
+.bp-cv strong {
+  margin-top: 6px;
+}
+.bp-cv > b {
+  height: 8px;
+  border-radius: 4px;
+  background: var(--bz-line);
 }
 
 /* ── Packages, arranged as in the offer: two short cards, then two tall ones ── */
@@ -483,15 +659,19 @@
   line-height: 1.75;
 }
 
-/* The tall cards spread their lines over the height, as the offer does. */
+/* The tall cards give their lines more air, as the offer does. */
 @media (min-width: 1001px) {
   .business-plan:is([data-tier='vip'], [data-tier='premium']) ul {
-    flex: 1;
-    align-content: space-between;
+    gap: 20px;
   }
 }
 
 /* ── Questions ── */
+.business-faq {
+  display: grid;
+  grid-template-columns: minmax(0, 5fr) minmax(0, 8fr);
+  gap: 0 56px;
+}
 .business-faq-list {
   border-top: 1px solid var(--bz-line);
 }
@@ -573,6 +753,23 @@
   outline-offset: 4px;
 }
 
+@media (max-width: 1100px) {
+  .business-hero-body {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 380px);
+    gap: 40px;
+  }
+  .business-account {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 40px;
+    padding: 48px 0 0 40px;
+  }
+  .business-account-copy {
+    padding-right: 40px;
+  }
+  .bp {
+    border-radius: 16px 0 0;
+  }
+}
 @media (max-width: 1000px) {
   .business-page {
     --bz-section: 72px;
@@ -580,10 +777,6 @@
   }
   .business-hero {
     padding: 48px 40px 28px;
-  }
-  .business-hero-body {
-    grid-template-columns: minmax(0, 1fr) minmax(0, 220px);
-    gap: 40px;
   }
   .business-start {
     padding: 48px 40px 28px;
@@ -595,21 +788,21 @@
     grid-area: auto;
   }
   .business-process,
-  .business-account-steps {
+  .business-faq {
     grid-template-columns: minmax(0, 1fr);
   }
-  .business-process li + li {
-    margin-top: 0;
-    padding-top: var(--bz-pad);
-    border-top: 1px solid var(--bz-line);
-    border-left: 0;
+}
+@media (max-width: 860px) {
+  .business-hero-body {
+    grid-template-columns: minmax(0, 1fr);
   }
-  .business-account-steps > li {
-    grid-row: auto;
-    grid-template-rows: none;
+  .business-hero-mark {
+    top: auto;
+    right: -170px;
+    bottom: 40px;
   }
-  .ba-screen {
-    min-height: 0;
+  .bl {
+    max-width: 480px;
   }
 }
 @media (max-width: 700px) {
@@ -627,22 +820,30 @@
     padding: 32px 20px 24px;
     border-radius: 16px;
   }
-  .business-hero-body,
+  .business-hero-mark,
+  .bl-next {
+    display: none;
+  }
+  .business-hero-body {
+    gap: 32px;
+  }
   .business-plan-grid {
     grid-template-columns: minmax(0, 1fr);
   }
-  .business-hero-mark {
-    width: 132px;
-    order: -1;
+  .bl-card {
+    gap: 16px 14px;
+    padding: 20px;
   }
-  .business-hero-body {
-    gap: 28px;
+  .bl-logo {
+    width: 52px;
+    height: 52px;
   }
-  .business-hero-copy > p {
+  .business-hero-copy > p,
+  .business-account-copy > p {
     font-size: 16px;
   }
   .business-actions .ds-btn,
-  .business-account-end .ds-btn,
+  .business-account-copy .ds-btn,
   .business-start > .ds-btn {
     justify-content: center;
     width: 100%;
@@ -650,6 +851,31 @@
   .business-main .business-hero-foot {
     margin-top: 28px;
     padding-top: 20px;
+  }
+  .business-account {
+    gap: 32px;
+    padding: 32px 0 0 20px;
+    border-radius: 16px;
+  }
+  .business-account-copy {
+    padding-right: 20px;
+  }
+  /* A phone shows the candidate list alone, at full reading size. */
+  .bp {
+    grid-template-columns: minmax(0, 1fr);
+    margin-right: 20px;
+    border-radius: 14px 14px 0 0;
+  }
+  .bp-side,
+  .bp-primary,
+  .bp-person {
+    display: none;
+  }
+  .bp-split {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .bp-list {
+    border-right: 0;
   }
 }
 @media (prefers-reduced-motion: reduce) {

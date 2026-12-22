@@ -1014,38 +1014,57 @@ export const englishUi: Readonly<Record<string, string>> = {
   ფუნქციები: 'Features',
   'კანდიდატები თქვენ მიერ მითითებული გზით დაგიკავშირდებიან.':
     'Candidates contact you the way you choose.',
-  'ანგარიში უფასოა. JOBX-ის CV ბაზა იხსნება SUPER VIP განთავსებით.':
-    'The account is free. The JOBX CV database opens with a Super VIP placement.',
+  'ხედავთ, რამდენმა ნახა ვაკანსია':
+    'See how many people viewed your job',
+  'ვაკანსიას ერთხელ ამატებთ, მერე ასწორებთ და ვადას აგრძელებთ, როცა დაგჭირდებათ.':
+    'Add a job once, then edit it and extend its deadline whenever you need to.',
+  'კანდიდატები ერთ სიაშია':
+    'Candidates in one list',
+  'JOBX-ის რეზიუმით დაინტერესებული კანდიდატი თავად ჩნდება. ელფოსტაზე მიღებულ CV-ს თქვენ ტვირთავთ.':
+    'Candidates who apply with a JOBX CV appear on their own. CVs that reach you by email you upload yourself.',
+  'პასუხობთ მზა ტექსტით':
+    'Reply with a ready-made text',
+  'ირჩევთ კანდიდატს, იბარებთ გასაუბრებაზე და იმავე გვერდიდან სწერთ.':
+    'Pick a candidate, invite them to an interview and write to them from the same page.',
+  'ვაკანსიები, კანდიდატები და მათი CV-ები ერთ ადგილას. ანგარიში უფასოა.':
+    'Your jobs, candidates and their CVs in one place. The account is free.',
+  'თქვენი ვაკანსია':
+    'Your job',
+  'CV-ის ატვირთვა':
+    'Upload a CV',
+  'მიწერა':
+    'Message',
+  'სამუშაო გამოცდილება':
+    'Work experience',
+  'გიორგი მაისურაძე':
+    'Giorgi Maisuradze',
+  'მარიამ კაპანაძე':
+    'Mariam Kapanadze',
+  'ლუკა გელაშვილი':
+    'Luka Gelashvili',
+  'თამარ ჯაფარიძე':
+    'Tamar Japaridze',
+  'ნბ':
+    'NB',
+  'გმ':
+    'GM',
+  'მკ':
+    'MK',
+  'ლგ':
+    'LG',
+  'თჯ':
+    'TJ',
   'JOBX დამსაქმებლებისთვის':
     'JOBX for employers',
   'ვამოწმებთ':
     'We review it',
   'ვაკანსია ქვეყნდება':
     'The job goes live',
-  'რას აკეთებთ კომპანიის ანგარიშით':
-    'What you do with a company account',
-  'თუ ხშირად ეძებთ თანამშრომლებს, ვაკანსიებსა და კანდიდატებს აქ მართავთ.':
-    'If you hire often, this is where you manage your jobs and candidates.',
   'გაგზავნილ განცხადებას ადმინისტრატორი გამოქვეყნებამდე ამოწმებს.':
     'An administrator checks every submission before it is published.',
   'განათავსეთ ვაკანსია JOBX.GE-ზე':
     'Post a job on JOBX.GE',
-  'კანდიდატს გადაიყვანთ ეტაპზე „გასაუბრებაზე“ და მზა ტექსტით მისწერთ.':
-    'Move a candidate to “Interview” and write to them with a ready-made text.',
-  'ლოგოსა და კომპანიის აღწერას ერთხელ ავსებთ და ყველა თქვენს ვაკანსიაზე გამოჩნდება.':
-    'Fill in your logo and company description once and they appear on all your jobs.',
-  'ამატებთ ვაკანსიას':
-    'Add a job',
   'კანდიდატი': 'Candidates',
-  'წერილის მიწერა': 'Write an email',
-  'აგროვებთ კანდიდატებს':
-    'Collect candidates',
-  'ირჩევთ და პასუხობთ':
-    'Choose and reply',
-  'გამარჯობა! გვსურს გასაუბრებაზე მოგიწვიოთ.':
-    'Hello! We would like to invite you to an interview.',
-  'JOBX-ზე შექმნილი რეზიუმით დაინტერესებული კანდიდატი სიაში თავად ჩნდება. ელფოსტაზე მიღებულ CV-ს თქვენ ამატებთ.':
-    'Candidates who apply with a JOBX CV appear in your list on their own. CVs that reach you by email you add yourself.',
   'როგორ განათავსოთ ვაკანსია':
     'How to post a job',
   'რეგისტრაცია საჭირო არ არის.':

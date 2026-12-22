@@ -24,7 +24,7 @@ import {
 } from '@/lib/placement';
 import { billingSettings } from '@/lib/server/billing';
 import { breadcrumbs, jsonLd } from '@/lib/seo';
-import { AccountSteps } from './account-steps';
+import { ListingArt, WorkspaceArt } from './business-art';
 import './business.css';
 
 /* The address printed in the offer for employers. */
@@ -42,6 +42,21 @@ const postingSteps = [
   {
     title: 'ვაკანსია ქვეყნდება',
     text: 'კანდიდატები თქვენ მიერ მითითებული გზით დაგიკავშირდებიან.',
+  },
+];
+
+const accountPoints = [
+  {
+    title: 'ხედავთ, რამდენმა ნახა ვაკანსია',
+    text: 'ვაკანსიას ერთხელ ამატებთ, მერე ასწორებთ და ვადას აგრძელებთ, როცა დაგჭირდებათ.',
+  },
+  {
+    title: 'კანდიდატები ერთ სიაშია',
+    text: 'JOBX-ის რეზიუმით დაინტერესებული კანდიდატი თავად ჩნდება. ელფოსტაზე მიღებულ CV-ს თქვენ ტვირთავთ.',
+  },
+  {
+    title: 'პასუხობთ მზა ტექსტით',
+    text: 'ირჩევთ კანდიდატს, იბარებთ გასაუბრებაზე და იმავე გვერდიდან სწერთ.',
   },
 ];
 
@@ -117,6 +132,14 @@ export async function BusinessPageView({
       <PublicHeader />
       <main className="business-main">
         <section className="business-hero" aria-labelledby="business-title">
+          <Image
+            src="/brand/jobx-mark.png"
+            alt=""
+            width={690}
+            height={535}
+            sizes="(max-width: 700px) 1px, 620px"
+            className="business-hero-mark"
+          />
           <div className="business-hero-body">
             <div className="business-hero-copy">
               <p className="business-hero-kicker">
@@ -152,14 +175,7 @@ export async function BusinessPageView({
                 </Link>
               </div>
             </div>
-            <Image
-              src="/brand/jobx-mark.png"
-              alt=""
-              width={690}
-              height={535}
-              sizes="(max-width: 700px) 132px, (max-width: 1000px) 220px, 380px"
-              className="business-hero-mark"
-            />
+            <ListingArt />
           </div>
           <ul className="business-hero-foot">
             <li>
@@ -288,25 +304,33 @@ export async function BusinessPageView({
           )}
         </section>
 
-        <section id="features" aria-labelledby="business-features-title">
-          <div className="business-section-heading">
+        <section
+          id="features"
+          className="business-account"
+          aria-labelledby="business-features-title"
+        >
+          <div className="business-account-copy">
             <h2 id="business-features-title">
-              <UiText>{'რას აკეთებთ კომპანიის ანგარიშით'}</UiText>
+              <UiText>კომპანიის ანგარიში</UiText>
             </h2>
             <p>
               <UiText>
-                თუ ხშირად ეძებთ თანამშრომლებს, ვაკანსიებსა და კანდიდატებს აქ
-                მართავთ.
+                ვაკანსიები, კანდიდატები და მათი CV-ები ერთ ადგილას. ანგარიში
+                უფასოა.
               </UiText>
             </p>
-          </div>
-          <AccountSteps />
-          <div className="business-account-end">
-            <p>
-              <UiText>
-                ანგარიში უფასოა. JOBX-ის CV ბაზა იხსნება SUPER VIP განთავსებით.
-              </UiText>
-            </p>
+            <ul>
+              {accountPoints.map(({ title, text }) => (
+                <li key={title}>
+                  <h3>
+                    <UiText>{title}</UiText>
+                  </h3>
+                  <p>
+                    <UiText>{text}</UiText>
+                  </p>
+                </li>
+              ))}
+            </ul>
             <Link
               href="/company?register=1"
               prefetch={false}
@@ -316,6 +340,7 @@ export async function BusinessPageView({
               <ArrowRight size={18} aria-hidden="true" />
             </Link>
           </div>
+          <WorkspaceArt />
         </section>
 
         <section
