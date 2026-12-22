@@ -1383,7 +1383,12 @@ export async function loadPastEmployers(
   const filters = `($4='' OR company ILIKE $4 OR array_to_string(names||emails,' ') ILIKE $4 OR vacancies::text ILIKE $4
       OR ($5<>'' AND regexp_replace(array_to_string(phones,' '),'[^0-9 ]| (?=[0-9]{2}( |$))','','g') LIKE $5))
     AND ($6<>'withPhone' OR cardinality(phones)>0) AND ($6<>'email_only' OR cardinality(phones)=0)
-    AND ($7='' OR $7=ANY(sources))`;
+    AND (cardinality($7::text[])=0 OR sources && $7::text[])`;
+  // The page names a site as people read it (hr.ge); the directory keeps short ids (hr).
+  const source = (input.source ?? '').trim();
+  const sourceIds = Object.keys(SOURCE_LABELS).filter(
+    (id) => id === source || SOURCE_LABELS[id] === source,
+  );
   const args = [
     [...active.map((e) => e.lead.employerKey), ...catalog.suppressedKeys],
     [
@@ -1396,7 +1401,7 @@ export async function loadPastEmployers(
     q ? likeText(q) : '',
     digits.length >= 4 ? likeText(digits) : '',
     input.channel ?? 'all',
-    input.source ?? '',
+    sourceIds.length ? sourceIds : source ? [source] : [],
   ];
   try {
     const rows = (
@@ -1407,18 +1412,22 @@ export async function loadPastEmployers(
       )
     ).rows;
     const sources = (
-      await db().query<{ source: string }>(
-        `SELECT DISTINCT unnest(sources) source FROM employer_directory d WHERE ${where} ORDER BY 1`,
+      await db().query<{ source: string | null; count: number }>(
+        `WITH past AS (SELECT sources FROM employer_directory d WHERE ${where})
+         SELECT NULL source,count(*)::int count FROM past
+         UNION ALL SELECT s,count(*)::int FROM past,unnest(sources) s GROUP BY s ORDER BY count DESC,source`,
         args.slice(0, 3),
       )
     ).rows;
     return {
       total: rows[0]?.total ?? 0,
       page,
-      sources: sources.map(({ source }) => ({
-        id: source,
-        label: SOURCE_LABELS[source] ?? source,
-      })),
+      all: sources.find((row) => row.source === null)?.count ?? 0,
+      sources: sources.flatMap(({ source, count }) =>
+        source === null
+          ? []
+          : [{ id: source, label: SOURCE_LABELS[source] ?? source, count }],
+      ),
       rows: rows.map((row) => ({
         employerKey: row.employer_key,
         company: row.company,
@@ -1434,7 +1443,7 @@ export async function loadPastEmployers(
     };
   } catch (error) {
     if ((error as { code?: string }).code !== '42P01') throw error;
-    return { total: 0, page, sources: [], rows: [] };
+    return { total: 0, page, all: 0, sources: [], rows: [] };
   }
 }
 async function locked(c: PoolClient, key: string) {

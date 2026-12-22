@@ -213,6 +213,8 @@
 .cw-tabs button span { margin-left: 4px; color: var(--ds-ink-3); font-weight: 400; }
 .cw-tabs button[aria-pressed='true'] { border-color: var(--ds-accent); background: var(--ds-accent-soft); color: var(--ds-accent-ink); }
 .cw-tabs button[aria-pressed='true'] span { color: var(--ds-accent-ink); }
+.cw-sites { align-items: center; }
+.cw-sites legend { float: left; margin-right: 6px; padding: 0; color: var(--ds-ink-2); font-size: 13px; }
 .cw-filters { display: flex; flex-wrap: wrap; align-items: end; gap: 8px; margin-bottom: 12px; }
 .cw-filters .cw-search { flex: 1 1 100%; }
 .cw-select { display: grid; gap: 2px; flex: 1 1 140px; max-width: 200px; font-size: 12px; color: var(--ds-ink-2); }
@@ -258,6 +260,8 @@
 /* Phone: the queue is its own page, the menu sits at the bottom. */
 @media (max-width: 900px) {
   .cw-searchline { flex-wrap: wrap; }
+  .cw fieldset.cw-sites { flex-wrap: nowrap; margin-inline: -12px; padding-inline: 12px; overflow-x: auto; }
+  .cw-sites > * { flex: none; }
   .cw-searchline .cw-search { flex-basis: 100%; }
   .cw { display: block; height: auto; min-height: 100dvh; padding-bottom: 72px; }
   .cw-bar { min-height: calc(100dvh - 72px); padding-bottom: 12px; }

@@ -112,6 +112,11 @@ void test(
     assert.equal((await loadPastEmployers(actor, { q: '%' })).total, 0);
     assert.equal((await loadPastEmployers(actor, { channel: 'email_only' })).total, 0);
     assert.equal((await loadPastEmployers(actor, { source: 'joob' })).total, 0);
+    for (const { id, label, count } of past.sources) {
+      assert.equal((await loadPastEmployers(actor, { source: id })).total, count);
+      assert.equal((await loadPastEmployers(actor, { source: label })).total, count, label);
+    }
+    assert.equal(past.all, past.total);
 
     // Not in the daily queue, but its card opens and can be worked on like any other.
     const key = row.employerKey;

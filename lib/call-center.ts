@@ -232,7 +232,9 @@ export type PastEmployer = {
 export type PastEmployersResponse = {
   total: number;
   page: number;
-  sources: { id: string; label: string }[];
+  /** Every past employer, whatever is searched or filtered. */
+  all: number;
+  sources: { id: string; label: string; count: number }[];
   rows: PastEmployer[];
 };
 export type CallQueueSettings = {

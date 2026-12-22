@@ -67,7 +67,6 @@ export function CallsWorkspace({ initialActor, initialMode, initialCompany }: { 
   const [emailPage, setEmailPage] = useState(0);
   const [past, setPast] = useState<{ key: string; data: PastEmployersResponse } | null>(null);
   const [pastError, setPastError] = useState<{ key: string; message: string } | null>(null);
-  const [pastSource, setPastSource] = useState('');
   const preset: CallQueuePreset = heat === 'quick_sme' || heat === 'warm_cv' ? heat : 'all';
   const tier = heat in tierNames ? heat : 'all';
   const [emailSegment, setEmailSegment] = useState<CallEmailSegment>('all_eligible');
@@ -87,7 +86,7 @@ export function CallsWorkspace({ initialActor, initialMode, initialCompany }: { 
   const emailLoading = !emails && emailError?.key !== emailKey;
   // Employers without an open vacancy are thousands, so the server searches and pages them.
   const pastChannel = channel === 'withPhone' || channel === 'email_only' ? channel : 'all';
-  const pastKey = `/api/calls/past?${new URLSearchParams({ q: search.trim(), channel: pastChannel, source: pastSource, page: String(page) })}`;
+  const pastKey = `/api/calls/past?${new URLSearchParams({ q: search.trim(), channel: pastChannel, source: source === 'all' ? '' : source, page: String(page) })}`;
   const pastList = past?.data;
   const pastLoading = mode === 'past' && past?.key !== pastKey && pastError?.key !== pastKey;
   const [loading, setLoading] = useState(true), [busy, setBusy] = useState(false);
@@ -104,7 +103,9 @@ export function CallsWorkspace({ initialActor, initialMode, initialCompany }: { 
   const narrow = useSyncExternalStore(subscribeNarrow, () => window.matchMedia('(max-width: 900px)').matches, () => false);
   const actor = queue?.actor ?? initialActor;
   const leads = queue?.leads ?? [];
-  const sources = [...new Set(leads.flatMap(item => item.sourceLabels))].sort();
+  const sourceCounts = new Map<string, number>();
+  for (const item of leads) for (const label of item.sourceLabels) sourceCounts.set(label, (sourceCounts.get(label) ?? 0) + 1);
+  const sources = [...sourceCounts.keys()].sort();
   const lead = leads.find(item => item.employerKey === selected);
   const draft = lead ? drafts.get(lead.employerKey) ?? draftFrom(lead) : null;
 
@@ -118,13 +119,13 @@ export function CallsWorkspace({ initialActor, initialMode, initialCompany }: { 
   const later = leads.filter(item => mineOrFree(item) && isLeadWorkPending(item.work) && !isFollowupOverdue(item.work) && !started.includes(item)).sort((a, b) => (a.work?.followupAt ?? 'z').localeCompare(b.work?.followupAt ?? 'z'));
   const found = queueSearch.trim() ? leads.filter(item => matches(item, queueSearch)) : null;
   const filtered = leads.filter(item => (channel === 'all' || (channel === 'withPhone' ? item.phones.length > 0 : item.contactChannel === channel)) && leadMatchesDateFilter(item, dateFilter) && (source === 'all' || item.sourceLabels.includes(source)) && (entityType === 'all' || item.entityType === entityType) && leadMatchesPreset(item, preset) && leadMatchesTier(item, tier) && (owner === 'all' || (owner === 'free' ? !assigned(item) : owner === 'mine' ? owned(item, actor) : item.work?.assignedOperatorId === owner)) && matches(item, search));
-  const filterKey = JSON.stringify([mode, search, owner, dateFilter, source, pastSource, entityType, heat, channel, emailSegment, emailStatus]);
+  const filterKey = JSON.stringify([mode, search, owner, dateFilter, source, entityType, heat, channel, emailSegment, emailStatus]);
   const [previousFilterKey, setPreviousFilterKey] = useState(filterKey);
   if (previousFilterKey !== filterKey) { setPreviousFilterKey(filterKey); setPage(0); setEmailPage(0); setEmailSelection(new Set()); }
   const safePage = Math.min(page, Math.max(0, Math.ceil(filtered.length / PAGE_SIZE) - 1));
   const safeEmailPage = Math.min(emailPage, Math.max(0, Math.ceil(emailRows.length / PAGE_SIZE) - 1));
-  const hasFilters = !!search.trim() || (mode === 'past' ? pastChannel !== 'all' || !!pastSource : dateFilter !== 'all' || source !== 'all' || entityType !== 'all' || heat !== 'all' || (mode === 'base' && (owner !== 'all' || channel !== 'all')));
-  function clearFilters() { setSearch(''); setDateFilter('all'); setSource('all'); setEntityType('all'); setHeat('all'); setOwner('all'); setChannel('all'); setPastSource(''); }
+  const hasFilters = !!search.trim() || (mode === 'past' ? pastChannel !== 'all' || source !== 'all' : dateFilter !== 'all' || source !== 'all' || entityType !== 'all' || heat !== 'all' || (mode === 'base' && (owner !== 'all' || channel !== 'all')));
+  function clearFilters() { setSearch(''); setDateFilter('all'); setSource('all'); setEntityType('all'); setHeat('all'); setOwner('all'); setChannel('all'); }
   useEffect(() => {
     selectedRef.current = selected;
     // Back in the list, the operator is where they left it.
@@ -197,7 +198,8 @@ export function CallsWorkspace({ initialActor, initialMode, initialCompany }: { 
     return () => controller.abort();
   }, [mode, emailUrl, emailKey]);
   useEffect(() => {
-    if (mode !== 'past') return;
+    // The base shows how many past companies there are, so their number is read once there too.
+    if (mode !== 'past' && (mode !== 'base' || past)) return;
     const controller = new AbortController();
     const timer = window.setTimeout(() => {
       fetch(pastKey, { signal: controller.signal, cache: 'no-store' }).then(async response => {
@@ -210,7 +212,7 @@ export function CallsWorkspace({ initialActor, initialMode, initialCompany }: { 
       });
     }, 250);
     return () => { window.clearTimeout(timer); controller.abort(); };
-  }, [mode, pastKey, emailRevision]);
+  }, [mode, pastKey, emailRevision, past]);
   async function markEmails(keys: string[], sent: boolean) {
     const employerKeys = [...new Set(keys)];
     if (!employerKeys.length || mutationLock.current) return;
@@ -426,9 +428,10 @@ export function CallsWorkspace({ initialActor, initialMode, initialCompany }: { 
   </nav>;
   const select = (label: string, value: string, onChange: (value: string) => void, options: [string, string][]) => <label className="cw-select"><span>{label}</span><select value={value} onChange={event => onChange(event.target.value)}>{options.map(([id, name]) => <option key={id} value={id}>{name}</option>)}</select></label>;
   const searchBox = <label className="cw-search"><Search size={17} aria-hidden="true" /><span className="cw-sr">ძებნა</span><input type="search" value={search} onChange={event => setSearch(event.target.value)} placeholder="კომპანია, ნომერი, ელფოსტა ან ვაკანსია" /></label>;
+  const sourceFilter = select('წყარო', source, setSource, [['all', 'ყველა'], ...sources.map(value => [value, value] as [string, string])]);
   const commonFilters = <>
     {select('გამოქვეყნდა', dateFilter, value => setDateFilter(value as CallDateFilter), CALL_DATE_FILTERS.map(value => [value, dateNames[value]]))}
-    {select('წყარო', source, setSource, [['all', 'ყველა'], ...sources.map(value => [value, value] as [string, string])])}
+    {mode === 'emails' && sourceFilter}
     {select('ტიპი', entityType, value => setEntityType(value as typeof entityType), [['all', 'ყველა'], ...Object.entries(entityNames)])}
     {select('პრიორიტეტი', mode === 'emails' ? tier : heat, setHeat, [['all', 'ყველა'], ...(mode === 'emails' ? [] : [['quick_sme', 'მცირე ბიზნესი, მობილურით'], ['warm_cv', 'CV უკვე მიიღეს']] as [string, string][]), ...Object.entries(tierNames)])}
   </>;
@@ -439,7 +442,12 @@ export function CallsWorkspace({ initialActor, initialMode, initialCompany }: { 
     <div className="cw-filters cw-searchline">{searchBox}<button type="button" className="cw-filter-toggle" aria-expanded={filtersOpen} onClick={() => setFiltersOpen(!filtersOpen)}><SlidersHorizontal size={17} aria-hidden="true" />ფილტრები{count > 0 && <b>{count}</b>}</button>{clear}</div>
     {filtersOpen && <div className="cw-filters">{children}</div>}
   </>;
-  const baseCount = mode === 'past' ? [pastChannel !== 'all', !!pastSource].filter(Boolean).length : commonCount + [owner !== 'all', channel !== 'all'].filter(Boolean).length;
+  const baseCount = mode === 'past' ? Number(pastChannel !== 'all') : commonCount - Number(source !== 'all') + [owner !== 'all', channel !== 'all'].filter(Boolean).length;
+  // The site a vacancy came from is the most used filter here, so it stays in sight with its count.
+  const siteRows: [string, number][] = mode === 'past' ? (pastList?.sources ?? []).map(item => [item.label, item.count]) : [...sourceCounts].sort((a, b) => b[1] - a[1]);
+  if (source !== 'all' && !siteRows.some(([label]) => label === source)) siteRows.push([source, 0]);
+  const siteTotal = mode === 'past' ? pastList?.all : queue?.counts.all;
+  const sites = <fieldset className="cw-tabs cw-sites"><legend>რომელი საიტიდან</legend>{[['all', siteTotal] as const, ...siteRows].map(([value, count]) => <button type="button" key={value} aria-pressed={source === value} onClick={() => setSource(value)}>{value === 'all' ? 'ყველა' : value} <span>{count ?? '—'}</span></button>)}</fieldset>;
   const sentView = emailStatus === 'sent';
   const emailTargets = emailSelection.size ? [...emailSelection] : emailRows.map(item => item.employerKey);
   const today = queue?.today;
@@ -515,15 +523,16 @@ export function CallsWorkspace({ initialActor, initialMode, initialCompany }: { 
         <Pagination total={emailRows.length} page={safeEmailPage} onPage={setEmailPage} />
       </section> : <section>
         <header className="cw-head"><h2>ბაზა</h2></header>
-        <fieldset className="cw-tabs"><legend className="cw-sr">რომელი კომპანიები</legend><button type="button" aria-pressed={mode === 'base'} onClick={() => visit('base', null)}>აქტიური ვაკანსიით და დარეკილები <span>{queue?.counts.all ?? '—'}</span></button><button type="button" aria-pressed={mode === 'past'} onClick={() => visit('past', null)}>ძველი კომპანიები {pastList && <span>{pastList.total}</span>}</button></fieldset>
+        <fieldset className="cw-tabs"><legend className="cw-sr">რომელი კომპანიები</legend><button type="button" aria-pressed={mode === 'base'} onClick={() => visit('base', null)}>აქტიური ვაკანსიით და დარეკილები <span>{queue?.counts.all ?? '—'}</span></button><button type="button" aria-pressed={mode === 'past'} onClick={() => visit('past', null)}>ძველი კომპანიები {pastList && <span>{pastList.all}</span>}</button></fieldset>
+        {sites}
         {moreFilters(baseCount, <>{select('კონტაქტი', channel, setChannel, [['all', 'ყველა'], ['withPhone', 'ტელეფონით'], ['email_only', 'მხოლოდ ელფოსტით'], ...(mode === 'base' ? [['none', 'კონტაქტის გარეშე'] as [string, string]] : [])])}
-          {mode === 'past' ? select('წყარო', pastSource, setPastSource, [['', 'ყველა'], ...(pastList?.sources ?? []).map(item => [item.id, item.label] as [string, string])]) : <>{commonFilters}{select('ვინ მუშაობს', owner, setOwner, [['all', 'ყველა'], ['mine', 'მე'], ['free', 'არავინ'], ...(queue?.operators ?? []).filter(item => item.id !== actor.id).map(item => [item.id, item.displayName] as [string, string])])}</>}</>)}
+          {mode === 'base' && <>{commonFilters}{select('ვინ მუშაობს', owner, setOwner, [['all', 'ყველა'], ['mine', 'მე'], ['free', 'არავინ'], ...(queue?.operators ?? []).filter(item => item.id !== actor.id).map(item => [item.id, item.displayName] as [string, string])])}</>}</>)}
         {mode === 'past' ? <>
           {pastError?.key === pastKey && <p className="cw-alert" role="alert">{pastError.message}</p>}
-          {pastList?.rows.length ? <ul className="cw-card cw-list" aria-busy={pastLoading}>{pastList.rows.map(item => <li key={item.employerKey}><CallLink mode="past" company={item.employerKey} onVisit={visit}><span><b>{item.company}</b><small>{item.lastTitle}</small></span><span>{item.phones[0] ? showPhone(item.phones[0]) : item.emails[0]}</span><span><small>{item.sourceLabels.join(', ')}</small><small>ბოლო ვაკანსია: {item.lastPosted ? adminDate(item.lastPosted) : '—'}</small></span></CallLink></li>)}</ul> : pastError?.key !== pastKey && <p className="cw-empty">{pastLoading ? 'სია იტვირთება…' : 'ასეთი კომპანია ვერ მოიძებნა.'}</p>}
+          {pastList?.rows.length ? <ul className="cw-card cw-list" aria-busy={pastLoading}>{pastList.rows.map(item => <li key={item.employerKey}><CallLink mode="past" company={item.employerKey} onVisit={visit}><span><b>{item.company}</b><small>{item.lastTitle}</small></span><span>{item.phones[0] ? showPhone(item.phones[0]) : item.emails[0]}{item.phones[0] && item.emails[0] && <small>{item.emails[0]}</small>}</span><span><small>{item.sourceLabels.join(', ')}</small><small>ბოლო ვაკანსია: {item.lastPosted ? adminDate(item.lastPosted) : '—'}</small></span></CallLink></li>)}</ul> : pastError?.key !== pastKey && <p className="cw-empty">{pastLoading ? 'სია იტვირთება…' : 'ასეთი კომპანია ვერ მოიძებნა.'}</p>}
           <Pagination total={pastList?.total ?? 0} page={page} onPage={setPage} />
         </> : <>
-          {filtered.length ? <ul className="cw-card cw-list">{filtered.slice(safePage * PAGE_SIZE, (safePage + 1) * PAGE_SIZE).map(item => { const mark = leadMark(item); return <li key={item.employerKey}><CallLink mode="base" company={item.employerKey} onVisit={visit}><span><b>{item.company}</b><small>{leadReason(item)}</small></span><span>{item.phones[0] ? showPhone(item.phones[0]) : item.emails[0] ?? 'კონტაქტი არ აქვს'}</span><span><b className={`cw-state cw-tone-${mark.tone}`}>{mark.label}</b><small>{[assigned(item) && item.work?.assignedActorLabel, item.work?.lastCallAt && nearTime(item.work.lastCallAt)].filter(Boolean).join(' · ') || (item.duplicatePhoneCompanies.length ? duplicateTitle(item.duplicatePhoneCompanies, actor) : '')}</small></span></CallLink></li>; })}</ul> : <p className="cw-empty">{loading && !queue ? 'სია იტვირთება…' : 'ასეთი კომპანია ვერ მოიძებნა.'}</p>}
+          {filtered.length ? <ul className="cw-card cw-list">{filtered.slice(safePage * PAGE_SIZE, (safePage + 1) * PAGE_SIZE).map(item => { const mark = leadMark(item); return <li key={item.employerKey}><CallLink mode="base" company={item.employerKey} onVisit={visit}><span><b>{item.company}</b><small>{leadReason(item)}</small><small>{[item.sourceLabels.join(', '), item.activeJobsCount ? `აქტიური ვაკანსია: ${item.activeJobsCount}` : 'აქტიური ვაკანსია აღარ აქვს', item.latestDatePosted && `ბოლოს დადო ${adminDate(item.latestDatePosted)}`].filter(Boolean).join(' · ')}</small></span><span>{item.phones[0] ? showPhone(item.phones[0]) : item.emails[0] ?? 'კონტაქტი არ აქვს'}{item.phones[0] && item.emails[0] && <small>{item.emails[0]}</small>}</span><span><b className={`cw-state cw-tone-${mark.tone}`}>{mark.label}</b><small>{[assigned(item) && item.work?.assignedActorLabel, item.work?.lastCallAt && nearTime(item.work.lastCallAt)].filter(Boolean).join(' · ') || (item.duplicatePhoneCompanies.length ? duplicateTitle(item.duplicatePhoneCompanies, actor) : '')}</small></span></CallLink></li>; })}</ul> : <p className="cw-empty">{loading && !queue ? 'სია იტვირთება…' : 'ასეთი კომპანია ვერ მოიძებნა.'}</p>}
           <Pagination total={filtered.length} page={safePage} onPage={setPage} />
         </>}
       </section>}
