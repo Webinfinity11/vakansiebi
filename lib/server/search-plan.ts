@@ -402,7 +402,7 @@ export function searchPlan(
     ...(pricing || filters.paid ? ['salary'] : []),
   ];
   const promotionRank = (alias: string) =>
-    `CASE WHEN ${alias}.placement_expires_at>now() THEN CASE ${alias}.placement_tier WHEN 'premium' THEN 2 WHEN 'vip' THEN 1 ELSE 0 END ELSE 0 END`;
+    `CASE WHEN ${alias}.placement_expires_at>now() THEN CASE ${alias}.placement_tier WHEN 'premium' THEN 3 WHEN 'vip' THEN 2 WHEN 'basic' THEN 1 ELSE 0 END ELSE 0 END`;
   const scalar = (alias: string, key: string) =>
     preview
       ? `scalars."${key}"`

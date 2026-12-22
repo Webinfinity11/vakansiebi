@@ -1,3 +1,4 @@
+import { superVipOpensCvBase } from './cv-base-access';
 import { del } from '@vercel/blob';
 import { companyTrusted } from './trusted-companies';
 import { invoiceContact } from '../billing';
@@ -36,7 +37,7 @@ export async function companyAccounts() {
        )
        SELECT a.id,a.company_key,p.name,a.username,a.email,a.enabled,a.must_change_password,a.version,
          p.approval_status,p.trusted_mode AS "trustedMode",p.registration_code,a.representative_name,a.position,a.phone,
-         a.email_verified,p.cv_base_enabled AS "cvBaseEnabled",p.auto_sync_jobs AS "autoSyncJobs",a.role,a.created_at AS "createdAt",a.last_login_at AS "lastLoginAt",a.password_changed_at AS "passwordChangedAt",
+         a.email_verified,p.cv_base_enabled AS "cvBaseEnabled",${superVipOpensCvBase('p')} AS "cvBaseBySuperVip",p.auto_sync_jobs AS "autoSyncJobs",a.role,a.created_at AS "createdAt",a.last_login_at AS "lastLoginAt",a.password_changed_at AS "passwordChangedAt",
          (SELECT count(DISTINCT v.entry)::int FROM company_cv_base_views v WHERE v.company_key=a.company_key AND v.created_at>now()-interval '30 days') AS "baseViews",
          (SELECT count(*)::int FROM owned o WHERE o.company_key=a.company_key) AS "jobs",
          (SELECT count(*)::int FROM owned o WHERE o.company_key=a.company_key AND o.live) AS "liveJobs",

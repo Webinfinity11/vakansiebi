@@ -4,7 +4,7 @@ import { siteUrl, shareImage } from './seo';
 import {
   premiumDays,
   premiumPriceGEL,
-  vipDays,
+  basicPriceGEL,
   vipPriceGEL,
 } from './billing';
 
@@ -158,8 +158,8 @@ export const termsPage: LegalPage = {
       heading: p('6. ფასიანი განთავსება', '6. Paid placement'),
       paragraphs: [
         p(
-          `VIP განთავსება ${vipPriceGEL} ₾ ღირს, სუპერ VIP — ${premiumPriceGEL} ₾. ორივე ${vipDays === premiumDays ? `${vipDays} დღე` : `${vipDays} და ${premiumDays} დღე`} მოქმედებს. თანხა ინვოისით, საბანკო გადარიცხვით იხდება. განთავსება ჩაირთვება, როცა გადახდას დავადასტურებთ და ვაკანსია გამოქვეყნდება.`,
-          `VIP placement costs ${vipPriceGEL} GEL and Super VIP ${premiumPriceGEL} GEL. Each lasts ${vipDays === premiumDays ? `${vipDays} days` : `${vipDays} and ${premiumDays} days`}. You pay the invoice by bank transfer. The placement starts once we confirm the payment and the vacancy is published.`,
+          `სტანდარტული განთავსება ${basicPriceGEL} ₾ ღირს, VIP — ${vipPriceGEL} ₾, SUPER VIP — ${premiumPriceGEL} ₾. თითოეული ${premiumDays} დღე მოქმედებს. თანხა ინვოისით, საბანკო გადარიცხვით იხდება. განთავსება ჩაირთვება, როცა გადახდას დავადასტურებთ და ვაკანსია გამოქვეყნდება.`,
+          `Standard placement costs ${basicPriceGEL} GEL, VIP ${vipPriceGEL} GEL and Super VIP ${premiumPriceGEL} GEL. Each lasts ${premiumDays} days. You pay the invoice by bank transfer. The placement starts once we confirm the payment and the vacancy is published.`,
         ),
         p(
           'თუ კაბინეტში დასრულების შეხსენება ჩართულია, განთავსების დასრულებამდე 3 დღით ადრე ელფოსტაზე განახლების ინვოისს გამოგიგზავნით. გადახდის შემდეგ განთავსება კიდევ 30 დღით გაგრძელდება. გადაუხდელი ინვოისი დასრულებიდან 7 დღეში უქმდება. თანხა ავტომატურად არასდროს ჩამოგეჭრება.',

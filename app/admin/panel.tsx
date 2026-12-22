@@ -2244,7 +2244,7 @@ export default function AdminPanel() {
                   <p className="notice editor-notice">
                     {selected.placement_active
                       ? `${placementLabels[selected.placement_tier]} აქტიურია ${time(selected.placement_expires_at)}-მდე.`
-                      : `${placementLabels[selected.placement_tier]}-ის ვადა დასრულებულია. განთავსება სტანდარტულია.`}
+                      : `${placementLabels[selected.placement_tier]}-ის ვადა დასრულებულია. განთავსება უფასოა.`}
                   </p>
                 )}
               {submission && (

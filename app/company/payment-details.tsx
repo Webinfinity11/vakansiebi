@@ -1,5 +1,6 @@
 'use client';
 
+import { placementLabels } from '@/lib/placement';
 import { useState } from 'react';
 import { invoiceNumber, type CompanyInvoiceDetails } from '@/lib/billing';
 import './billing.css';
@@ -41,7 +42,7 @@ function CopyValue({ label, value }: { label: string; value: string }) {
 
 export function PaymentDetails({ invoice, nextNote }: { invoice: CompanyInvoiceDetails; nextNote?: string }) {
   return <section className="cp-payment-details" aria-label="გადახდის მონაცემები">
-    <p>{invoice.placementTier === 'vip' ? 'VIP' : 'სუპერ VIP'} განთავსება · {invoice.serviceDays} დღე</p>
+    <p>{placementLabels[invoice.placementTier]} განთავსება · {invoice.serviceDays} დღე</p>
     <dl>
       <div><dt>მიმღები</dt><dd>{invoice.payeeName}</dd></div>
       <div><dt>ბანკი</dt><dd>{invoice.bankName}</dd></div>

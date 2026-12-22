@@ -155,7 +155,7 @@ test('sales projection builds honest VIP/Super VIP forecasts, WhatsApp links, an
   assert.equal(lead.projection.avgViewsPerJob, 45);
   assert.ok(lead.projection.vipViewsForecast.includes('ნახვა'));
   assert.ok(lead.projection.superVipViewsForecast.includes('ნახვა'));
-  assert.ok(lead.projection.outreachMessage.includes('20 ₾'));
+  assert.ok(lead.projection.outreachMessage.includes('100 ₾'));
   assert.ok(lead.projection.outreachMessage.includes('50 ₾'));
   assert.ok(buildWhatsappLink('599 12 34 56', 'Hi').startsWith('https://wa.me/995599123456?text='));
   assert.equal(buildWhatsappLink('032 212 34 56', 'Hi'), '');

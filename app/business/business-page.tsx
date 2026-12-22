@@ -18,11 +18,20 @@ import { PublicHeader } from '../public-header';
 import { ServerSiteFooter } from '../server-site-footer';
 import {
   invoiceContact,
+  basicPriceGEL,
+  paidPlacementPrices,
+  placementDays,
   premiumDays,
+  premiumDiscountPercent,
+  premiumOldPriceGEL,
   premiumPriceGEL,
   vipPriceGEL,
-  vipDays,
 } from '@/lib/billing';
+import {
+  placementFeatures,
+  placementLabels,
+  placementTiers,
+} from '@/lib/placement';
 import { billingSettings } from '@/lib/server/billing';
 import { publicJobs } from '@/lib/server/jobs';
 import { employerPagesIfReady } from '@/lib/server/employers';
@@ -101,52 +110,8 @@ export async function BusinessPageView({
       label: 'დამსაქმებელი',
     },
   ].filter((item): item is { value: string; label: string } => !!item);
-  const plans = [
-    {
-      tier: 'standard',
-      name: 'სტანდარტული',
-      price: 'უფასო',
-      period: 'საბაზისო განთავსება',
-      description: 'ვაკანსიის სტანდარტული გამოქვეყნება ძიების შედეგებში.',
-      features: [
-        'ვაკანსიის სრული აღწერა და პირობები',
-        'კომპანიის სახელი და ლოგო',
-        'განაცხადის მიღების თქვენთვის სასურველი გზა',
-      ],
-      className: 'business-plan-standard',
-    },
-    {
-      tier: 'vip',
-      name: 'VIP',
-      price: `${vipPriceGEL} ₾`,
-      period: '{0} დღით',
-      periodValues: [vipDays],
-      description: 'ვაკანსია სტანდარტულ განცხადებებზე წინ გამოჩნდება.',
-      features: [
-        'სტანდარტული განთავსების შესაძლებლობები',
-        'სტანდარტულ შედეგებზე წინ გამოჩენა',
-        '{0} დღე გააქტიურებიდან',
-      ],
-      className: 'business-plan-vip',
-    },
-    {
-      tier: 'premium',
-      name: 'სუპერ VIP',
-      price: `${premiumPriceGEL} ₾`,
-      period: '{0} დღით',
-      periodValues: [premiumDays],
-      description: 'მეტი ხილვადობა შესაბამისი ძიების შედეგების თავში.',
-      features: [
-        'სტანდარტული განთავსების შესაძლებლობები',
-        'VIP და სტანდარტულ შედეგებზე წინ გამოჩენა',
-        '{0} დღე გააქტიურებიდან',
-      ],
-      className: 'business-plan-premium',
-    },
-  ];
-  // All three packages are always listed; without payment details a paid package
-  // is requested through the contact page instead of the posting form.
-  const shownPlans = plans;
+  // Every package is always listed; without payment details a paid one is requested
+  // through the contact page instead of the posting form.
   const allQuestions: {
     question: string;
     answer: string;
@@ -156,7 +121,7 @@ export async function BusinessPageView({
     {
       question: 'შემიძლია ვაკანსია უფასოდ განვათავსო?',
       answer:
-        'დიახ. აირჩიეთ სტანდარტული განთავსება და შეავსეთ ვაკანსიის ფორმა. განცხადების გამოქვეყნება უფასოა, რეგისტრაცია საჭირო არ არის. ვაკანსია ადმინისტრატორის შემოწმებისა და დამტკიცების შემდეგ გამოჩნდება.',
+        'დიახ. აირჩიეთ უფასო განთავსება და შეავსეთ ვაკანსიის ფორმა. განცხადების გამოქვეყნება უფასოა, რეგისტრაცია საჭირო არ არის. ვაკანსია ადმინისტრატორის შემოწმებისა და დამტკიცების შემდეგ გამოჩნდება.',
     },
     {
       question: 'მჭირდება რეგისტრაცია?',
@@ -166,20 +131,19 @@ export async function BusinessPageView({
     {
       question: 'როდის გამოჩნდება ვაკანსია?',
       answer:
-        'ვაკანსიის გაგზავნის შემდეგ განცხადებას ადმინისტრატორი ამოწმებს. საიტზე ის დამტკიცების შემდეგ გამოჩნდება. VIP და სუპერ VIP განთავსებისთვის გადახდის დადასტურებაც საჭიროა.',
+        'ვაკანსიის გაგზავნის შემდეგ განცხადებას ადმინისტრატორი ამოწმებს. საიტზე ის დამტკიცების შემდეგ გამოჩნდება. ფასიანი განთავსებისთვის გადახდის დადასტურებაც საჭიროა.',
     },
     {
-      question: 'რა ღირს VIP განთავსება?',
+      question: 'რა ღირს ფასიანი განთავსება?',
       answer:
-        'VIP განთავსება ღირს {0} ₾ და მოქმედებს {1} დღე გააქტიურებიდან. ვადის ამოწურვის შემდეგ განცხადება სტანდარტულად დარჩება, თუ განაცხადების მიღების ვადა ჯერ არ გასულა.',
-      values: [vipPriceGEL, vipDays],
+        'სტანდარტული განთავსება ღირს {0} ₾, VIP — {1} ₾, SUPER VIP — {2} ₾. სამივე პაკეტი მოქმედებს {3} დღე გააქტიურებიდან. ვადის ამოწურვის შემდეგ ვაკანსია უფასო განთავსებაზე გადავა, თუ განაცხადების მიღების ვადა ჯერ არ გასულა.',
+      values: [basicPriceGEL, vipPriceGEL, premiumPriceGEL, premiumDays],
       paid: true,
     },
     {
       question: 'როგორ გადავიხადო განთავსების საფასური?',
       answer:
-        'განცხადებაში VIP-ის ან სუპერ VIP-ის არჩევისას მიიღებთ ინვოისს საბანკო რეკვიზიტებითა და გადარიცხვის დანიშნულებით. სუპერ VIP-ის ფასი {0} ₾-ია {1} დღისთვის. განთავსება განცხადებისა და ჩარიცხვის დადასტურების შემდეგ გააქტიურდება. თანხა ავტომატურად არ ჩამოიჭრება.',
-      values: [premiumPriceGEL, premiumDays],
+        'ფასიანი პაკეტის არჩევისას მიიღებთ ინვოისს საბანკო რეკვიზიტებითა და გადარიცხვის დანიშნულებით. განთავსება განცხადებისა და ჩარიცხვის დადასტურების შემდეგ გააქტიურდება. თანხა ავტომატურად არ ჩამოიჭრება.',
       paid: true,
     },
   ];
@@ -247,7 +211,7 @@ export async function BusinessPageView({
             <ul className="business-hero-points">
               <li>
                 <Check size={16} aria-hidden="true" />
-                <UiText>უფასო სტანდარტული განთავსება</UiText>
+                <UiText>უფასო განთავსება</UiText>
               </li>
               <li>
                 <Check size={16} aria-hidden="true" />
@@ -358,7 +322,7 @@ export async function BusinessPageView({
                 {premiumAvailable && (
                   <li>
                     <Check size={15} aria-hidden="true" />
-                    <UiText>{'საჭიროების შემთხვევაში VIP ან სუპერ VIP'}</UiText>
+                    <UiText>{'საჭიროების შემთხვევაში VIP ან SUPER VIP'}</UiText>
                   </li>
                 )}
               </ul>
@@ -477,61 +441,73 @@ export async function BusinessPageView({
               <UiText>
                 {premiumAvailable
                   ? 'განთავსების ტიპს განცხადების შევსებისას აირჩევთ.'
-                  : 'სტანდარტული განთავსება უფასოა. ფასიან განთავსებაზე კითხვით დაგვიკავშირდით.'}
+                  : 'საბაზისო განთავსება უფასოა. ფასიან განთავსებაზე კითხვით დაგვიკავშირდით.'}
               </UiText>
             </p>
           </div>
-          <div
-            className={`business-plan-grid${shownPlans.length === 1 ? ' business-plan-grid--single' : ''}`}
-          >
-            {shownPlans.map((plan) => (
+          <div className="business-plan-grid">
+            {placementTiers.map((tier) => (
               <article
-                key={plan.name}
-                className={`business-plan ${plan.className}`}
+                key={tier}
+                className={`business-plan${tier === 'premium' ? ' business-plan-premium' : ''}`}
               >
-                <div className="business-plan-top">
-                  <h3 className="business-plan-label">
-                    <UiText>{plan.name}</UiText>
-                  </h3>
+                <h3 className="business-plan-label">
+                  <UiText>{placementLabels[tier]}</UiText>
+                </h3>
+                <div className="business-plan-price">
+                  <strong>
+                    {tier === 'standard' ? 0 : paidPlacementPrices[tier]} ₾
+                  </strong>
+                  {tier === 'premium' && (
+                    <s>
+                      <span className="sr-only">
+                        <UiText>{'ძველი ფასი:'}</UiText>{' '}
+                      </span>
+                      {premiumOldPriceGEL} ₾
+                    </s>
+                  )}
+                  {tier !== 'standard' && (
+                    <span>
+                      <UiText values={[placementDays[tier]]}>
+                        {'{0} დღე'}
+                      </UiText>
+                    </span>
+                  )}
                 </div>
-                <p className="business-plan-price">
-                  <UiText>{plan.price}</UiText>
-                  <span>
-                    <UiText values={plan.periodValues}>{plan.period}</UiText>
-                  </span>
-                </p>
-                <p className="business-plan-description">
-                  <UiText>{plan.description}</UiText>
-                </p>
+                {tier === 'premium' && (
+                  <p className="business-plan-offer">
+                    <UiText values={[premiumDiscountPercent]}>
+                      {'{0}%-იანი ფასდაკლება'}
+                    </UiText>
+                  </p>
+                )}
                 <ul>
-                  {plan.features.map((feature) => (
+                  {placementFeatures[tier].map((feature) => (
                     <li key={feature}>
                       <Check size={15} aria-hidden="true" />
-                      <UiText
-                        values={[plan.tier === 'vip' ? vipDays : premiumDays]}
-                      >
-                        {feature}
-                      </UiText>
+                      <UiText>{feature}</UiText>
                     </li>
                   ))}
                 </ul>
                 <Link
                   href={
-                    plan.tier === 'standard' || premiumAvailable
-                      ? `/post-job?placement=${plan.tier}`
+                    tier === 'standard' || premiumAvailable
+                      ? `/post-job?placement=${tier}`
                       : '/contact'
                   }
                   prefetch={false}
                   className="business-plan-button"
                 >
-                  {plan.tier !== 'standard' && !premiumAvailable ? (
+                  {tier !== 'standard' && !premiumAvailable ? (
                     <UiText>დაგვიკავშირდით</UiText>
-                  ) : plan.tier === 'standard' ? (
+                  ) : tier === 'standard' ? (
                     <UiText>უფასოდ განთავსება</UiText>
-                  ) : plan.tier === 'vip' ? (
+                  ) : tier === 'basic' ? (
+                    <UiText>სტანდარტულის არჩევა</UiText>
+                  ) : tier === 'vip' ? (
                     <UiText>VIP-ის არჩევა</UiText>
                   ) : (
-                    <UiText>სუპერ VIP-ის არჩევა</UiText>
+                    <UiText>SUPER VIP-ის არჩევა</UiText>
                   )}
                   <ArrowUpRight size={17} aria-hidden="true" />
                 </Link>
@@ -542,7 +518,7 @@ export async function BusinessPageView({
             <p className="business-plan-terms">
               <UiText>
                 {
-                  'VIP-ისა და სუპერ VIP-ის 30-დღიანი პერიოდი იწყება განცხადებისა და ჩარიცხვის დადასტურების შემდეგ. შემდეგ ვაკანსია სტანდარტულად რჩება მის ბოლო ვადამდე. თანხა ავტომატურად არ ჩამოიჭრება.'
+                  'ფასიანი პაკეტის 30-დღიანი პერიოდი იწყება განცხადებისა და ჩარიცხვის დადასტურების შემდეგ. დასრულების შემდეგ ვაკანსია უფასო განთავსებაზე რჩება მის ბოლო ვადამდე. თანხა ავტომატურად არ ჩამოიჭრება.'
                 }
               </UiText>
             </p>

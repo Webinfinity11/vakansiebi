@@ -7,7 +7,7 @@ import type { JobRejection } from '../job-rejection';
 import { removeSubmittedDraft } from './company-job-drafts';
 import { jobQuestionsSchema } from '../job-questions';
 import { z } from 'zod';
-import type { PlacementTier } from '../placement';
+import { placementTiers, type PaidPlacement, type PlacementTier } from '../placement';
 import { db } from './db';
 import { ApiError } from './auth';
 import type { CompanyIdentity } from '../company-portal';
@@ -40,7 +40,7 @@ type ListedJob = OwnedJob & {
   invoice: {
     status: string;
     token: string;
-    placement_tier: 'vip' | 'premium';
+    placement_tier: PaidPlacement;
     number: string;
     amount_gel: number;
     service_days: number;
@@ -124,7 +124,7 @@ export async function changeCompanyJob(
       : {}),
   };
   const placement = z
-    .enum(['standard', 'vip', 'premium'])
+    .enum(placementTiers)
     .parse(data.action === 'create' ? (data.form?.placement ?? 'standard') : 'standard');
   if (
     data.action === 'create' &&
@@ -256,7 +256,7 @@ export async function changeCompanyJob(
 
 function placementError(error: unknown): never {
   if (error instanceof ApiError && error.status === 503) {
-    throw new ApiError('ფასიანი განთავსება დროებით მიუწვდომელია. შეგიძლიათ აირჩიოთ უფასო სტანდარტული განთავსება.', 503);
+    throw new ApiError('ფასიანი განთავსება დროებით მიუწვდომელია. შეგიძლიათ აირჩიოთ უფასო განთავსება.', 503);
   }
   throw error;
 }

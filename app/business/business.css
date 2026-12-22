@@ -633,136 +633,124 @@
 
 .business-plan-grid {
   display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 20px;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 16px;
 }
 .business-plan {
-  --plan-color: #167454;
   display: flex;
   flex-direction: column;
-  gap: 18px;
-  padding: 26px;
-  border: 1px solid color-mix(in srgb, var(--plan-color) 24%, var(--ds-line));
-  border-top: 3px solid var(--plan-color);
-  border-radius: 12px;
-  background: var(--ds-surface);
-}
-.business-plan-vip {
-  --plan-color: #2457e6;
-}
-.business-plan-premium {
-  --plan-color: #6941c6;
-}
-:root[data-theme='dark'] .business-plan {
-  --plan-color: #43b58e;
-}
-:root[data-theme='dark'] .business-plan-vip {
-  --plan-color: #7297ff;
-}
-:root[data-theme='dark'] .business-plan-premium {
-  --plan-color: #b397ef;
-}
-.business-plan-top {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  flex-wrap: wrap;
-  gap: 10px;
-  color: var(--ds-ink-2);
+  gap: 16px;
+  padding: 24px 20px;
+  border: 1px solid color-mix(in srgb, var(--ds-accent) 14%, var(--ds-line));
+  border-radius: 16px;
+  background: color-mix(in srgb, var(--ds-accent) 6%, var(--ds-surface));
+  color: var(--ds-ink);
 }
 .business-main .business-plan-label {
-  display: inline-flex;
-  align-items: center;
-  min-height: 34px;
-  padding: 5px 12px;
-  border: 1px solid color-mix(in srgb, var(--plan-color) 22%, transparent);
-  border-radius: 6px;
-  background: color-mix(in srgb, var(--plan-color) 8%, var(--ds-surface));
-  color: var(--plan-color);
-  font-size: 13px;
+  margin: 0;
+  color: inherit;
+  font-size: 18px;
   font-weight: 700;
+  line-height: 1.5;
 }
-.business-plan-offer {
-  font-size: 10px;
-  color: var(--ds-ink-2);
-}
-.business-plan-button {
+.business-plan-price {
   display: flex;
-  align-items: center;
-  justify-content: center;
-  gap: 10px;
-  margin-top: auto;
-  min-height: 46px;
-  padding: 10px 14px;
-  border: 1px solid var(--plan-color);
-  border-radius: 7px;
-  background: var(--plan-color);
-  color: #fff;
-  text-decoration: none;
-  font-size: 13px;
-  font-weight: 600;
-  transition:
-    background-color 160ms ease,
-    border-color 160ms ease;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 4px 10px;
+  font-size: 14px;
 }
-.business-plan-button:hover {
-  background: color-mix(in srgb, var(--plan-color) 85%, #000);
-  border-color: color-mix(in srgb, var(--plan-color) 85%, #000);
-}
-:root[data-theme='dark'] .business-plan-button {
-  color: #101827;
-}
-.business-plan-button:focus-visible {
-  outline: 2px solid var(--plan-color);
-  outline-offset: 4px;
-}
-.business-plan-button:disabled {
-  opacity: 0.55;
-  cursor: not-allowed;
-}
-.business-main .business-plan-price {
-  font-size: 32px;
+.business-plan-price strong {
+  color: var(--ds-accent);
+  font-size: 34px;
+  font-weight: 700;
   line-height: 1.3;
-  font-weight: 600;
-  color: var(--plan-color);
 }
-.business-plan-price span {
-  display: block;
-  margin-top: 8px;
-  font-size: 12px;
-  font-weight: 400;
-  letter-spacing: 0;
-  color: var(--ds-ink-3);
+.business-plan-price s {
+  font-size: 18px;
 }
-.business-plan-description {
-  min-height: 48px;
+.business-plan-price > span {
   color: var(--ds-ink-2);
-  font-size: 13px;
-  line-height: 1.8;
+}
+.business-main .business-plan-offer {
+  margin: 0;
+  color: inherit;
+  font-size: 14px;
+  font-weight: 600;
 }
 .business-plan ul {
   display: grid;
   gap: 12px;
   margin: 0;
-  padding: 18px 0 0;
+  padding: 0;
   list-style: none;
-  border-top: 1px solid var(--ds-line);
 }
 .business-plan li {
   display: flex;
   align-items: flex-start;
   gap: 8px;
-  font-size: 13px;
-  line-height: 1.8;
-  color: var(--ds-ink-2);
+  min-width: 0;
+  font-size: 14px;
+  line-height: 1.7;
+  overflow-wrap: break-word;
 }
 .business-plan li > svg {
   flex: none;
-  margin-top: 3px;
-  color: var(--ds-success);
+  margin-top: 4px;
+  color: var(--ds-accent);
 }
-.business-plan-grid--single {
-  grid-template-columns: minmax(0, 420px);
+.business-plan-button {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  margin-top: auto;
+  min-height: 46px;
+  padding: 10px 14px;
+  border: 1px solid var(--ds-accent);
+  border-radius: 10px;
+  background: var(--ds-surface);
+  color: var(--ds-accent);
+  text-align: center;
+  text-decoration: none;
+  font-size: 14px;
+  font-weight: 600;
+  transition: background-color 0.15s ease;
+}
+.business-plan-button:hover {
+  background: color-mix(in srgb, var(--ds-accent) 10%, var(--ds-surface));
+}
+.business-plan-button:focus-visible {
+  outline: 2px solid var(--ds-accent);
+  outline-offset: 3px;
+}
+/* The top package is the one solid card, as in the printed offer. */
+.business-plan-premium {
+  border-color: #2457e6;
+  background: #2457e6;
+  color: #fff;
+}
+.business-plan-premium .business-plan-price strong,
+.business-plan-premium .business-plan-price > span,
+.business-plan-premium li > svg {
+  color: #fff;
+}
+.business-plan-premium .business-plan-button {
+  border-color: #fff;
+  background: #fff;
+  color: #1f49c4;
+}
+.business-plan-premium .business-plan-button:hover {
+  background: #e8eefd;
+}
+.business-plan-premium .business-plan-button:focus-visible {
+  outline-color: #fff;
+  outline-offset: -5px;
+}
+@media (max-width: 1100px) {
+  .business-plan-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
 }
 .business-main .business-plan-terms {
   max-width: 900px;
@@ -958,12 +946,6 @@
   .business-process li:not(:last-child)::before {
     display: none;
   }
-  .business-plan-grid--single {
-    grid-template-columns: minmax(0, 1fr);
-  }
-  .business-plan-description {
-    min-height: 0;
-  }
   .business-faq {
     gap: 0;
   }
@@ -987,64 +969,6 @@
     transition: none;
   }
 }
-/* With only the free plan on offer, it is one wide card in the page's own
-   colours rather than a lone column. */
-.business-plan-grid--single {
-  grid-template-columns: minmax(0, 1fr);
-}
-.business-plan-grid--single .business-plan {
-  --plan-color: var(--ds-accent);
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) minmax(0, 1.1fr) auto;
-  align-items: center;
-  gap: 24px 48px;
-  padding: 32px 36px;
-  border: 1px solid var(--ds-line);
-  border-radius: 16px;
-  background: linear-gradient(
-    135deg,
-    color-mix(in srgb, var(--ds-accent) 6%, var(--ds-surface)),
-    var(--ds-surface) 60%
-  );
-}
-.business-plan-grid--single .business-plan-top,
-.business-plan-grid--single .business-plan-price,
-.business-plan-grid--single .business-plan-description {
-  grid-column: 1;
-}
-.business-plan-grid--single .business-plan-description {
-  min-height: 0;
-}
-.business-plan-grid--single .business-plan ul {
-  grid-column: 2;
-  grid-row: 1 / span 3;
-  padding: 0 0 0 40px;
-  border-top: 0;
-  border-left: 1px solid var(--ds-line);
-}
-.business-plan-grid--single .business-plan-button {
-  grid-column: 3;
-  grid-row: 1 / span 3;
-  margin: 0;
-  padding-inline: 24px;
-}
-@media (max-width: 1000px) {
-  .business-plan-grid--single .business-plan {
-    grid-template-columns: minmax(0, 1fr);
-    padding: 24px;
-  }
-  .business-plan-grid--single .business-plan ul,
-  .business-plan-grid--single .business-plan-button {
-    grid-column: 1;
-    grid-row: auto;
-  }
-  .business-plan-grid--single .business-plan ul {
-    padding: 18px 0 0;
-    border-left: 0;
-    border-top: 1px solid var(--ds-line);
-  }
-}
-
 /* ── Feature drawings: one readable idea per card, in the cabinet's look ── */
 .fa {
   --fa-ink: #172036;

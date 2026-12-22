@@ -116,7 +116,7 @@ void test(
       assert.equal(retry.invoiceUrl, received.invoiceUrl);
       const token = received.invoiceUrl!.split('/').pop()!;
       let inv = await getInvoice(token);
-      assert.equal(inv.amount_gel, 50);
+      assert.equal(inv.amount_gel, 100);
       assert.equal(inv.placement_tier, 'premium');
       assert.equal(inv.service_days, 30);
       assert.equal(inv.status, 'pending');
@@ -131,7 +131,7 @@ void test(
       for (const body of [queued.payload.html, queued.payload.text])
         assert.match(
           body,
-          /50 ₾[\s\S]*· 30 დღე|· 30 დღე[\s\S]*50 ₾/,
+          /100 ₾[\s\S]*· 30 დღე|· 30 დღე[\s\S]*100 ₾/,
           'invoice mail states the same price and term that activation applies',
         );
       assert.equal(queued.status, 'pending');

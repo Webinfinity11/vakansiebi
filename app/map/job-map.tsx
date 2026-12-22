@@ -1212,7 +1212,7 @@ export function JobMap() {
                   <span className="job-map-card-text">
                     {v.premium && (
                       <em className="placement-badge placement-badge-premium">
-                        {ui('სუპერ VIP')}
+                        {ui('SUPER VIP')}
                       </em>
                     )}
                     <strong>{v.title}</strong>
@@ -1311,7 +1311,7 @@ export function JobMap() {
                     <div>
                       {v.premium && (
                         <span className="placement-badge placement-badge-premium">
-                          {ui('სუპერ VIP')}
+                          {ui('SUPER VIP')}
                         </span>
                       )}
                       <strong>{v.title}</strong>

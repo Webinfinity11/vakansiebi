@@ -88,7 +88,7 @@ async function queueCompany(client: PoolClient, companyKey: string, now: Date, i
       FROM jobs j JOIN company_job_ownership o ON o.job_id=j.id
       JOIN company_profiles p ON p.company_key=o.company_key
       WHERE o.company_key=$1 AND p.approval_status='approved' AND j.status='published'
-        AND j.placement_tier IN ('vip','premium')
+        AND j.placement_tier<>'standard'
         AND j.placement_expires_at>$2 AND j.placement_expires_at<=$2::timestamptz+interval '3 days'
       ORDER BY j.id FOR UPDATE OF j`, [companyKey, now])).rows;
     for (const job of jobs) {

@@ -5,9 +5,9 @@ import {
   invoiceNumber,
   invoiceStatuses,
   paidPlacementPrices,
-  premiumDays,
+  placementDays,
 } from '@/lib/billing';
-import { placementLabels, type PlacementTier } from '@/lib/placement';
+import { placementFeatures, placementLabels, type PlacementTier } from '@/lib/placement';
 import { adminUntil } from '@/lib/admin-format';
 import { SelectField } from '../select-field';
 
@@ -104,11 +104,14 @@ export function SubmissionPayment({
                 ? 'ვაკანსიის ვადამდე'
                 : !invoice && job.placement_expires_at
                   ? adminUntil(job.placement_expires_at)
-                  : `${invoice?.service_days ?? premiumDays} დღე`}
+                  : `${invoice?.service_days ?? placementDays[tier]} დღე`}
             </dd>
           </div>
         </dl>
       </div>
+      {tier !== 'standard' && (
+        <p>პაკეტში შედის: {placementFeatures[tier].join('; ')}.</p>
+      )}
       {invoice && (
         <a
           className="editor-notice-link"
@@ -124,13 +127,13 @@ export function SubmissionPayment({
         <p id="submission-payment-help">
           {tier === 'standard'
             ? invoice
-              ? 'სტანდარტულად გამოქვეყნებისას გამოუყენებელი ინვოისი გაუქმდება; უკვე ჩარიცხული თანხა დაბრუნებას დაელოდება.'
+              ? 'უფასოდ გამოქვეყნებისას გამოუყენებელი ინვოისი გაუქმდება; უკვე ჩარიცხული თანხა დაბრუნებას დაელოდება.'
               : 'გადაამოწმე ვაკანსიის ტექსტი და გამოაქვეყნე.'
             : ready
               ? 'ჩარიცხვა დადასტურებულია. შეგიძლია ვაკანსია გამოაქვეყნო.'
               : invoice?.status === 'pending'
                 ? 'ჯერ გადაამოწმე ინვოისის სრული თანხის ჩარიცხვა და დაადასტურე გადახდა.'
-                : 'ამ ინვოისით ფასიანი განთავსება ვერ გააქტიურდება. შეგიძლია აირჩიო სტანდარტული განთავსება.'}
+                : 'ამ ინვოისით ფასიანი განთავსება ვერ გააქტიურდება. შეგიძლია აირჩიო უფასო განთავსება.'}
         </p>
       )}
       <div className="submission-payment-actions">

@@ -1,3 +1,4 @@
+import type { PaidPlacement, PlacementTier } from '@/lib/placement';
 import { untilDate } from '@/lib/date-until';
 import * as statusRules from '@/lib/company-job-status';
 import type { CompanyJobForm } from '@/lib/company-job-form';
@@ -18,13 +19,13 @@ export type CompanyJob = {
   createdAt: string;
   publishedAt: string | null;
   publicPath: string | null;
-  placement?: 'standard' | 'vip' | 'premium';
+  placement?: PlacementTier;
   placementExpiresAt?: string | null;
   canOrderPlacement?: boolean;
   invoice?: {
     status: string;
     token: string;
-    placement_tier: 'vip' | 'premium';
+    placement_tier: PaidPlacement;
     number: string;
     amount_gel: number;
     service_days: number;

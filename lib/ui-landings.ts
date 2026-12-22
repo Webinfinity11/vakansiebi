@@ -178,7 +178,7 @@ export const englishPageCopy = {
     heading: 'Post a job in Georgia',
     title: 'Post a Job in Georgia – JOBX for Employers',
     description:
-      'Post a job on JOBX for free without registering. Manage candidates, CVs and your team with a company account. Compare Standard, VIP and Super VIP placements.',
+      'Post a job on JOBX for free without registering. Manage candidates, CVs and your team with a company account. Compare Free, Standard, VIP and Super VIP placements.',
     intro:
       'Post a job for free, with no registration. With a company account you manage candidates, CVs and your team in one place.',
   },

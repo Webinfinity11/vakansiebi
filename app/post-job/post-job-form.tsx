@@ -13,10 +13,13 @@ import {
   premiumDays,
   premiumPriceGEL,
   paidPlacementPrices,
+  basicPriceGEL,
+  premiumOldPriceGEL,
   vipPriceGEL,
 } from '@/lib/billing';
 import {
   placementTiers,
+  placementFeatures,
   placementLabels,
   type PlacementTier,
 } from '@/lib/placement';
@@ -800,15 +803,27 @@ export function PostJobForm({
                   />
                   <span>
                     {ui(placementLabels[t])} ·{' '}
-                    {t === 'standard'
-                      ? ui('უფასო')
-                      : `${paidPlacementPrices[t]} ₾`}
+                    {t === 'premium' && (
+                      <>
+                        <s>{premiumOldPriceGEL} ₾</s>{' '}
+                      </>
+                    )}
+                    {t === 'standard' ? '0 ₾' : `${paidPlacementPrices[t]} ₾`}
                     {t !== 'standard' && !premiumAvailable ? ui(' · მალე') : ''}
                   </span>
                 </label>
                 );
               })}
             </div>
+            <ul className="post-plan-features">
+              {placementFeatures[
+                !premiumAvailable && !locked
+                  ? 'standard'
+                  : (values.placement as PlacementTier)
+              ].map((feature) => (
+                <li key={feature}>{ui(feature)}</li>
+              ))}
+            </ul>
             {/* One address for everything: the invoice goes where the confirmation goes. */}
             {values.placement !== 'standard' && (premiumAvailable || locked) && (
               <p className="post-plan-mail">
@@ -826,13 +841,13 @@ export function PostJobForm({
               <summary>{ui('შეთავაზების პირობები')}</summary>
               <p>
                 {ui(
-                  'VIP — {0} ₾, სუპერ VIP — {1} ₾. ორივე პაკეტი მოქმედებს {2} დღე გააქტიურებიდან. განთავსება იწყება განცხადებისა და ჩარიცხვის დადასტურების შემდეგ. თანხა ავტომატურად არ ჩამოიჭრება.',
-                  [vipPriceGEL, premiumPriceGEL, premiumDays],
+                  'სტანდარტული — {0} ₾, VIP — {1} ₾, SUPER VIP — {2} ₾. სამივე პაკეტი მოქმედებს {3} დღე გააქტიურებიდან. განთავსება იწყება განცხადებისა და ჩარიცხვის დადასტურების შემდეგ. თანხა ავტომატურად არ ჩამოიჭრება.',
+                  [basicPriceGEL, vipPriceGEL, premiumPriceGEL, premiumDays],
                 )}
               </p>
               <p>
                 {ui(
-                  'ნებისმიერი ფილტრისა და დალაგებისას შესაბამისი სუპერ VIP განცხადებები ჩანს პირველი, VIP — მათ შემდეგ, თითოეული გამოქვეყნების თარიღის მიხედვით, უახლესი — ზემოთ.',
+                  'ნებისმიერი ფილტრისა და დალაგებისას შესაბამისი SUPER VIP განცხადებები ჩანს პირველი, VIP — მათ შემდეგ, მერე სტანდარტული, თითოეული გამოქვეყნების თარიღის მიხედვით, უახლესი — ზემოთ.',
                 )}
               </p>
             </details>

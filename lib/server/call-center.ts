@@ -1,3 +1,4 @@
+import type { PaidPlacement } from '../placement';
 import { gzipSync, gunzipSync } from 'node:zlib';
 import type { PoolClient } from 'pg';
 import { db, transaction } from './db';
@@ -296,7 +297,7 @@ async function fetchBaseCatalog() {
         .query<{
           job_id: string;
           paid_count: number;
-          pending_tier: 'vip' | 'premium' | null;
+          pending_tier: PaidPlacement | null;
         }>(
           "SELECT job_id::text, (count(*) FILTER (WHERE status='paid'))::int AS paid_count, max(placement_tier) FILTER (WHERE status='pending') AS pending_tier FROM job_invoices WHERE status IN ('paid','pending') GROUP BY job_id",
         )
@@ -577,7 +578,7 @@ type Group = {
   actions30d: number;
   actionsTotal: number;
   paidInvoices: number;
-  pendingTier?: 'vip' | 'premium' | null;
+  pendingTier?: PaidPlacement | null;
   jobsLast30d: number;
   company: string;
   names: Set<string>;

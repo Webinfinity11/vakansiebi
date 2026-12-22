@@ -318,7 +318,7 @@ void test('standalone company invoice creates without job_id, stores payer tax I
     vacancyTitle: 'გაყიდვების მენეჯერი',
     amountGel: 150,
     serviceDays: 30,
-    serviceDescription: 'სუპერ VIP პაკეტი (3 ვაკანსია)',
+    serviceDescription: 'SUPER VIP პაკეტი (3 ვაკანსია)',
     sendEmail: false,
   });
   assert.equal(created.emailQueued, false);

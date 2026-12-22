@@ -67,7 +67,7 @@ test('paid company vacancies expose one stable invoice across creation, saves an
         mustChangePassword: false, role: 'owner', approvalStatus: 'approved',
         emailVerified: true, representativeName: 'TEST owner',
       };
-      for (const placement of ['vip', 'premium'] as const) {
+      for (const placement of ['basic', 'vip', 'premium'] as const) {
         const form = { ...newCompanyJob(), title: 'კონსულტანტი ' + placement,
           description: 'მომხმარებელთან ურთიერთობა და პროდუქციის წარდგენა.',
           contact: company.email, placement,
@@ -77,7 +77,7 @@ test('paid company vacancies expose one stable invoice across creation, saves an
         assert.ok('id' in result);
         const invoice = result.invoice;
         assert.match(invoice.number, /^\d{6}$/);
-        assert.equal(invoice.amountGel, placement === 'vip' ? 20 : 50);
+        assert.equal(invoice.amountGel, { basic: 30, vip: 50, premium: 100 }[placement]);
         assert.equal(invoice.serviceDays, 30);
         assert.equal(invoice.iban, iban);
         assert.equal(invoice.placementTier, placement);

@@ -71,7 +71,7 @@ export type Vacancy = {
 };
 export type PublicJob = Vacancy & {
   placement?: {
-    tier: Exclude<PlacementTier, 'standard'>;
+    tier: 'vip' | 'premium';
     expiresAt: string;
     priority?: boolean;
   };

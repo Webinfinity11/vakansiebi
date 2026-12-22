@@ -1,3 +1,4 @@
+import type { PaidPlacement } from './placement';
 import { z } from 'zod';
 import {
   type SalesLeadSegment,
@@ -192,7 +193,7 @@ export type CallLeadItem = {
   cities: string[];
   hasCompanyAccount: boolean;
   accountUnverified?: boolean;
-  unpaidInvoice?: 'vip' | 'premium' | null;
+  unpaidInvoice?: PaidPlacement | null;
   mainVacancy?: string;
   directSubmissionsCount: number;
   employerKey: string;

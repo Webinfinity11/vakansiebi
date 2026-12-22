@@ -1,4 +1,5 @@
 'use client';
+import { placementLabels } from '@/lib/placement';
 import { rejectionText, rejectionGuidance } from '@/lib/job-rejection';
 import './job-rejection.css';
 import Link from 'next/link';
@@ -477,7 +478,7 @@ function JobRow({
           job.placementExpiresAt &&
           new Date(job.placementExpiresAt).getTime() > Date.now() && (
             <span>
-              {job.placement === 'vip' ? 'VIP' : 'სუპერ VIP'} აქტიურია{' '}
+              {placementLabels[job.placement]} აქტიურია{' '}
               {formatUntilDate(job.placementExpiresAt)}</span>
           )}
         {job.invoice?.status === 'pending' && (

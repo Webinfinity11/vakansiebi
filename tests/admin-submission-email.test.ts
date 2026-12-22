@@ -18,7 +18,7 @@ void test('the new vacancy message names the vacancy, company, tier and source, 
   for (const content of [email.text, email.html]) {
     assert.match(content, /შპს მაგალითი/);
     assert.match(content, /ბათუმი/);
-    assert.match(content, /სუპერ VIP/);
+    assert.match(content, /SUPER VIP/);
     assert.match(content, /რეგისტრაციის გარეშე/);
   }
   assert.match(email.html, /&lt;b&gt;მოლარე&lt;\/b&gt;/);
@@ -30,7 +30,7 @@ void test('the new vacancy message names the vacancy, company, tier and source, 
     'https://jobx.ge',
   );
   assert.match(standard.text, /უსათაურო ვაკანსია/);
-  assert.match(standard.text, /სტანდარტული \(უფასო\)/);
+  assert.match(standard.text, /უფასო/);
   assert.match(standard.text, /კომპანიის კაბინეტიდან/);
   assert.throws(() => adminSubmissionEmail({ title: 'x', company: '', city: '', placement: 'vip', fromAccount: false }, 'bad', 'https://jobx.ge'));
 });

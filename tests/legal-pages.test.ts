@@ -57,8 +57,8 @@ void test('terms cover the key sections and current prices', () => {
     'ცვლილებები',
   ])
     assert.ok(headings(termsPage).some((h) => h.endsWith(heading)), heading);
-  assert.match(body, /VIP განთავსება 20 ₾/);
-  assert.match(body, /სუპერ VIP — 50 ₾/);
+  assert.match(body, /სტანდარტული განთავსება 30 ₾ ღირს, VIP — 50 ₾/);
+  assert.match(body, /SUPER VIP — 100 ₾/);
   assert.match(body, /არავის გადაუხადო ფული/);
   assert.match(body, /hr@jobx\.ge-ზე მოწერილი მოთხოვნის საფუძველზე/);
 });

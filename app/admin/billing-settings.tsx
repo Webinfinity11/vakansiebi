@@ -26,12 +26,10 @@ import {
   invoiceNumber,
   invoiceStatuses,
   invoiceServiceLabel,
-  premiumDays,
-  vipDays,
-  premiumPriceGEL,
-  vipPriceGEL,
+  paidPlacementPrices,
+  placementDays,
 } from '@/lib/billing';
-import { placementLabels, type PlacementTier } from '@/lib/placement';
+import { paidPlacements, placementLabels, type PlacementTier } from '@/lib/placement';
 type Placement = {
   id: string;
   title: string | null;
@@ -342,7 +340,7 @@ export function BillingSettings({
               </ul>
             ) : (
               <p className="records-empty">
-                აქტიური VIP ან სუპერ VIP განთავსება არ არის.
+                აქტიური VIP ან SUPER VIP განთავსება არ არის.
               </p>
             )}
           </section>
@@ -611,8 +609,10 @@ export function BillingSettings({
               <div>
                 <h2 id="bl-payee">ინვოისის რეკვიზიტები</h2>
                 <p>
-                  VIP — {vipPriceGEL} ₾ / {vipDays} დღე; სუპერ VIP —{' '}
-                  {premiumPriceGEL} ₾ / {premiumDays} დღე. თანხა ირიცხება ამ
+                  {paidPlacements
+                    .map((tier) => `${placementLabels[tier]} — ${paidPlacementPrices[tier]} ₾ / ${placementDays[tier]} დღე`)
+                    .join('; ')}
+                  . თანხა ირიცხება ამ
                   ანგარიშზე; ჩარიცხვას ადმინისტრატორი ადასტურებს.
                 </p>
               </div>

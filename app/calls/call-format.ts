@@ -1,3 +1,4 @@
+import { placementLabels } from '@/lib/placement';
 import { Ban, CalendarClock, Check, Phone, PhoneMissed, PhoneOff, Presentation, Star, X, type LucideIcon } from 'lucide-react';
 import { adminTime } from '@/lib/admin-format';
 import { isFollowupOverdue, isLeadNewCallable, normalizePhoneKey, offsetTbilisiDate, type CallActor, type CallLeadDuplicate, type CallLeadItem, type CallOutcome } from '@/lib/call-center';
@@ -15,7 +16,7 @@ export const outcomeLooks: Record<CallOutcome, { label: string; tone: string; ic
 };
 export const outcomeLabel = (outcome: CallOutcome) => outcomeLooks[outcome].label;
 export const entityNames = { company: 'კომპანია', individual: 'კერძო პირი', unknown: 'დაუზუსტებელი' };
-export const placementNames = { vip: 'VIP', premium: 'სუპერ VIP' };
+export const placementNames = placementLabels;
 export const owned = (lead: CallLeadItem, actor: CallActor) => actor.role === 'admin' ? !!lead.work?.assignedIsAdmin : !!actor.id && lead.work?.assignedOperatorId === actor.id;
 export const assigned = (lead: CallLeadItem) => !!(lead.work?.assignedOperatorId || lead.work?.assignedIsAdmin);
 export const atHour = (days: number, hour: number) => `${offsetTbilisiDate(days)}T${String(hour).padStart(2, '0')}:00`;

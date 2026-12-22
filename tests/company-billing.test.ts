@@ -10,7 +10,7 @@ import {
   validGeorgianIban,
   paidPlacementPrices,
   vipDays,
-  premiumDays,
+  placementDays,
 } from '../lib/billing';
 
 const company: CompanyIdentity = {
@@ -100,7 +100,7 @@ function client(
   return { c, calls };
 }
 
-for (const tier of ['vip', 'premium'] as const) {
+for (const tier of ['basic', 'vip', 'premium'] as const) {
   test(`${tier}: company order uses fixed invoice terms and queues mail without activating placement`, async () => {
     assert.ok(validGeorgianIban(iban));
     const { c, calls } = client();
@@ -111,7 +111,7 @@ for (const tier of ['vip', 'premium'] as const) {
       call.sql.includes('INSERT INTO job_invoices'),
     )!;
     assert.equal(insert.values[3], paidPlacementPrices[tier]);
-    assert.equal(insert.values[4], tier === 'vip' ? vipDays : premiumDays);
+    assert.equal(insert.values[4], placementDays[tier]);
     assert.equal(insert.values[10], tier);
     assert.ok(
       calls.some((call) =>

@@ -1,3 +1,4 @@
+import { placementLabels, type PaidPlacement } from './placement';
 import { onDate } from './date-on';
 import { safeEmail } from './application-contact';
 import { invoiceContact } from './billing';
@@ -21,10 +22,10 @@ export function applicationsEmail(jobs: { title: string; count: number }[], reci
     `<p>თქვენს კომპანიაში ახალი განაცხადები შემოვიდა:</p><ul>${lines.map(line => `<li style="margin:12px 0;line-height:1.7;overflow-wrap:anywhere">${esc(line)}</li>`).join('')}</ul>${emailButton(url, 'კანდიდატების ნახვა')}`);
 }
 export function placementRenewalEmail(invoice: {
-  placementTier: 'vip' | 'premium'; amountGel: number; token: string;
+  placementTier: PaidPlacement; amountGel: number; token: string;
 }, vacancyTitle: string, expiresAt: Date, recipient: string, appUrl: string): InvoiceEmail {
   const url = `${emailOrigin(appUrl)}/invoices/${encodeURIComponent(invoice.token)}`;
-  const tier = invoice.placementTier === 'vip' ? 'VIP' : 'სუპერ VIP';
+  const tier = placementLabels[invoice.placementTier];
   const title = `„${vacancyTitle}“ — ${tier} განთავსების გაგრძელება`;
   const text = `„${vacancyTitle}“ — ${tier} განთავსება მთავრდება ${onDate(expiresAt)}. გასაგრძელებლად გადაიხადეთ.`;
   const amount = `გადასახდელია — ${invoice.amountGel} ₾`;

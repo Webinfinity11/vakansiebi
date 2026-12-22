@@ -48,6 +48,28 @@ void test(
       await assert.rejects(companyCandidateDetail(company, entry), /ვერ მოიძებნა/);
       await assert.rejects(revealCandidate(company, entry), /ვერ მოიძებნა/);
       await assert.rejects(candidateCv(company, entry), /ვერ მოიძებნა/);
+      // A running SUPER VIP opens the base by itself; a VIP or an ended one does not.
+      const promoted = randomUUID();
+      await db().query("INSERT INTO jobs(id,draft,status,fingerprint) VALUES($1::uuid,'{}','pending',$1::text)", [promoted]);
+      await db().query('INSERT INTO company_job_ownership(company_key,job_id) VALUES($1,$2)', [key, promoted]);
+      const place = (tier: string, days: number) => db().query(
+        "UPDATE jobs SET placement_tier=$2,placement_expires_at=now()+$3*interval '1 day' WHERE id=$1", [promoted, tier, days]);
+      try {
+        await place('vip', 5);
+        assert.deepEqual(await companyCvBase(company), []);
+        await place('premium', 5);
+        assert.ok((await companyCvBase(company)).some((c) => c.entry === entry));
+        await changeCandidate(company, { action: 'stage', entries: [entry], stage: 'interview' });
+        await place('premium', -1);
+        assert.deepEqual(await companyCvBase(company), []);
+        assert.ok((await companyCandidates(company)).some((c) => c.entry === entry), 'a chosen person stays');
+        await db().query('DELETE FROM company_candidate_states WHERE company_key=$1', [key]);
+        await db().query('DELETE FROM company_candidate_refs WHERE company_key=$1', [key]);
+        assert.ok(!(await companyCandidates(company)).some((c) => c.entry === entry));
+      } finally {
+        await db().query('DELETE FROM company_job_ownership WHERE job_id=$1', [promoted]);
+        await db().query('DELETE FROM jobs WHERE id=$1', [promoted]);
+      }
       await db().query('UPDATE company_profiles SET cv_base_enabled=true WHERE company_key=$1', [key]);
 
       const {talentPeople,matchScore,terms}=await import('../lib/company-talent-filters');

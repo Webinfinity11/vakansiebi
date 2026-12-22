@@ -82,6 +82,18 @@ test('public newest list mixes employers per day, keeps promotions first and pag
       await db().query("UPDATE jobs SET placement_tier='vip',placement_expires_at='2099-01-01' WHERE id=$1", [promoted]);
       assert.deepEqual(ids(await read()), [promoted, ...expected, older]);
 
+      // SUPER VIP, then VIP, then the paid standard package, then the free ones. The
+      // standard package is a place in the list only: the card carries no placement mark.
+      const paid = await add('Alpha', 58, '2026-11-28');
+      const top = await add('Alpha', 57, '2026-11-28');
+      await db().query("UPDATE jobs SET placement_tier='basic',placement_expires_at='2099-01-01' WHERE id=$1", [paid]);
+      await db().query("UPDATE jobs SET placement_tier='premium',placement_expires_at='2099-01-01' WHERE id=$1", [top]);
+      const ranked = await read();
+      assert.deepEqual(ids(ranked), [top, promoted, paid, ...expected, older]);
+      assert.deepEqual(ranked.jobs.slice(0, 4).map(job => job.placement?.tier), ['premium', 'vip', undefined, undefined]);
+      await db().query('DELETE FROM source_items WHERE job_id=ANY($1::uuid[])', [[paid, top]]);
+      await db().query('DELETE FROM jobs WHERE id=ANY($1::uuid[])', [[paid, top]]);
+
       // Generic and blank names each take their own first turn, even when repeated.
       const unknown: string[] = [];
       for (const [index, company] of ['', '', 'კომპანია', 'კომპანია'].entries())

@@ -808,7 +808,7 @@ async function buildHtml(): Promise<string> {
       ${socialPills(true)}
       <h1 class="hero-title">მეტი მიზნობრივი კანდიდატი<br/>თქვენს ვაკანსიებზე</h1>
       <p class="hero-lead">
-        სუპერ VIP-ის <strong>${premiumPriceGEL} ₾ სრულად რეკლამას მოხმარდება</strong> — ვაკანსია ქვეყნდება JOBX.ge-ზე, LinkedIn-ზე, Facebook-სა და Instagram-ზე.
+        SUPER VIP-ის <strong>${premiumPriceGEL} ₾ სრულად რეკლამას მოხმარდება</strong> — ვაკანსია ქვეყნდება JOBX.ge-ზე, LinkedIn-ზე, Facebook-სა და Instagram-ზე.
       </p>
     </div>
 
@@ -882,7 +882,7 @@ async function buildHtml(): Promise<string> {
   <section class="slide">
     <div class="top-bar"></div>
     <header class="slide-header">
-      <span class="eyebrow">სუპერ VIP · ${premiumPriceGEL} ₾</span>
+      <span class="eyebrow">SUPER VIP · ${premiumPriceGEL} ₾</span>
       <h2 class="slide-title">თანხის 100% რეკლამას მოხმარდება + 3 სოციალური ქსელი</h2>
       <p class="slide-subtitle">იხდით მხოლოდ რეკლამის ბიუჯეტს — პლატფორმა და გავრცელება დამატებით ღირებულებად გრჩებათ.</p>
     </header>
@@ -891,7 +891,7 @@ async function buildHtml(): Promise<string> {
       <div class="ad-card">
         <div>
           <span class="ad-top-tag">${ICONS.megaphone}<span>100% სარეკლამო ბიუჯეტი</span></span>
-          <h3>რას იღებთ ${premiumPriceGEL} ₾ სუპერ VIP-ში</h3>
+          <h3>რას იღებთ ${premiumPriceGEL} ₾ SUPER VIP-ში</h3>
         </div>
 
         <ul class="ad-list">
@@ -940,7 +940,7 @@ async function buildHtml(): Promise<string> {
 
             <div>
               <div class="bar-head">
-                <strong>სუპერ VIP (${premiumPriceGEL} ₾ · 100% რეკლამა)</strong>
+                <strong>SUPER VIP (${premiumPriceGEL} ₾ · 100% რეკლამა)</strong>
                 <span>210 ნახვა საშ.</span>
               </div>
               <div class="bar-track"><div class="bar-fill bar-fill--svip" style="width: 62%;"></div></div>
@@ -948,7 +948,7 @@ async function buildHtml(): Promise<string> {
 
             <div>
               <div class="bar-head">
-                <strong>ტოპ სუპერ VIP შედეგები</strong>
+                <strong>ტოპ SUPER VIP შედეგები</strong>
                 <span>388–566 ნახვა · 13–23 CV</span>
               </div>
               <div class="bar-track"><div class="bar-fill bar-fill--top" style="width: 100%;"></div></div>
@@ -1050,7 +1050,7 @@ async function buildHtml(): Promise<string> {
 
       <div class="price-card price-card--super">
         <div class="price-top">
-          <h3>სუპერ VIP</h3>
+          <h3>SUPER VIP</h3>
           <span class="price-badge">100% რეკლამაზე</span>
         </div>
         <div class="price-val">${premiumPriceGEL} ₾ <small>/ ${premiumDays} დღე</small></div>
@@ -1065,7 +1065,7 @@ async function buildHtml(): Promise<string> {
     </div>
 
     <div class="price-banner">
-      <span><strong>ბევრი ვაკანსია გაქვთ?</strong> სცადეთ 1–2 პოზიციაზე სუპერ VIP (${premiumPriceGEL} ₾) და შემდეგ შეგირჩევთ თვიურ პაკეტს.</span>
+      <span><strong>ბევრი ვაკანსია გაქვთ?</strong> სცადეთ 1–2 პოზიციაზე SUPER VIP (${premiumPriceGEL} ₾) და შემდეგ შეგირჩევთ თვიურ პაკეტს.</span>
       <span class="price-banner-cta">ინვოისი 1 წუთში</span>
     </div>
 

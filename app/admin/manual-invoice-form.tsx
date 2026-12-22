@@ -7,11 +7,11 @@ import {
   invoiceServiceLabel,
   premiumDays,
   premiumPriceGEL,
-  vipDays,
-  vipPriceGEL,
+  paidPlacementPrices,
+  placementDays,
   type CompanyInvoiceDetails,
 } from '@/lib/billing';
-import { placementLabels } from '@/lib/placement';
+import { paidPlacements, placementLabels } from '@/lib/placement';
 import type { InvoiceJobOption } from '@/lib/server/manual-billing';
 import { SelectField } from '../select-field';
 
@@ -111,18 +111,14 @@ export function ManualInvoiceForm({
   }
 
   const effectiveAmount =
-    preset === 'vip'
-      ? vipPriceGEL
-      : preset === 'premium'
-        ? premiumPriceGEL
-        : Math.max(1, Math.floor(Number(customAmount)) || 0);
+    preset !== 'custom'
+      ? paidPlacementPrices[preset]
+      : Math.max(1, Math.floor(Number(customAmount)) || 0);
 
   const effectiveDays =
-    preset === 'vip'
-      ? vipDays
-      : preset === 'premium'
-        ? premiumDays
-        : Math.max(1, Math.floor(Number(customDays)) || 30);
+    preset !== 'custom'
+      ? placementDays[preset]
+      : Math.max(1, Math.floor(Number(customDays)) || 30);
 
   const blockedReason =
     mode === 'job' && selected?.pendingInvoiceNumber
@@ -395,7 +391,7 @@ export function ManualInvoiceForm({
               <input
                 id="manual-invoice-title"
                 className="ds-input"
-                placeholder="მაგ: გაყიდვების მენეჯერი (სუპერ VIP)"
+                placeholder="მაგ: გაყიდვების მენეჯერი (SUPER VIP)"
                 value={vacancyTitle}
                 onChange={(e) => setVacancyTitle(e.target.value)}
                 maxLength={240}
@@ -412,31 +408,15 @@ export function ManualInvoiceForm({
                 onChange={(v) => setPreset(v as PricePreset)}
                 disabled={busy || Boolean(blockedReason)}
                 options={
-                  mode === 'standalone'
-                    ? [
-                        {
-                          value: 'premium',
-                          label: `სუპერ VIP — ${premiumPriceGEL} ₾ / ${premiumDays} დღე`,
-                        },
-                        {
-                          value: 'vip',
-                          label: `VIP — ${vipPriceGEL} ₾ / ${vipDays} დღე`,
-                        },
-                        {
-                          value: 'custom',
-                          label: 'ინდივიდუალური თანხა / პაკეტი',
-                        },
-                      ]
-                    : [
-                        {
-                          value: 'premium',
-                          label: `სუპერ VIP — ${premiumPriceGEL} ₾ / ${premiumDays} დღე`,
-                        },
-                        {
-                          value: 'vip',
-                          label: `VIP — ${vipPriceGEL} ₾ / ${vipDays} დღე`,
-                        },
-                      ]
+                  [
+                    ...[...paidPlacements].reverse().map((tier) => ({
+                      value: tier as string,
+                      label: `${placementLabels[tier]} — ${paidPlacementPrices[tier]} ₾ / ${placementDays[tier]} დღე`,
+                    })),
+                    ...(mode === 'standalone'
+                      ? [{ value: 'custom', label: 'ინდივიდუალური თანხა / პაკეტი' }]
+                      : []),
+                  ]
                 }
               />
             </label>
@@ -475,7 +455,7 @@ export function ManualInvoiceForm({
                   <input
                     id="manual-invoice-service-desc"
                     className="ds-input"
-                    placeholder="მაგ: სუპერ VIP პაკეტი (3 ვაკანსია)"
+                    placeholder="მაგ: SUPER VIP პაკეტი (3 ვაკანსია)"
                     value={serviceDescription}
                     onChange={(e) => setServiceDescription(e.target.value)}
                     maxLength={200}

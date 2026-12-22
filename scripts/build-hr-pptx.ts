@@ -291,7 +291,7 @@ function buildSlides(): PptxSlide[] {
           {
             lineSpacingPct: 135,
             runs: [
-              { text: 'სუპერ VIP-ის ', size: 17, color: 'E8F0FF' },
+              { text: 'SUPER VIP-ის ', size: 17, color: 'E8F0FF' },
               {
                 text: `${premiumPriceGEL} ₾ სრულად რეკლამას მოხმარდება`,
                 size: 17,
@@ -439,8 +439,8 @@ function buildSlides(): PptxSlide[] {
   const barData = [
     { label: 'ჩვეულებრივი (უფასო)', value: '~10 ნახვა საშ.', pct: 0.05, color: COLORS.slate },
     { label: `VIP (${vipPriceGEL} ₾ / ${vipDays} დღე)`, value: '80–180 ნახვა', pct: 0.34, color: COLORS.blueMid },
-    { label: `სუპერ VIP (${premiumPriceGEL} ₾ · 100% რეკლამა)`, value: '210 ნახვა საშ.', pct: 0.62, color: COLORS.blue },
-    { label: 'ტოპ სუპერ VIP შედეგები', value: '388–566 ნახვა · 13–23 CV', pct: 1.0, color: COLORS.emerald },
+    { label: `SUPER VIP (${premiumPriceGEL} ₾ · 100% რეკლამა)`, value: '210 ნახვა საშ.', pct: 0.62, color: COLORS.blue },
+    { label: 'ტოპ SUPER VIP შედეგები', value: '388–566 ნახვა · 13–23 CV', pct: 1.0, color: COLORS.emerald },
   ];
 
   const slide3: PptxSlide = {
@@ -448,7 +448,7 @@ function buildSlides(): PptxSlide[] {
     elements: [
       ...contentChrome(
         3,
-        `სუპერ VIP · ${premiumPriceGEL} ₾`,
+        `SUPER VIP · ${premiumPriceGEL} ₾`,
         'თანხის 100% რეკლამას მოხმარდება + 3 სოციალური ქსელი',
         'იხდით მხოლოდ რეკლამის ბიუჯეტს — პლატფორმა და გავრცელება დამატებით ღირებულებად გრჩებათ.',
       ),
@@ -483,7 +483,7 @@ function buildSlides(): PptxSlide[] {
         w: 528,
         h: 42,
         paragraphs: [
-          p(`რას იღებთ ${premiumPriceGEL} ₾ სუპერ VIP-ში`, {
+          p(`რას იღებთ ${premiumPriceGEL} ₾ SUPER VIP-ში`, {
             size: 21,
             bold: true,
             color: COLORS.white,
@@ -836,7 +836,7 @@ function buildSlides(): PptxSlide[] {
         y: 204,
         w: 180,
         h: 30,
-        paragraphs: [p('სუპერ VIP', { size: 16, bold: true, color: COLORS.white })],
+        paragraphs: [p('SUPER VIP', { size: 16, bold: true, color: COLORS.white })],
       },
       {
         kind: 'text',
@@ -926,7 +926,7 @@ function buildSlides(): PptxSlide[] {
             runs: [
               { text: 'ბევრი ვაკანსია გაქვთ? ', size: 12, bold: true, color: COLORS.navy },
               {
-                text: `სცადეთ 1–2 პოზიციაზე სუპერ VIP (${premiumPriceGEL} ₾) და შემდეგ შეგირჩევთ თვიურ პაკეტს.`,
+                text: `სცადეთ 1–2 პოზიციაზე SUPER VIP (${premiumPriceGEL} ₾) და შემდეგ შეგირჩევთ თვიურ პაკეტს.`,
                 size: 12,
                 color: COLORS.ink,
               },

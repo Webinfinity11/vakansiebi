@@ -1,3 +1,4 @@
+import { cvBaseAccess, cvBaseKept } from './cv-base-access';
 import { talentPeople, talentCard, talentResults, matchScore, terms, type Filters } from '../company-talent-filters';
 import { after } from 'next/server';
 import { effectiveContact, validCandidateEmail, validCandidatePhone } from '../company-candidate-contact';
@@ -83,18 +84,18 @@ WITH base_all AS (
   FROM company_cv_uploads u LEFT JOIN owned o ON o.id=u.job_id
   WHERE u.company_key=$1
   UNION ALL
-  -- The shared JOBX CV base: visible only when an administrator has granted
-  -- this company access (company_profiles.cv_base_enabled = true).
+  -- The shared JOBX CV base: open by an administrator's grant or while a SUPER VIP
+  -- placement runs. People the company already took stay after the placement ends.
   SELECT entry, source, job_id, job_title, name, email, phone, title, city, applied_at,
     has_cv, photo_of, cv, question_answers
   FROM base b
-  WHERE EXISTS(SELECT 1 FROM company_profiles cp WHERE cp.company_key=$1 AND cp.cv_base_enabled)
-    AND (b.rn=1
-      OR EXISTS(SELECT 1 FROM company_saved_candidates sc WHERE sc.company_key=$1 AND sc.entry=b.entry)
+  WHERE (b.rn=1 AND EXISTS(SELECT 1 FROM company_profiles cp WHERE cp.company_key=$1 AND ${cvBaseAccess('cp')}))
+    OR (EXISTS(SELECT 1 FROM company_profiles cp WHERE cp.company_key=$1 AND ${cvBaseKept('cp')})
+      AND (EXISTS(SELECT 1 FROM company_saved_candidates sc WHERE sc.company_key=$1 AND sc.entry=b.entry)
       OR EXISTS(SELECT 1 FROM company_candidate_refs ref WHERE ref.company_key=$1 AND ref.entry=b.entry)
       OR EXISTS(SELECT 1 FROM company_candidate_states s WHERE s.company_key=$1 AND s.entry=b.entry
         AND (s.stage<>'new' OR s.rating IS NOT NULL OR s.interview_at IS NOT NULL))
-      OR EXISTS(SELECT 1 FROM company_candidate_notes n WHERE n.company_key=$1 AND n.entry=b.entry))
+      OR EXISTS(SELECT 1 FROM company_candidate_notes n WHERE n.company_key=$1 AND n.entry=b.entry)))
 )
 SELECT e.*, EXISTS(SELECT 1 FROM company_saved_candidates sc WHERE sc.company_key=$1 AND sc.entry=e.entry) AS saved, ref.entry IS NOT NULL AS has_ref, ref.job_id AS ref_job_id, COALESCE(rj.published->>'title',rj.draft->>'title','') AS ref_job_title, COALESCE(s.stage,'new') AS stage, s.rating, s.seen_at IS NOT NULL AS seen,
   s.interview_at, s.interview_note, s.hired_at, COALESCE(p.parsed, pb.parsed) AS parsed, p.edited,
@@ -309,14 +310,14 @@ export async function companyCandidates(company: CompanyIdentity) {
 }
 
 async function hasCvBaseAccess(companyKey: string) {
-  const { rows } = await db().query<{ cv_base_enabled: boolean }>(
-    'SELECT cv_base_enabled FROM company_profiles WHERE company_key=$1',
+  const { rows } = await db().query<{ allowed: boolean }>(
+    `SELECT ${cvBaseAccess('p')} AS allowed FROM company_profiles p WHERE p.company_key=$1`,
     [companyKey],
   );
-  return rows[0]?.cv_base_enabled === true;
+  return rows[0]?.allowed === true;
 }
 
-/** The whole JOBX CV base for the company's CV base view (only if admin-enabled). */
+/** The whole JOBX CV base for the company's CV base view (admin grant or a running SUPER VIP). */
 export async function companyCvBase(
   company: CompanyIdentity,
   // Injectable scheduling keeps direct integration tests independent of Next's request context.

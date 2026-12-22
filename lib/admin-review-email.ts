@@ -50,7 +50,7 @@ export function adminSubmissionEmail(job: AdminSubmission, recipient: string, ap
     ['ვაკანსია', title],
     ['კომპანია', job.company.trim() || '—'],
     ['ქალაქი', job.city.trim() || '—'],
-    ['განთავსება', job.placement === 'standard' ? 'სტანდარტული (უფასო)' : placementLabels[job.placement]],
+    ['განთავსება', placementLabels[job.placement]],
     ['საიდან', job.fromAccount ? 'კომპანიის კაბინეტიდან' : 'ფორმიდან, რეგისტრაციის გარეშე'],
   ];
   const lead = 'ვაკანსია შემოწმებას ელოდება.';

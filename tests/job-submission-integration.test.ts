@@ -126,7 +126,7 @@ void test(
         [ids[0]],
       );
       assert.ok(queued.jobs[0].submitted_at);
-      assert.equal(queued.jobs[0].invoice?.amount_gel, 20);
+      assert.equal(queued.jobs[0].invoice?.amount_gel, 50);
       assert.equal(queued.jobs[0].invoice?.placement_tier, 'vip');
       assert.equal(queued.jobs[0].invoice?.status, 'pending');
       assert.ok(queued.counts.submissions >= 1);

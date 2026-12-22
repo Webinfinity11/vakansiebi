@@ -3,7 +3,7 @@
 import { useEffect, useRef, useState, type SyntheticEvent } from 'react';
 import { ArrowLeft, Copy, Phone, User } from 'lucide-react';
 import { adminDate, adminTime } from '@/lib/admin-format';
-import { paidPlacementPrices, premiumDays } from '@/lib/billing';
+import { paidPlacementPrices, premiumDays, premiumDiscountPercent } from '@/lib/billing';
 import { CALL_OUTCOMES, CALL_REJECTION_REASONS, CLOSED_OUTCOMES, isoToTbilisiLocalInput, normalizePhoneKey, suggestNoAnswerFollowup, tbilisiDateString, daysBetweenYmd, type CallActor, type CallLeadEvent, type CallLeadItem, type CallOutcome } from '@/lib/call-center';
 import { assigned, atHour, duplicateAlarm, duplicateHeading, duplicateText, entityNames, leadMark, leadReason, nearTime, openingLine, outcomeLabel, outcomeLooks, owned, placementNames, repeatedLine, showPhone } from './call-format';
 
@@ -12,10 +12,10 @@ export type Draft = { correction: boolean; rejectionReason: string; contactName:
 export const draftFrom = (lead: CallLeadItem): Draft => ({ correction: false, rejectionReason: '', contactName: lead.work?.contactName ?? '', contactRole: lead.work?.contactRole ?? '', contactEmail: lead.work?.contactEmail ?? '', extraPhone: lead.work?.extraPhone ?? '', outcome: null, followupAt: '', nextStep: lead.work?.nextStep ?? '', note: '', isUrgent: lead.work?.isUrgent ?? false, version: lead.work?.version ?? 0 });
 
 const eventNames: Record<CallLeadEvent['eventType'], string> = { email_outreach_marked: 'წერილი გაიგზავნა', claimed: 'კომპანია აიღო', reassigned: 'კომპანია გადაეცა', released: 'კომპანია გაათავისუფლა', outcome_saved: 'ზარი', note_updated: 'შენიშვნა', urgent_toggled: 'სასწრაფოობა შეიცვალა', dnc_toggled: 'დარეკვის შეზღუდვა შეიცვალა' };
-const agreements = [['უფასო ანგარიში', 'რეგისტრაციის ბმულის გაგზავნა'], [`VIP, ${paidPlacementPrices.vip} ₾`, 'VIP-ის ინვოისის გაგზავნა'], [`სუპერ VIP, ${paidPlacementPrices.premium} ₾`, 'სუპერ VIP-ის ინვოისის გაგზავნა']] as const;
+const agreements = [['უფასო ანგარიში', 'რეგისტრაციის ბმულის გაგზავნა'], [`სტანდარტული, ${paidPlacementPrices.basic} ₾`, 'სტანდარტული პაკეტის ინვოისის გაგზავნა'], [`VIP, ${paidPlacementPrices.vip} ₾`, 'VIP-ის ინვოისის გაგზავნა'], [`SUPER VIP, ${paidPlacementPrices.premium} ₾`, 'SUPER VIP-ის ინვოისის გაგზავნა']] as const;
 /** Worked out on the click, so the time is the time of pressing. */
 const quickTimes: [string, () => string][] = [['1 საათში', () => isoToTbilisiLocalInput(new Date(Date.now() + 3600000).toISOString())], ['დღეს 18:00', () => atHour(0, 18)], ['ხვალ 10:00', () => atHour(1, 10)], ['ზეგ 10:00', () => atHour(2, 10)]];
-const terms = `განთავსება და ანგარიში უფასოა. VIP ${paidPlacementPrices.vip} ₾, სუპერ VIP ${paidPlacementPrices.premium} ₾, ორივე ${premiumDays} დღით. გადახდა საბანკო გადარიცხვით.`;
+const terms = `უფასო განთავსება და ანგარიში 0 ₾. სტანდარტული ${paidPlacementPrices.basic} ₾, VIP ${paidPlacementPrices.vip} ₾, SUPER VIP ${paidPlacementPrices.premium} ₾ (${premiumDiscountPercent}%-იანი ფასდაკლებით), სამივე ${premiumDays} დღით. გადახდა საბანკო გადარიცხვით.`;
 
 type Props = {
   lead: CallLeadItem; draft: Draft; actor: CallActor; hint: string; busy: boolean; dirty: boolean; backLabel: string; vacanciesFailed: boolean;

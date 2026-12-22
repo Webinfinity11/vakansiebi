@@ -194,7 +194,7 @@ async function loadPublicJobs(
     "\n    SELECT (SELECT count(*)::int FROM matches",
   );
   /* Whatever the filters and the chosen sort, a matching premium vacancy comes first, then VIP,
-     each group newest-published first; everything else follows in the chosen order. A saved
+     then the paid standard package, each group newest-published first; everything else follows in the chosen order. A saved
      list (ids) keeps its own order, and the admin preview shows no promotion. */
   const boosted = !preview && !params.has("ids");
   const priority = boosted
@@ -385,10 +385,11 @@ async function loadPublicJobs(
         : {}),
       id: r.id,
       ...(r.published.url ? { url: visitorUrl(r.published.url) } : {}),
-      ...(r.promotion_rank > 0 && r.placement_expires_at
+      // The paid standard package is a place in the list, not a badge on the card.
+      ...(r.promotion_rank > 1 && r.placement_expires_at
         ? {
             placement: {
-              tier: r.promotion_rank === 2 ? "premium" : "vip",
+              tier: r.promotion_rank === 3 ? "premium" : "vip",
               expiresAt: r.placement_expires_at,
               priority: !!r.priority_placement,
             },

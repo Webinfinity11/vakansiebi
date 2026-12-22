@@ -5,7 +5,7 @@ import { ApiError } from './auth';
 import { billingSettings, createInvoiceDetails, currentJobInvoice, currentInvoiceOrder } from './billing';
 import type { CompanyIdentity } from '../company-portal';
 import { invoiceDetails, type CompanyInvoiceDetails } from '../billing';
-import type { PlacementTier } from '../placement';
+import type { PaidPlacement, PlacementTier } from '../placement';
 
 /** Shared server rule for starting another paid term (existing orders remain idempotent). */
 export function canOrderCompanyPlacement(
@@ -125,7 +125,7 @@ export async function upgradeCompanyJob(
   company: CompanyIdentity,
   id: string,
   version: number,
-  placement: 'vip' | 'premium',
+  placement: PaidPlacement,
 ) {
   if (company.role !== 'owner')
     throw new ApiError('ფასიანი განთავსების შეკვეთა მხოლოდ ანგარიშის მფლობელს შეუძლია.', 403);

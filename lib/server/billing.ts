@@ -6,10 +6,10 @@ import { queueInvoiceEmail } from './invoice-email';
 import {
   billingSettingsSchema,
   invoiceDetails,
-  premiumDays,
-  vipDays,
   paidPlacementPrices,
+  placementDays,
 } from '../billing';
+import type { PaidPlacement } from '../placement';
 
 /** Internal SQL aliases only. Pending wins; identity breaks timestamp ties deterministically. */
 export function currentInvoiceOrder(alias = '') {
@@ -41,7 +41,7 @@ export async function createInvoiceDetails(
     payerTaxId?: string;
     title: string;
     billingEmail: string;
-    placement: 'vip' | 'premium';
+    placement: PaidPlacement;
     amountGel?: number;
     serviceDays?: number;
     serviceDescription?: string;
@@ -56,13 +56,12 @@ export async function createInvoiceDetails(
   ).rows[0];
   if (!billingSettingsSchema.safeParse(settings).success)
     throw new ApiError(
-      'გადახდის რეკვიზიტები ჯერ არ არის დამატებული. შეგიძლიათ აირჩიოთ უფასო სტანდარტული განთავსება.',
+      'გადახდის რეკვიზიტები ჯერ არ არის დამატებული. შეგიძლიათ აირჩიოთ უფასო განთავსება.',
       503,
     );
   const token = randomBytes(32).toString('hex');
   const amountGel = job.amountGel ?? paidPlacementPrices[job.placement];
-  const serviceDays =
-    job.serviceDays ?? (job.placement === 'vip' ? vipDays : premiumDays);
+  const serviceDays = job.serviceDays ?? placementDays[job.placement];
   const invoice = (
     await c.query(
       `INSERT INTO job_invoices(id,token,job_id,amount_gel,service_days,payer_name,vacancy_title,payee_name,bank_name,iban,placement_tier,renewal_for_expires_at,payer_tax_id,service_description,payee_tax_id)

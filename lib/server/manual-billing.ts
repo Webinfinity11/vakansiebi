@@ -1,7 +1,7 @@
 import type { PoolClient } from 'pg';
 import { z } from 'zod';
 import { manualInvoiceSchema, type CompanyInvoiceDetails } from '../billing';
-import type { PlacementTier } from '../placement';
+import type { PaidPlacement, PlacementTier } from '../placement';
 import { extractContactsFromJob } from '../sales-leads';
 import { ApiError } from './auth';
 import {
@@ -219,7 +219,7 @@ export async function createManualInvoiceInTx(
     new Date(job.placement_expires_at).getTime() > Date.now();
   if (isActivePaid) {
     throw new ApiError(
-      'ამ ვაკანსიაზე VIP ან სუპერ VIP უკვე აქტიურია',
+      'ამ ვაკანსიაზე ფასიანი განთავსება უკვე აქტიურია',
       409,
     );
   }
@@ -281,7 +281,7 @@ export async function handleBillingInvoiceActionInTx(
       id: string;
       job_id: string | null;
       status: string;
-      placement_tier: 'vip' | 'premium';
+      placement_tier: PaidPlacement;
       activated_at: Date | null;
       amount_gel: number;
       number: string;
@@ -358,7 +358,7 @@ export async function handleBillingInvoiceActionInTx(
   }
 
   // If the vacancy is already published (e.g., an upgraded catalogue or active company job),
-  // activate its VIP/Super VIP placement immediately and pause scraper overwrite.
+  // activate its paid placement immediately and pause scraper overwrite.
   if (job.status === 'published') {
     const requested = invoice.placement_tier ?? 'premium';
     await approvePlacement(c, job, job.company, requested);

@@ -1,5 +1,6 @@
 'use client';
 
+import { isPaidPlacement, placementLabels, type PaidPlacement } from '@/lib/placement';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useEffect, useRef, useState } from 'react';
@@ -17,7 +18,7 @@ export function usePlacementOrder(job: Pick<CompanyJob, 'id' | 'version'>) {
   const [busy, setBusy] = useState(false);
   const submitting = useRef(false);
   const [error, setError] = useState('');
-  async function order(placement: 'vip' | 'premium') {
+  async function order(placement: PaidPlacement) {
     if (submitting.current) return;
     submitting.current = true;
     setBusy(true);
@@ -46,13 +47,13 @@ export function usePlacementOrder(job: Pick<CompanyJob, 'id' | 'version'>) {
 }
 
 export function Promote({ job, owner, approved }: { job: CompanyJob; owner: boolean; approved: boolean }) {
-  const [placement, setPlacement] = useState<'vip' | 'premium'>('vip');
+  const [placement, setPlacement] = useState<PaidPlacement>('vip');
   const { ordered, busy, error, order } = usePlacementOrder(job);
   const choiceKey = `jobx.promote.${job.id}`;
   useEffect(() => {
     try {
       const choice = sessionStorage.getItem(choiceKey);
-      if (choice === 'vip' || choice === 'premium') setPlacement(choice);
+      if (isPaidPlacement(choice)) setPlacement(choice);
     } catch { /* Selection still works when browser storage is unavailable. */ }
   }, [choiceKey]);
   const saved = job.invoice;
@@ -86,11 +87,11 @@ export function Promote({ job, owner, approved }: { job: CompanyJob; owner: bool
       {closed || rejected ? <><p>{reason}</p>
         {rejected && <Link className="cp-btn cp-btn--secondary" href={`/company/jobs/${job.id}/edit`}>რედაქტირება</Link>}
       </> : !owner ? <p>{reason}</p> : invoice?.status === 'pending' ? <>
-        {active && <p>{job.placement === 'vip' ? 'VIP' : 'სუპერ VIP'} აქტიურია {formatUntilDate(job.placementExpiresAt ?? null)}.</p>}
+        {active && <p>{placementLabels[job.placement ?? 'standard']} აქტიურია {formatUntilDate(job.placementExpiresAt ?? null)}.</p>}
         <h2 role="status">{renewal ? 'გასაგრძელებლად გადასახდელია' : 'გადასახდელია'} — {invoice.amountGel} ₾</h2>
         {renewal && <p>თუ ვადა ჯერ არ დასრულებულა, ახალი {invoice.serviceDays} დღე მიმდინარე ვადის დასრულებიდან დაითვლება; სხვა შემთხვევაში — ჩარიცხვის დადასტურებიდან.</p>}
         <PaymentDetails invoice={invoice} nextNote={job.status === 'pending' ? PLACEMENT_REVIEW_NOTE : undefined} />
-      </> : active ? <p>{job.placement === 'vip' ? 'VIP' : 'სუპერ VIP'} განთავსება აქტიურია {formatUntilDate(job.placementExpiresAt ?? null)}.</p>
+      </> : active ? <p>{placementLabels[job.placement ?? 'standard']} განთავსება აქტიურია {formatUntilDate(job.placementExpiresAt ?? null)}.</p>
         : invoice?.status === 'paid' && !invoice.activatedAt ? <p>გადახდილია — განთავსება გააქტიურებას ელოდება.</p>
         : !canOrder ? <p>{reason}</p> : <form onSubmit={e => { e.preventDefault(); void order(placement); }}>
           <PlacementChoice value={placement} includeStandard={false} disabled={busy} onChange={value => {

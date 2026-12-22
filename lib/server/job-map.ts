@@ -33,7 +33,7 @@ export async function mapVacancies(): Promise<MapVacancy[]> {
        coalesce(j.published->>'category', '') AS category,
        coalesce(j.published->>'city', '') AS city,
        coalesce((SELECT c.source FROM job_place_checks c WHERE c.job_id=j.id), '') AS "addressText",
-       (j.placement_tier <> 'standard' AND j.placement_expires_at > now()) AS premium,
+       (j.placement_tier IN ('vip','premium') AND j.placement_expires_at > now()) AS premium,
        coalesce(NULLIF(j.published->>'datePosted', ''), to_char(j.published_at AT TIME ZONE 'Asia/Tbilisi', 'YYYY-MM-DD'), '') AS "datePosted",
        json_agg(json_build_array(p.lat, p.lon, p.label) ORDER BY p.query) AS places
      FROM job_places p JOIN jobs j ON j.id = p.job_id

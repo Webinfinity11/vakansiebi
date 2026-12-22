@@ -1,3 +1,4 @@
+import { paidPlacements } from '@/lib/placement';
 import { z } from 'zod';
 import { apiError, checkOrigin, readBody } from '@/lib/server/auth';
 import { requireCompanyRole } from '@/lib/server/company-auth';
@@ -27,7 +28,7 @@ export async function POST(req: Request) {
       .object({
         id: z.uuid(),
         version: z.number().int().positive(),
-        placement: z.enum(['vip', 'premium']),
+        placement: z.enum(paidPlacements),
       })
       .parse(await readBody(req));
     const result = await upgradeCompanyJob(company, data.id, data.version, data.placement);

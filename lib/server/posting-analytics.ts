@@ -1,3 +1,4 @@
+import { placementTiers } from '../placement';
 import { db } from './db';
 import { buildFunnel, postLadder, postLabels } from '../analytics-funnel';
 import type { FunnelStep } from '../analytics-funnel';
@@ -14,7 +15,7 @@ const statuses = [
   'merged',
 ] as const;
 type Status = (typeof statuses)[number];
-const tiers = ['standard', 'vip', 'premium'] as const;
+const tiers = placementTiers;
 
 export type PostingAnalytics = {
   days: PostingWindow;

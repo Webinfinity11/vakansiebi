@@ -119,7 +119,7 @@ function StatusPill({ account }: { account: CompanyAccount }) {
   return (
     <span className="account-pills">
       <span className={`account-pill account-pill--${tone}`}>{label}</span>
-      {account.cvBaseEnabled && (
+      {(account.cvBaseEnabled || account.cvBaseBySuperVip) && (
         <span className="account-pill account-pill--ok">CV ბაზა</span>
       )}
       {account.must_change_password && (
@@ -805,7 +805,9 @@ export function CompanyAccounts() {
                   <strong>JOBX-ის საერთო CV ბაზა:</strong>{' '}
                   {current.cvBaseEnabled
                     ? 'გაზიარებულია — კომპანია ხედავს საერთო CV ბაზას.'
-                    : 'დახურულია — კომპანია ხედავს მხოლოდ საკუთარ ატვირთულ და თავის ვაკანსიებზე მოსულ CV-ებს.'}
+                    : current.cvBaseBySuperVip
+                      ? 'ღიაა, სანამ კომპანიის SUPER VIP განთავსება მოქმედებს.'
+                      : 'დახურულია — კომპანია ხედავს მხოლოდ საკუთარ ატვირთულ და თავის ვაკანსიებზე მოსულ CV-ებს.'}
                 </p>
                 <div className="company-row-actions">
                   <button

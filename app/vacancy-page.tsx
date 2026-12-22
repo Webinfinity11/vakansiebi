@@ -551,7 +551,7 @@ export default function VacancyPage({
                     <span
                       className={`placement-badge placement-badge-${job.placement.tier}`}
                     >
-                      {job.placement.tier === 'premium' ? ui('სუპერ VIP') : 'VIP'}
+                      {job.placement.tier === 'premium' ? ui('SUPER VIP') : 'VIP'}
                     </span>
                   )}
                 </div>

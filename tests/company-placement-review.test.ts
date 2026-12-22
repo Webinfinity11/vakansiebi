@@ -123,7 +123,7 @@ test('pending vacancy placement orders are inactive, idempotent and cancelled on
         FROM job_invoices WHERE token=$3`, [randomUUID(), 'f'.repeat(64), replacement.token]),
       (error: unknown) => (error as { code?: string }).code === '23505');
       assert.equal((await billingOverview()).totals.awaiting_count, 1);
-      assert.equal((await adminOverview(7)).revenue.awaiting, 50);
+      assert.equal((await adminOverview(7)).revenue.awaiting, 100);
       // Moderation selects the current invoice and writes by its ID, leaving history intact.
       await mutateJob({ id, version: (await listed()).version, action: 'confirm-payment' });
       assert.equal((await getInvoice(replacement.token)).status, 'paid');

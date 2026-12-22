@@ -17,8 +17,8 @@ export const englishUi: Readonly<Record<string, string>> = {
   'აირჩიეთ ანაზღაურების ტიპი': 'Choose a salary basis',
   'შეამოწმეთ ველის მნიშვნელობა': 'Check this field',
 
-  'ვაკანსიის გაგზავნის შემდეგ განცხადებას ადმინისტრატორი ამოწმებს. საიტზე ის დამტკიცების შემდეგ გამოჩნდება. VIP და სუპერ VIP განთავსებისთვის გადახდის დადასტურებაც საჭიროა.':
-    'An administrator reviews your job before publication. VIP and Super VIP placements also require payment confirmation.',
+  'ვაკანსიის გაგზავნის შემდეგ განცხადებას ადმინისტრატორი ამოწმებს. საიტზე ის დამტკიცების შემდეგ გამოჩნდება. ფასიანი განთავსებისთვის გადახდის დადასტურებაც საჭიროა.':
+    'An administrator reviews your job before publication. Paid placements also require payment confirmation.',
   'აირჩიეთ ქალაქი': 'Choose a city',
   'სცადეთ მოგვიანებით.': 'Try again later.',
   'ყველაფერი': 'Everything',
@@ -117,21 +117,20 @@ export const englishUi: Readonly<Record<string, string>> = {
   'განთავსება JOBX-ზე': 'Posting jobs on JOBX',
   'სხვა პოზიციები ({0})': 'More roles ({0})',
   'ნაკლები პოზიცია': 'Fewer roles',
-  'განაცხადის გაგზავნის შემდეგ განცხადებას ადმინისტრატორი ამოწმებს. საიტზე ის დამტკიცების შემდეგ გამოჩნდება. VIP და სუპერ VIP განთავსებისთვის გადახდის დადასტურებაც საჭიროა.':
+  'განაცხადის გაგზავნის შემდეგ განცხადებას ადმინისტრატორი ამოწმებს. საიტზე ის დამტკიცების შემდეგ გამოჩნდება. VIP და SUPER VIP განთავსებისთვის გადახდის დადასტურებაც საჭიროა.':
     'An administrator reviews your submission before publication. VIP and Super VIP placements also require payment confirmation.',
-  'VIP-ისა და სუპერ VIP-ის 30-დღიანი პერიოდი იწყება განცხადებისა და ჩარიცხვის დადასტურების შემდეგ. შემდეგ ვაკანსია სტანდარტულად რჩება მის ბოლო ვადამდე. თანხა ავტომატურად არ ჩამოიჭრება.':
-    'The 30-day VIP or Super VIP period begins after the listing and payment are approved. The listing then remains standard until its deadline. There are no automatic charges.',
+  'ფასიანი პაკეტის 30-დღიანი პერიოდი იწყება განცხადებისა და ჩარიცხვის დადასტურების შემდეგ. დასრულების შემდეგ ვაკანსია უფასო განთავსებაზე რჩება მის ბოლო ვადამდე. თანხა ავტომატურად არ ჩამოიჭრება.':
+    'A paid package runs for 30 days from the approval of the listing and the payment. After that the job stays online as a free listing until its deadline. There are no automatic charges.',
   'განთავსების ინვოისი': 'Placement invoice',
-  'VIP — {0} ₾, სუპერ VIP — {1} ₾. ორივე პაკეტი მოქმედებს {2} დღე გააქტიურებიდან. განთავსება იწყება განცხადებისა და ჩარიცხვის დადასტურების შემდეგ. თანხა ავტომატურად არ ჩამოიჭრება.':
-    'VIP costs {0} GEL and Super VIP costs {1} GEL. Both packages last {2} days from activation after the listing and payment are approved. There are no automatic charges.',
-  'ვაკანსია სტანდარტულ განცხადებებზე წინ გამოჩნდება.':
-    'Your vacancy appears ahead of standard listings.',
-  'რა ღირს VIP განთავსება?': 'How much does VIP placement cost?',
-  'VIP განთავსება ღირს {0} ₾ და მოქმედებს {1} დღე გააქტიურებიდან. ვადის ამოწურვის შემდეგ განცხადება სტანდარტულად დარჩება, თუ განაცხადების მიღების ვადა ჯერ არ გასულა.':
-    'VIP placement costs {0} GEL for {1} days from activation. Afterwards the listing remains standard until its application deadline.',
+  'სტანდარტული — {0} ₾, VIP — {1} ₾, SUPER VIP — {2} ₾. სამივე პაკეტი მოქმედებს {3} დღე გააქტიურებიდან. განთავსება იწყება განცხადებისა და ჩარიცხვის დადასტურების შემდეგ. თანხა ავტომატურად არ ჩამოიჭრება.':
+    'Standard costs {0} GEL, VIP {1} GEL and Super VIP {2} GEL. Each package lasts {3} days from activation, after the listing and payment are approved. There are no automatic charges.',
+  'რა ღირს ფასიანი განთავსება?':
+    'How much does paid placement cost?',
+  'სტანდარტული განთავსება ღირს {0} ₾, VIP — {1} ₾, SUPER VIP — {2} ₾. სამივე პაკეტი მოქმედებს {3} დღე გააქტიურებიდან. ვადის ამოწურვის შემდეგ ვაკანსია უფასო განთავსებაზე გადავა, თუ განაცხადების მიღების ვადა ჯერ არ გასულა.':
+    'Standard placement costs {0} GEL, VIP {1} GEL and Super VIP {2} GEL. Each package lasts {3} days from activation. Afterwards the job becomes a free listing until its application deadline.',
   'როგორ გადავიხადო განთავსების საფასური?': 'How do I pay for a placement?',
-  'განცხადებაში VIP-ის ან სუპერ VIP-ის არჩევისას მიიღებთ ინვოისს საბანკო რეკვიზიტებითა და გადარიცხვის დანიშნულებით. სუპერ VIP-ის ფასი {0} ₾-ია {1} დღისთვის. განთავსება განცხადებისა და ჩარიცხვის დადასტურების შემდეგ გააქტიურდება. თანხა ავტომატურად არ ჩამოიჭრება.':
-    'Choose VIP or Super VIP to receive an invoice with bank details and a payment reference. Super VIP costs {0} GEL for {1} days. Placement starts after the listing and payment are approved. There are no automatic charges.',
+  'ფასიანი პაკეტის არჩევისას მიიღებთ ინვოისს საბანკო რეკვიზიტებითა და გადარიცხვის დანიშნულებით. განთავსება განცხადებისა და ჩარიცხვის დადასტურების შემდეგ გააქტიურდება. თანხა ავტომატურად არ ჩამოიჭრება.':
+    'When you choose a paid package you receive an invoice with bank details and a payment reference. Placement starts after the listing and payment are approved. There are no automatic charges.',
   'ფასიანი განთავსება ამჟამად მიუწვდომელია.':
     'Paid placement is currently unavailable.',
   'უბანი ან მისამართი': 'District or address',
@@ -207,9 +206,9 @@ export const englishUi: Readonly<Record<string, string>> = {
   დახურვა: 'Close',
   მოხსნა: 'Remove',
   შენახვა: 'Save',
-  'სუპერ VIP ვაკანსია': 'Super VIP job',
+  'SUPER VIP ვაკანსია': 'Super VIP job',
   'გამორჩეული განთავსება': 'Featured listing',
-  'სუპერ VIP': 'Super VIP',
+  'SUPER VIP': 'Super VIP',
   ახალი: 'New',
   'გამოქვეყნდა:': 'Posted:',
   'ბოლო ვადა:': 'Deadline:',
@@ -338,7 +337,7 @@ export const englishUi: Readonly<Record<string, string>> = {
   'სწრაფი ბმულები': 'Quick links',
   'მსგავსი ძიებები': 'Related searches',
   ნანახია: 'Viewed',
-  'სუპერ VIP ვაკანსიები': 'Super VIP jobs',
+  'SUPER VIP ვაკანსიები': 'Super VIP jobs',
   'VIP ვაკანსიები': 'VIP jobs',
   'სხვა ვაკანსიები': 'Other jobs',
   'ბოლოს ნანახი': 'Recently viewed',
@@ -788,7 +787,7 @@ export const englishUi: Readonly<Record<string, string>> = {
     'VIP placement requested. If this is the company’s first VIP listing,',
   'დღე უფასო იქნება — ამას ადმინისტრატორი დამტკიცებისას ამოწმებს.':
     'days will be free. The administrator checks eligibility during approval.',
-  'სუპერ VIP ·': 'Super VIP ·',
+  'SUPER VIP ·': 'Super VIP ·',
   'საბანკო რეკვიზიტები და გადარიცხვის დანიშნულება იხილეთ ინვოისში. განთავსება გააქტიურდება განცხადებისა და ჩარიცხვის დადასტურების შემდეგ.':
     'See the invoice for bank details and the payment reference. Placement starts after the listing and payment are approved.',
   'ინვოისის ნახვა': 'View invoice',
@@ -838,15 +837,15 @@ export const englishUi: Readonly<Record<string, string>> = {
   'ინვოისი ზემოთ მითითებულ ელფოსტაზე მოგივათ.': 'The invoice will be sent to the email above.',
   'შეთავაზების პირობები': 'Offer terms',
   'პირველი VIP განთავსება': 'First VIP placement',
-  'დღით უფასოა — ერთხელ თითო კომპანიაზე; შემოწმდება დამტკიცებისას. სუპერ VIP ღირს':
+  'დღით უფასოა — ერთხელ თითო კომპანიაზე; შემოწმდება დამტკიცებისას. SUPER VIP ღირს':
     'days free, once per company, subject to approval. Super VIP costs',
   '₾ და აქტიურდება ჩარიცხვის დადასტურების შემდეგ. VIP-ის':
     '₾ and starts after payment is confirmed. VIP lasts',
-  'დღე და სუპერ VIP-ის': 'days and Super VIP lasts',
+  'დღე და SUPER VIP-ის': 'days and Super VIP lasts',
   'დღე ითვლება განთავსების გააქტიურებიდან. ვადის ამოწურვის შემდეგ განცხადება სტანდარტულ რეჟიმში რჩება. თანხა ავტომატურად არ ჩამოიჭრება.':
     'days from activation. When placement ends, the listing remains as standard. No automatic charges apply.',
-  'ნებისმიერი ფილტრისა და დალაგებისას შესაბამისი სუპერ VIP განცხადებები ჩანს პირველი, VIP — მათ შემდეგ, თითოეული გამოქვეყნების თარიღის მიხედვით, უახლესი — ზემოთ.':
-    'For any filters or sort order, matching Super VIP listings appear first, followed by VIP listings. Each group is ordered by publication date, newest first.',
+  'ნებისმიერი ფილტრისა და დალაგებისას შესაბამისი SUPER VIP განცხადებები ჩანს პირველი, VIP — მათ შემდეგ, მერე სტანდარტული, თითოეული გამოქვეყნების თარიღის მიხედვით, უახლესი — ზემოთ.':
+    'For any filters or sort order, matching Super VIP listings appear first, then VIP, then Standard. Each group is ordered by publication date, newest first.',
   'ვადასტურებ, რომ უფლებამოსილი ვარ და ვეთანხმები საკონტაქტო მონაცემების საჯარო გამოქვეყნებას.':
     'I confirm that I am authorised to submit this listing and consent to publishing its contact details.',
   'იგზავნება…': 'Sending…',
@@ -872,7 +871,8 @@ export const englishUi: Readonly<Record<string, string>> = {
   'განთავსების პირობები': 'Placement options',
   'დაიწყე უფასო სტანდარტული განთავსებით': 'Start with a free standard listing',
   'რეგისტრაციის გარეშე': 'No registration',
-  'უფასო სტანდარტული განთავსება': 'Free standard listing',
+  'უფასო განთავსება':
+    'Free listing',
   'კანდიდატთან პირდაპირი კავშირი': 'Direct contact with candidates',
   'როგორ განათავსოთ ვაკანსია უფასოდ': 'How to post a job for free',
   'შეავსეთ განცხადება': 'Complete your listing',
@@ -888,14 +888,30 @@ export const englishUi: Readonly<Record<string, string>> = {
   'განთავსების ტიპს განცხადების შევსებისას აირჩევთ.':
     'Select a placement when completing your listing.',
   'დროებითი შეთავაზება': 'Limited-time offer',
-  'სუპერ VIP-ის გადახდა ამჟამად მიუწვდომელია.':
+  'SUPER VIP-ის გადახდა ამჟამად მიუწვდომელია.':
     'Super VIP payment is currently unavailable.',
   'უფასოდ განთავსება': 'Post for free',
+  'სტანდარტულის არჩევა':
+    'Choose Standard',
+  'ვაკანსიის განთავსება JobX.ge-ზე': 'Your job listed on JobX.ge',
+  'ვაკანსიის განთავსება VIP-ის ქვემოთ': 'Your job listed below VIP',
+  'მართვის პანელი': 'Management panel',
+  'ვაკანსიის განთავსება სტანდარტულ ვაკანსიებზე მაღლა': 'Your job listed above Standard jobs',
+  'ვაკანსიის პოსტერის მომზადება': 'A poster made for your job',
+  'განთავსება Facebook-ზე, Instagram-სა და LinkedIn-ზე': 'Posts on Facebook, Instagram and LinkedIn',
+  'რეკლამირება სოციალურ ქსელებში': 'Advertising on social media',
+  'ვაკანსიის განთავსება ძიების თავში': 'Your job at the top of search',
+  'სარეკლამო ვიდეოს მომზადება': 'A promotional video',
+  'განთავსება Facebook-ზე, Instagram-ზე, LinkedIn-სა და TikTok-ზე': 'Posts on Facebook, Instagram, LinkedIn and TikTok',
+  'CV-ების ბაზაზე წვდომა': 'Access to the CV database',
+  '{0}%-იანი ფასდაკლება': '{0}% off',
+  'ძველი ფასი:': 'Old price:',
+  '{0} დღე': '{0} days',
   'VIP-ის არჩევა': 'Choose VIP',
   'დაგვიკავშირდით': 'Contact us',
-  'სუპერ VIP-ის არჩევა': 'Choose Super VIP',
+  'SUPER VIP-ის არჩევა': 'Choose Super VIP',
   'ამჟამად მიუწვდომელია': 'Currently unavailable',
-  'VIP-ის უფასო შეთავაზება შემოწმდება დამტკიცებისას. VIP და სუპერ VIP პერიოდი ითვლება გააქტიურებიდან; ვადის გასვლის შემდეგ განცხადება სტანდარტულ რეჟიმში რჩება, მის მითითებულ ბოლო ვადამდე. თანხა ავტომატურად არ ჩამოიჭრება.':
+  'VIP-ის უფასო შეთავაზება შემოწმდება დამტკიცებისას. VIP და SUPER VIP პერიოდი ითვლება გააქტიურებიდან; ვადის გასვლის შემდეგ განცხადება სტანდარტულ რეჟიმში რჩება, მის მითითებულ ბოლო ვადამდე. თანხა ავტომატურად არ ჩამოიჭრება.':
     'Eligibility for the free VIP offer is checked during approval. VIP and Super VIP periods start at activation. Afterwards, the job remains a standard listing until its deadline. No automatic charges apply.',
   'კითხვები და პასუხები': 'Questions and answers',
   'განათავსეთ პირველი ვაკანსია': 'Start with your next vacancy.',
@@ -940,33 +956,24 @@ export const englishUi: Readonly<Record<string, string>> = {
     'It may have expired or been removed.',
   'სხვა ვაკანსიების ნახვა': 'View other jobs',
   'საბაზისო განთავსება': 'Initial placement',
-  'ვაკანსიის სტანდარტული გამოქვეყნება ძიების შედეგებში.':
-    'Show your vacancy in search results.',
   'ვაკანსიის სრული აღწერა და პირობები': 'Full job description and conditions',
   'კომპანიის სახელი და ლოგო': 'Company name and logo',
   'განაცხადის მიღების თქვენთვის სასურველი გზა':
     'Applications by the method you choose',
   'პირველი VIP განთავსება, თითო კომპანიისთვის ერთხელ.':
     'First VIP placement, once per company.',
-  'სტანდარტული განთავსების შესაძლებლობები': 'All standard listing features',
-  'სტანდარტულ შედეგებზე წინ გამოჩენა': 'Placement above standard results',
-  'მეტი ხილვადობა შესაბამისი ძიების შედეგების თავში.':
-    'More visibility at the top of matching search results.',
-  'VIP და სტანდარტულ შედეგებზე წინ გამოჩენა':
-    'Placement above VIP and standard results',
   'შემიძლია ვაკანსია უფასოდ განვათავსო?': 'Can I post a job for free?',
-  'დიახ. აირჩიეთ სტანდარტული განთავსება და შეავსეთ ვაკანსიის ფორმა. განცხადების გამოქვეყნება უფასოა, რეგისტრაცია საჭირო არ არის. ვაკანსია ადმინისტრატორის შემოწმებისა და დამტკიცების შემდეგ გამოჩნდება.':
-    'Yes. Choose standard placement and complete the form. Publication is free and requires no registration. Your job appears after an administrator reviews and approves it.',
+  'დიახ. აირჩიეთ უფასო განთავსება და შეავსეთ ვაკანსიის ფორმა. განცხადების გამოქვეყნება უფასოა, რეგისტრაცია საჭირო არ არის. ვაკანსია ადმინისტრატორის შემოწმებისა და დამტკიცების შემდეგ გამოჩნდება.':
+    'Yes. Choose free placement and complete the form. Publication is free and requires no registration. Your job appears after an administrator reviews and approves it.',
   'მჭირდება რეგისტრაცია?': 'Do I need to register?',
   'განცხადების დასამატებლად რეგისტრაცია საჭირო არ არის. შეავსე ვაკანსიისა და კომპანიის მონაცემები და მიუთითე, როგორ დაგიკავშირდეს კანდიდატი.':
     'No registration is required. Provide the job and company details and tell candidates how to contact you.',
   'როდის გამოჩნდება ვაკანსია?': 'When will my job appear?',
-  'განაცხადის გაგზავნის შემდეგ განცხადებას ადმინისტრატორი ამოწმებს. საიტზე ის დამტკიცების შემდეგ გამოჩნდება. სუპერ VIP განთავსებისთვის გადახდის დადასტურებაც საჭიროა.':
+  'განაცხადის გაგზავნის შემდეგ განცხადებას ადმინისტრატორი ამოწმებს. საიტზე ის დამტკიცების შემდეგ გამოჩნდება. SUPER VIP განთავსებისთვის გადახდის დადასტურებაც საჭიროა.':
     'An administrator reviews your submission. It appears after approval. Super VIP placement also requires payment confirmation.',
   'ვის შეუძლია უფასო VIP-ის გამოყენება?': 'Who can use the free VIP offer?',
-  'როგორ გადავიხადო სუპერ VIP-ის საფასური?': 'How do I pay for Super VIP?',
+  'როგორ გადავიხადო SUPER VIP-ის საფასური?': 'How do I pay for Super VIP?',
   'პირველი {0} დღე': 'First {0} days',
-  '{0} დღე გააქტიურებიდან': '{0} days from activation',
   '{0} დღით': 'For {0} days',
   'კავშირი შეწყდა. შეამოწმე ინტერნეტი და სცადე ხელახლა.':
     'Connection lost. Check your internet and try again.',
@@ -1045,7 +1052,7 @@ export const englishUi: Readonly<Record<string, string>> = {
   'შეავსეთ ფორმა და გამოგზავნეთ. ვაკანსია შემოწმების შემდეგ გამოქვეყნდება, კანდიდატები კი თქვენ მიერ მითითებული გზით დაგიკავშირდებიან.':
     'Fill in the form and send it. The job is published after review, and candidates contact you the way you choose.',
   'უფასოა და რეგისტრაცია არ სჭირდება': 'Free, no registration needed',
-  'საჭიროების შემთხვევაში VIP ან სუპერ VIP':
+  'საჭიროების შემთხვევაში VIP ან SUPER VIP':
     'VIP or Super VIP when you need more reach',
   'კომპანიის ანგარიში': 'Company account',
   'ყველა ვაკანსია და განაცხადი ერთ სივრცეშია. ანგარიში ადმინისტრატორის დამტკიცების შემდეგ ჩაირთვება.':
@@ -1068,12 +1075,12 @@ export const englishUi: Readonly<Record<string, string>> = {
   'შეტყობინებები კანდიდატებს': 'Messages to candidates',
   'შაბლონები პასუხისა და უარისთვის, პირდაპირ კანდიდატის ბარათიდან.':
     'Reply and rejection templates, straight from the candidate card.',
-  'სტანდარტული განთავსება უფასოა. ფასიან განთავსებაზე კითხვით დაგვიკავშირდით.':
-    'Standard posting is free. Contact us about paid placement.',
+  'საბაზისო განთავსება უფასოა. ფასიან განთავსებაზე კითხვით დაგვიკავშირდით.':
+    'Basic posting is free. Contact us about paid placement.',
   'კანდიდატების სამართავად: ': 'To manage candidates: ',
   'პირველი VIP განთავსება {0} დღით უფასოა, თითო კომპანიისთვის ერთხელ. შემდეგ განცხადება ავტომატურად გადადის სტანდარტულ განთავსებაზე და რჩება განაცხადების მიღების ვადის ამოწურვამდე. შეთავაზების გამოყენების შესაძლებლობა განცხადების შემოწმებისას დგინდება.':
     'Your first VIP listing is free for {0} days, once per company. It then becomes a standard listing until its application deadline. Eligibility is checked when the listing is reviewed.',
-  'განაცხადში სუპერ VIP-ის არჩევისას მიიღებთ ინვოისს საბანკო რეკვიზიტებითა და გადარიცხვის დანიშნულებით. ფასი {0} ₾-ია {1} დღისთვის. განთავსება განცხადებისა და ჩარიცხვის დადასტურების შემდეგ გააქტიურდება. თანხა ავტომატურად არ ჩამოიჭრება.':
+  'განაცხადში SUPER VIP-ის არჩევისას მიიღებთ ინვოისს საბანკო რეკვიზიტებითა და გადარიცხვის დანიშნულებით. ფასი {0} ₾-ია {1} დღისთვის. განთავსება განცხადებისა და ჩარიცხვის დადასტურების შემდეგ გააქტიურდება. თანხა ავტომატურად არ ჩამოიჭრება.':
     'Choose Super VIP in the form to receive an invoice with bank details and a payment reference. It costs ₾{0} for {1} days. Placement starts after the listing and payment are approved. No automatic charges apply.',
   ბლოგი: 'Blog',
   ენა: 'Language',

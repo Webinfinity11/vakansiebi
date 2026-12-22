@@ -1,21 +1,37 @@
 import { z } from 'zod';
-export const vipPriceGEL = 20;
+import { paidPlacements, placementLabels, type PaidPlacement } from './placement';
+export const basicPriceGEL = 30;
+export const basicDays = 30;
+export const vipPriceGEL = 50;
 export const vipDays = 30;
-export const premiumPriceGEL = 50;
+export const premiumPriceGEL = 100;
+/** Shown struck through beside the SUPER VIP price; the owner's published offer. */
+export const premiumOldPriceGEL = 200;
+export const premiumDiscountPercent = Math.round((1 - premiumPriceGEL / premiumOldPriceGEL) * 100);
 export const premiumDays = 30;
+export const placementDays = {
+  basic: basicDays,
+  vip: vipDays,
+  premium: premiumDays,
+} as const;
+/** Every price and term ever invoiced: an issued invoice stays valid on its own terms. */
+export const acceptedPlacementTerms: Record<PaidPlacement, { amounts: readonly number[]; days: readonly number[] }> = {
+  basic: { amounts: [basicPriceGEL], days: [basicDays] },
+  vip: { amounts: [20, vipPriceGEL], days: [vipDays] },
+  premium: { amounts: [20, 50, premiumPriceGEL], days: [14, premiumDays] },
+};
 export const paidPlacementPrices = {
+  basic: basicPriceGEL,
   vip: vipPriceGEL,
   premium: premiumPriceGEL,
 } as const;
 export function invoiceServiceLabel(invoice: {
-  placement_tier?: 'vip' | 'premium';
+  placement_tier?: PaidPlacement;
   service_description?: string | null;
 }) {
   const custom = invoice.service_description?.trim();
   if (custom) return custom;
-  return invoice.placement_tier === 'vip'
-    ? 'VIP განთავსება'
-    : 'სუპერ VIP განთავსება';
+  return `${placementLabels[invoice.placement_tier ?? 'premium']} განთავსება`;
 }
 export const invoiceContact = {
   email: 'info@jobx.ge',
@@ -62,7 +78,7 @@ export const manualInvoiceSchema = z
   .object({
     mode: z.enum(['standalone', 'job']).optional(),
     jobId: z.uuid('აირჩიე ვალიდური ვაკანსია').optional(),
-    placement: z.enum(['vip', 'premium']),
+    placement: z.enum(paidPlacements),
     payerName: z.string().trim().max(200).optional().default(''),
     payerTaxId: z
       .string()
@@ -137,7 +153,7 @@ export function invoiceNumber(number: string | number) {
 export type JobInvoice = {
   renewal_for_expires_at?: string | null;
   /** Older queued email payloads predate this field and describe premium. */
-  placement_tier?: 'vip' | 'premium';
+  placement_tier?: PaidPlacement;
   id: string;
   number: string;
   token: string;
@@ -164,7 +180,7 @@ export type CompanyInvoiceDetails = {
   number: string;
   amountGel: number;
   serviceDays: number;
-  placementTier: 'vip' | 'premium';
+  placementTier: PaidPlacement;
   payeeName: string;
   bankName: string;
   iban: string;

@@ -112,3 +112,4 @@
 .cp-payment-copy > small:empty { display: none; }
 .cp-payment-details > a { justify-self: start; white-space: normal; text-align: center; }
 .cp-payment-next { padding: 16px; background: var(--cp-side); border-radius: var(--cp-radius-sm); }
+.cp-placement-options s, .cp-sent-option s { color: var(--cp-ink-2); font-weight: 400; }

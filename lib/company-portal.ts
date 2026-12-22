@@ -47,6 +47,8 @@ export type CompanyAccount = {
   phone: string;
   email_verified: boolean;
   cvBaseEnabled: boolean;
+  /** Open because a SUPER VIP placement is running, whatever the grant says. */
+  cvBaseBySuperVip: boolean;
   autoSyncJobs: boolean;
   role: CompanyRole;
   /** Other names the company's vacancies appear under. */

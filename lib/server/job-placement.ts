@@ -1,6 +1,6 @@
 import { currentJobInvoice } from './billing';
 import { placementDeadline } from '../placement-deadline';
-import { premiumDays, premiumPriceGEL, vipDays, vipPriceGEL } from '../billing';
+import { acceptedPlacementTerms } from '../billing';
 import type { PoolClient } from 'pg';
 import { ApiError } from './auth';
 import { type PlacementTier } from '../placement';
@@ -50,11 +50,9 @@ export async function approvePlacement(
       !invoice ||
       invoice.status !== 'paid' ||
       (invoice.placement_tier ?? 'premium') !== requested ||
-      // Preserve the terms of previously issued premium invoices.
-      (requested === 'vip'
-        ? invoice.amount_gel !== vipPriceGEL || invoice.service_days !== vipDays
-        : ![20, premiumPriceGEL].includes(invoice.amount_gel) ||
-          ![14, premiumDays].includes(invoice.service_days))
+      // Previously issued invoices keep the price and term they were issued with.
+      !acceptedPlacementTerms[requested].amounts.includes(invoice.amount_gel) ||
+      !acceptedPlacementTerms[requested].days.includes(invoice.service_days)
     )
       throw new ApiError(
         'გამოქვეყნებამდე დაადასტურე არჩეული პაკეტის ინვოისით გათვალისწინებული თანხის ჩარიცხვა',

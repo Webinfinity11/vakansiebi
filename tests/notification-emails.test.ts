@@ -13,7 +13,7 @@ test('application summary contains counts and a cabinet link, escapes vacancy ti
   assert.doesNotMatch(email.html, /tel:|\+995/);
 });
 test('renewal email has a dative date, price, invoice link and ordinary placement explanation', () => {
-  for (const placementTier of ['vip', 'premium'] as const) {
+  for (const placementTier of ['basic', 'vip', 'premium'] as const) {
     const email = placementRenewalEmail({ placementTier, amountGel: 20, token: 'abc' }, 'ბუღალტერი <ტესტი>', new Date('2026-12-26T10:00:00Z'), recipient, origin);
     assert.match(email.subject, /ბუღალტერი <ტესტი>/);
     assert.match(email.text, /„ბუღალტერი <ტესტი>“/);

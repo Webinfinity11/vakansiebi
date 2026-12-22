@@ -87,7 +87,7 @@ void test('self-registered companies start isolated with admin-controlled CV bas
   const candidates = fs.readFileSync('lib/server/company-candidates.ts', 'utf8');
   assert.match(
     candidates,
-    /EXISTS\(SELECT 1 FROM company_profiles cp WHERE cp\.company_key=\$1 AND cp\.cv_base_enabled\)/,
+    /EXISTS\(SELECT 1 FROM company_profiles cp WHERE cp\.company_key=\$1 AND \$\{cvBaseAccess\('cp'\)\}\)/,
   );
 
   const logoRoute = fs.readFileSync(

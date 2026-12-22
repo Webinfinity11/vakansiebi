@@ -359,7 +359,7 @@ export function buildSalesProjection(
 
   // Anchored to JOBX empirical 30d data:
   // standard scraped vacancy avg = 9.9 views (median 3)
-  // real paid Super VIP (50 GEL) avg = 210 views (median 138, p75 = 362, max = 566)
+  // real paid Super VIP (50 GEL at the time) avg = 210 views (median 138, p75 = 362, max = 566)
   let vipLow = 80;
   let vipHigh = 160;
   let svipLow = 170;
@@ -400,14 +400,14 @@ export function buildSalesProjection(
   if (input.paidInvoices > 0) {
     recommendedOffer =
       input.activeJobs >= 5
-        ? `განმეორებითი პაკეტი (3–5 სუპერ VIP · ${premiumPriceGEL} ₾/ვაკ.)`
-        : `სუპერ VIP განახლება (${premiumPriceGEL} ₾ / ${premiumDays} დღე)`;
+        ? `განმეორებითი პაკეტი (3–5 SUPER VIP · ${premiumPriceGEL} ₾/ვაკ.)`
+        : `SUPER VIP განახლება (${premiumPriceGEL} ₾ / ${premiumDays} დღე)`;
   } else if (input.activeJobs >= 15) {
-    recommendedOffer = `2 სუპერ VIP სატესტოდ (${premiumPriceGEL} ₾) → თვიური პაკეტი`;
+    recommendedOffer = `2 SUPER VIP სატესტოდ (${premiumPriceGEL} ₾) → თვიური პაკეტი`;
   } else if (input.activeJobs >= 3) {
-    recommendedOffer = `სუპერ VIP (${premiumPriceGEL} ₾) მთავარ პოზიციაზე + VIP (${vipPriceGEL} ₾)`;
+    recommendedOffer = `SUPER VIP (${premiumPriceGEL} ₾) მთავარ პოზიციაზე + VIP (${vipPriceGEL} ₾)`;
   } else {
-    recommendedOffer = `VIP (${vipPriceGEL} ₾ / ${vipDays} დღე) ან სუპერ VIP (${premiumPriceGEL} ₾)`;
+    recommendedOffer = `VIP (${vipPriceGEL} ₾ / ${vipDays} დღე) ან SUPER VIP (${premiumPriceGEL} ₾)`;
   }
 
   const vipViewsForecast = `${vipLow}–${vipHigh} ნახვა / 30 დღე`;
@@ -431,7 +431,7 @@ export function buildSalesProjection(
 
   const outreachMessage =
     `გამარჯობა, JOBX.ge-დან გწერთ. ${openingProof} ` +
-    `სუპერ VIP განთავსების (${premiumPriceGEL} ₾ / ${vipDays} დღე) თანხა 100%-ით სრულად თქვენი ვაკანსიის მიზნობრივ რეკლამას მოხმარდება (VIP — ${vipPriceGEL} ₾), ხოლო საიტის თავში ფიქსაცია, კომპანიის კაბინეტი და CV ბაზა დამატებითი გადასახადის გარეშე გრჩებათ — საშუალოდ ${superVipViewsForecast} და ${expectedResponsesForecast} 1 პოზიციაზე. ` +
+    `SUPER VIP განთავსება (${premiumPriceGEL} ₾ / ${premiumDays} დღე) მოიცავს ადგილს ძიების თავში, პოსტერსა და სარეკლამო ვიდეოს, რეკლამას სოციალურ ქსელებში და CV-ების ბაზაზე წვდომას (VIP — ${vipPriceGEL} ₾) — საშუალოდ ${superVipViewsForecast} და ${expectedResponsesForecast} 1 პოზიციაზე. ` +
     `თუ გსურთ, 1 მთავარ პოზიციაზე ვცადოთ და შედეგს თვითონ ნახავთ?`;
 
   const mainMobile = input.phones.find((p) => p.startsWith('5'));
@@ -659,8 +659,8 @@ export function salesLeadsToCsv(leads: readonly SalesLead[]): string {
     'JOBX გამოხმაურება (სულ)',
     'გაგზავნილი CV (JOBX)',
     'რეკომენდებული პაკეტი',
-    'პროგნოზი VIP (20₾) — 1 ვაკ.',
-    'პროგნოზი სუპერ VIP (50₾) — 1 ვაკ.',
+    `პროგნოზი VIP (${vipPriceGEL}₾) — 1 ვაკ.`,
+    `პროგნოზი SUPER VIP (${premiumPriceGEL}₾) — 1 ვაკ.`,
     'მოსალოდნელი CV / გამოხმაურება',
     'ზრდა მიმდინარეზე',
     'პირდაპირი განთავსება JOBX-ზე',

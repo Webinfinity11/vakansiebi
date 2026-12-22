@@ -1,4 +1,5 @@
 'use client';
+import type { PaidPlacement } from '@/lib/placement';
 import './billing.css';
 import { useState } from 'react';
 import {
@@ -17,7 +18,7 @@ export function PlacementUpgrade({
   onRefresh?: () => Promise<void>;
 }) {
   const [open, setOpen] = useState(false);
-  const [placement, setPlacement] = useState<'vip' | 'premium'>('vip');
+  const [placement, setPlacement] = useState<PaidPlacement>('vip');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const [invoiceUrl, setInvoiceUrl] = useState('');
@@ -31,7 +32,7 @@ export function PlacementUpgrade({
           setOpen(true);
         }}
       >
-        VIP-ად აწევა
+        წინ წამოწევა
       </button>
       <Dialog
         open={open}
