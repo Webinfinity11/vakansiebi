@@ -2,18 +2,8 @@ import { englishPageCopy } from '@/lib/ui-landings';
 import { UiText } from '@/app/ui-language';
 import { siteName } from '@/lib/site-brand';
 import Link from 'next/link';
-import {
-  ArrowUpRight,
-  BarChart3,
-  Building2,
-  Check,
-  ChevronDown,
-  FileText,
-  KanbanSquare,
-  Phone,
-  Send,
-  Users,
-} from 'lucide-react';
+import Image from 'next/image';
+import { ArrowRight, ChevronDown, Mail, Phone } from 'lucide-react';
 import { PublicHeader } from '../public-header';
 import { ServerSiteFooter } from '../server-site-footer';
 import {
@@ -33,54 +23,25 @@ import {
   placementTiers,
 } from '@/lib/placement';
 import { billingSettings } from '@/lib/server/billing';
-import { publicJobs } from '@/lib/server/jobs';
-import { employerPagesIfReady } from '@/lib/server/employers';
 import { breadcrumbs, jsonLd } from '@/lib/seo';
-import { WorkspacePreview } from './workspace-preview';
-import { FeatureArt } from './feature-art';
+import { AccountSteps } from './account-steps';
 import './business.css';
 
-/* Live figures only. A small number reads worse than none, so each one appears
-   only once it is large enough to say something about the site. */
-const minimumJobs = 100;
-const minimumCompanies = 20;
+/* The address printed in the offer for employers. */
+const employerEmail = 'hr@jobx.ge';
 
-const workspaceFeatures = [
+const postingSteps = [
   {
-    Icon: KanbanSquare,
-    art: 'board' as const,
-    title: 'ყველა განაცხადი ერთ ადგილას',
-    text: 'ყოველი კანდიდატი ჩანს, რომელ ეტაპზეა: ახალი, გასაუბრება თუ შეთავაზება. აღარავინ დაიკარგება.',
+    title: 'შეავსეთ განცხადება',
+    text: 'მიუთითეთ პოზიცია, პირობები, კომპანიის მონაცემები და განაცხადის მიღების გზა.',
   },
   {
-    Icon: FileText,
-    art: 'cv' as const,
-    title: 'სწრაფი ძიება რეზიუმეებში',
-    text: 'ჩაწერეთ პოზიცია ან უნარი და მაშინვე ნახავთ შესაბამის კანდიდატებს.',
+    title: 'ვამოწმებთ',
+    text: 'გაგზავნილ განცხადებას ადმინისტრატორი გამოქვეყნებამდე ამოწმებს.',
   },
   {
-    Icon: BarChart3,
-    art: 'analytics' as const,
-    title: 'რამდენმა ნახა და გამოგზავნა',
-    text: 'თითოეულ ვაკანსიაზე ხედავთ ნახვებისა და განაცხადების რაოდენობას.',
-  },
-  {
-    Icon: Users,
-    art: 'team' as const,
-    title: 'კოლეგებთან ერთად',
-    text: 'მოიწვიეთ კოლეგები და თავად განსაზღვრეთ, ვინ რას ხედავს და რისი შეცვლა შეუძლია.',
-  },
-  {
-    Icon: Building2,
-    art: 'company' as const,
-    title: 'თქვენი კომპანიის გვერდი',
-    text: 'ლოგო, აღწერა და ბენეფიტები ერთხელ შეავსეთ და ყველა ვაკანსიაზე გამოჩნდება.',
-  },
-  {
-    Icon: Send,
-    art: 'messages' as const,
-    title: 'პასუხი კანდიდატს ერთ წუთში',
-    text: 'მზა შაბლონით მოიწვიეთ გასაუბრებაზე ან თავაზიანად უპასუხეთ უარით.',
+    title: 'ვაკანსია ქვეყნდება',
+    text: 'კანდიდატები თქვენ მიერ მითითებული გზით დაგიკავშირდებიან.',
   },
 ];
 
@@ -89,27 +50,9 @@ export async function BusinessPageView({
 }: {
   locale?: 'ka' | 'en';
 }) {
-  const [premiumAvailable, jobsTotal, employerPages] = await Promise.all([
-    billingSettings()
-      .then((settings) => !!settings)
-      .catch(() => false),
-    publicJobs(new URLSearchParams())
-      .then((result) => result.total)
-      .catch(() => 0),
-    employerPagesIfReady().catch(() => null),
-  ]);
-  const companiesTotal = employerPages?.bySlug.size ?? 0;
-  const numberLocale = locale === 'en' ? 'en-US' : 'ka-GE';
-  const stats = [
-    jobsTotal >= minimumJobs && {
-      value: jobsTotal.toLocaleString(numberLocale),
-      label: 'აქტიური ვაკანსია',
-    },
-    companiesTotal >= minimumCompanies && {
-      value: companiesTotal.toLocaleString(numberLocale),
-      label: 'დამსაქმებელი',
-    },
-  ].filter((item): item is { value: string; label: string } => !!item);
+  const premiumAvailable = await billingSettings()
+    .then((settings) => !!settings)
+    .catch(() => false);
   // Every package is always listed; without payment details a paid one is requested
   // through the contact page instead of the posting form.
   const allQuestions: {
@@ -174,265 +117,87 @@ export async function BusinessPageView({
       <PublicHeader />
       <main className="business-main">
         <section className="business-hero" aria-labelledby="business-title">
-          <div className="business-hero-copy">
-            <div className="business-badges">
-              <span className="business-eyebrow">
-                <Building2 size={15} aria-hidden="true" />
-                <UiText>{' JOBX ბიზნესისთვის'}</UiText>
-              </span>
+          <div className="business-hero-body">
+            <div className="business-hero-copy">
+              <p className="business-hero-kicker">
+                <UiText>JOBX დამსაქმებლებისთვის</UiText>
+              </p>
+              <h1 id="business-title">
+                <UiText english={englishPageCopy.business.heading}>
+                  ვაკანსიის განთავსება
+                </UiText>
+              </h1>
+              <p>
+                <UiText english={englishPageCopy.business.intro}>
+                  {
+                    'განათავსეთ ვაკანსია უფასოდ და რეგისტრაციის გარეშე. კომპანიის ანგარიშით კი კანდიდატებსა და CV-ებს ერთ სივრცეში მართავთ.'
+                  }
+                </UiText>
+              </p>
+              <div className="business-actions">
+                <Link
+                  href="/post-job"
+                  prefetch={false}
+                  className="ds-btn business-btn-white"
+                >
+                  <UiText>{'ვაკანსიის დამატება '}</UiText>
+                  <ArrowRight size={18} aria-hidden="true" />
+                </Link>
+                <Link
+                  href="/company?register=1"
+                  prefetch={false}
+                  className="ds-btn business-btn-light"
+                >
+                  <UiText>კომპანიის რეგისტრაცია</UiText>
+                </Link>
+              </div>
             </div>
-            <h1 id="business-title">
-              <UiText english={englishPageCopy.business.heading}>ვაკანსიის განთავსება</UiText>
-            </h1>
-            <p>
-              <UiText english={englishPageCopy.business.intro}>
-                {
-                  'განათავსეთ ვაკანსია უფასოდ და რეგისტრაციის გარეშე. კომპანიის ანგარიშით კი კანდიდატებს, CV-ებსა და გუნდის მუშაობას ერთ სივრცეში მართავთ.'
-                }
-              </UiText>
-            </p>
-            <div className="business-actions">
-              <Link
-                href="/post-job"
-                prefetch={false}
-                className="ds-btn ds-btn--primary"
-              >
-                <UiText>{'ვაკანსიის დამატება '}</UiText>
-                <ArrowUpRight size={18} aria-hidden="true" />
-              </Link>
-              <Link
-                href="/company?register=1"
-                prefetch={false}
-                className="ds-btn business-btn-light"
-              >
-                <UiText>კომპანიის რეგისტრაცია</UiText>
-              </Link>
-            </div>
-            <ul className="business-hero-points">
-              <li>
-                <Check size={16} aria-hidden="true" />
-                <UiText>უფასო განთავსება</UiText>
-              </li>
-              <li>
-                <Check size={16} aria-hidden="true" />
-                <UiText>რეგისტრაციის გარეშე</UiText>
-              </li>
-              <li>
-                <Check size={16} aria-hidden="true" />
-                <UiText>კანდიდატთან პირდაპირი კავშირი</UiText>
-              </li>
-            </ul>
+            <Image
+              src="/brand/jobx-mark.png"
+              alt=""
+              width={690}
+              height={535}
+              sizes="(max-width: 700px) 132px, (max-width: 1000px) 220px, 380px"
+              className="business-hero-mark"
+            />
           </div>
-          <WorkspacePreview />
+          <ul className="business-hero-foot">
+            <li>
+              <UiText>უფასო განთავსება</UiText>
+            </li>
+            <li>
+              <UiText>რეგისტრაციის გარეშე</UiText>
+            </li>
+          </ul>
         </section>
 
-        {stats.length > 0 && (
-          <ul className="business-stats">
-            {stats.map((stat) => (
-              <li key={stat.label}>
-                <strong>{stat.value}</strong>
-                <UiText>{stat.label}</UiText>
-              </li>
-            ))}
-          </ul>
-        )}
-
-        <section
-          className="business-features"
-          id="features"
-          aria-labelledby="business-features-title"
-        >
+        <section id="how" aria-labelledby="business-process-title">
           <div className="business-section-heading">
-            <span className="business-kicker">
-              <UiText>კომპანიის ანგარიში</UiText>
-            </span>
-            <h2 id="business-features-title">
-              <UiText>{'შერჩევის მთელი პროცესი ერთ სივრცეში'}</UiText>
+            <h2 id="business-process-title">
+              <UiText>{'როგორ განათავსოთ ვაკანსია'}</UiText>
             </h2>
             <p>
-              <UiText>
-                {
-                  'განაცხადები აღარ იკარგება ფოსტასა და ჩატებში. ყველა კანდიდატი, CV და კოლეგის შეფასება ერთ ადგილას გაქვთ.'
-                }
-              </UiText>
+              <UiText>რეგისტრაცია საჭირო არ არის.</UiText>
             </p>
           </div>
-          <ul className="business-feature-grid">
-            {workspaceFeatures.map(({ art, title, text }) => (
+          <ol className="business-process">
+            {postingSteps.map(({ title, text }, index) => (
               <li key={title}>
-                <FeatureArt kind={art} />
+                <span className="business-number" aria-hidden="true">
+                  {index + 1}
+                </span>
                 <h3>
-                  {/* The link covers the whole card; registration opens the workspace it shows. */}
-                  <Link
-                    href="/company?register=1"
-                    prefetch={false}
-                    className="business-feature-link"
-                  >
-                    <UiText>{title}</UiText>
-                  </Link>
+                  <UiText>{title}</UiText>
                 </h3>
                 <p>
                   <UiText>{text}</UiText>
                 </p>
               </li>
             ))}
-          </ul>
-        </section>
-
-        <section
-          className="business-paths"
-          aria-labelledby="business-paths-title"
-        >
-          <div className="business-section-heading">
-            <h2 id="business-paths-title">
-              <UiText>{'განთავსების ორი გზა'}</UiText>
-            </h2>
-            <p>
-              <UiText>
-                {
-                  'ერთჯერადი ვაკანსიისთვის ფორმა საკმარისია. თუ ხშირად ეძებთ თანამშრომლებს, კომპანიის ანგარიში დროს დაგიზოგავთ.'
-                }
-              </UiText>
-            </p>
-          </div>
-          <div className="business-path-grid">
-            <article className="business-path">
-              <span className="business-path-tag">
-                <UiText>რეგისტრაციის გარეშე</UiText>
-              </span>
-              <h3>
-                <UiText>სწრაფი განთავსება</UiText>
-              </h3>
-              <p>
-                <UiText>
-                  {
-                    'შეავსეთ ფორმა და გამოგზავნეთ. ვაკანსია შემოწმების შემდეგ გამოქვეყნდება, კანდიდატები კი თქვენ მიერ მითითებული გზით დაგიკავშირდებიან.'
-                  }
-                </UiText>
-              </p>
-              <ul>
-                <li>
-                  <Check size={15} aria-hidden="true" />
-                  <UiText>{'მარტივი ფორმა, რამდენიმე წუთში'}</UiText>
-                </li>
-                <li>
-                  <Check size={15} aria-hidden="true" />
-                  <UiText>{'განაცხადებს მიიღებთ ელფოსტით ან ტელეფონით'}</UiText>
-                </li>
-                {premiumAvailable && (
-                  <li>
-                    <Check size={15} aria-hidden="true" />
-                    <UiText>{'საჭიროების შემთხვევაში VIP ან SUPER VIP'}</UiText>
-                  </li>
-                )}
-              </ul>
-              <Link
-                href="/post-job"
-                prefetch={false}
-                className="ds-btn ds-btn--secondary"
-              >
-                <UiText>{'ვაკანსიის დამატება '}</UiText>
-                <ArrowUpRight size={17} aria-hidden="true" />
-              </Link>
-            </article>
-            <article className="business-path business-path--workspace">
-              <span className="business-path-tag">
-                <UiText>რეკომენდებული</UiText>
-              </span>
-              <h3>
-                <UiText>კომპანიის ანგარიში</UiText>
-              </h3>
-              <p>
-                <UiText>
-                  {
-                    'ყველა ვაკანსია და განაცხადი ერთ სივრცეშია. ანგარიში ადმინისტრატორის დამტკიცების შემდეგ ჩაირთვება.'
-                  }
-                </UiText>
-              </p>
-              <ul>
-                <li>
-                  <Check size={15} aria-hidden="true" />
-                  <UiText>{'კანდიდატების დაფა და CV ბაზა'}</UiText>
-                </li>
-                <li>
-                  <Check size={15} aria-hidden="true" />
-                  <UiText>{'გუნდის მოწვევა და როლები'}</UiText>
-                </li>
-                <li>
-                  <Check size={15} aria-hidden="true" />
-                  <UiText>{'კომპანიის გვერდი და ანალიტიკა'}</UiText>
-                </li>
-              </ul>
-              <Link
-                href="/company?register=1"
-                prefetch={false}
-                className="ds-btn ds-btn--primary"
-              >
-                <UiText>{'კომპანიის რეგისტრაცია '}</UiText>
-                <ArrowUpRight size={17} aria-hidden="true" />
-              </Link>
-            </article>
-          </div>
-        </section>
-
-        <section
-          className="business-process"
-          id="how"
-          aria-labelledby="business-process-title"
-        >
-          <div className="business-section-heading">
-            <h2 id="business-process-title">
-              <UiText>{'როგორ განათავსოთ ვაკანსია უფასოდ'}</UiText>
-            </h2>
-          </div>
-          <ol>
-            <li>
-              <span>1</span>
-              <h3>
-                <UiText>{'შეავსეთ განცხადება'}</UiText>
-              </h3>
-              <p>
-                <UiText>
-                  {
-                    'მიუთითეთ პოზიცია, პირობები, კომპანიის მონაცემები და განაცხადის მიღების გზა.'
-                  }
-                </UiText>
-              </p>
-            </li>
-            <li>
-              <span>2</span>
-              <h3>
-                <UiText>{'ადმინისტრატორის შემოწმება'}</UiText>
-              </h3>
-              <p>
-                <UiText>
-                  {
-                    'გაგზავნილ განცხადებას ადმინისტრატორი განიხილავს და გამოქვეყნებამდე ამოწმებს.'
-                  }
-                </UiText>
-              </p>
-            </li>
-            <li>
-              <span>3</span>
-              <h3>
-                <UiText>{'ვაკანსიის გამოქვეყნება'}</UiText>
-              </h3>
-              <p>
-                <UiText>
-                  {
-                    'დამტკიცებული ვაკანსია ხელმისაწვდომი გახდება; კანდიდატები მითითებული გზით დაგიკავშირდებიან.'
-                  }
-                </UiText>
-              </p>
-            </li>
           </ol>
         </section>
 
-        <section
-          className="business-placements"
-          id="placements"
-          aria-labelledby="business-placements-title"
-        >
+        <section id="placements" aria-labelledby="business-placements-title">
           <div className="business-section-heading">
             <h2 id="business-placements-title">
               <UiText>{'განთავსების პირობები'}</UiText>
@@ -447,13 +212,19 @@ export async function BusinessPageView({
           </div>
           <div className="business-plan-grid">
             {placementTiers.map((tier) => (
-              <article
-                key={tier}
-                className={`business-plan${tier === 'premium' ? ' business-plan-premium' : ''}`}
-              >
-                <h3 className="business-plan-label">
-                  <UiText>{placementLabels[tier]}</UiText>
-                </h3>
+              <article key={tier} className="business-plan" data-tier={tier}>
+                <div className="business-plan-head">
+                  <h3>
+                    <UiText>{placementLabels[tier]}</UiText>
+                  </h3>
+                  {tier === 'premium' && (
+                    <p>
+                      <UiText values={[premiumDiscountPercent]}>
+                        {'{0}%-იანი ფასდაკლება'}
+                      </UiText>
+                    </p>
+                  )}
+                </div>
                 <div className="business-plan-price">
                   <strong>
                     {tier === 'standard' ? 0 : paidPlacementPrices[tier]} ₾
@@ -474,17 +245,9 @@ export async function BusinessPageView({
                     </span>
                   )}
                 </div>
-                {tier === 'premium' && (
-                  <p className="business-plan-offer">
-                    <UiText values={[premiumDiscountPercent]}>
-                      {'{0}%-იანი ფასდაკლება'}
-                    </UiText>
-                  </p>
-                )}
                 <ul>
                   {placementFeatures[tier].map((feature) => (
                     <li key={feature}>
-                      <Check size={15} aria-hidden="true" />
                       <UiText>{feature}</UiText>
                     </li>
                   ))}
@@ -509,7 +272,7 @@ export async function BusinessPageView({
                   ) : (
                     <UiText>SUPER VIP-ის არჩევა</UiText>
                   )}
-                  <ArrowUpRight size={17} aria-hidden="true" />
+                  <ArrowRight size={17} aria-hidden="true" />
                 </Link>
               </article>
             ))}
@@ -525,6 +288,36 @@ export async function BusinessPageView({
           )}
         </section>
 
+        <section id="features" aria-labelledby="business-features-title">
+          <div className="business-section-heading">
+            <h2 id="business-features-title">
+              <UiText>{'რას აკეთებთ კომპანიის ანგარიშით'}</UiText>
+            </h2>
+            <p>
+              <UiText>
+                თუ ხშირად ეძებთ თანამშრომლებს, ვაკანსიებსა და კანდიდატებს აქ
+                მართავთ.
+              </UiText>
+            </p>
+          </div>
+          <AccountSteps />
+          <div className="business-account-end">
+            <p>
+              <UiText>
+                ანგარიში უფასოა. JOBX-ის CV ბაზა იხსნება SUPER VIP განთავსებით.
+              </UiText>
+            </p>
+            <Link
+              href="/company?register=1"
+              prefetch={false}
+              className="ds-btn ds-btn--primary"
+            >
+              <UiText>კომპანიის რეგისტრაცია</UiText>
+              <ArrowRight size={18} aria-hidden="true" />
+            </Link>
+          </div>
+        </section>
+
         <section
           className="business-faq"
           id="faq"
@@ -535,7 +328,7 @@ export async function BusinessPageView({
               <UiText>{'კითხვები და პასუხები'}</UiText>
             </h2>
           </div>
-          <div>
+          <div className="business-faq-list">
             {questions.map(({ question, answer, values }) => (
               <details key={question}>
                 <summary>
@@ -554,38 +347,24 @@ export async function BusinessPageView({
           className="business-start"
           aria-labelledby="business-start-title"
         >
-          <div>
-            <h2 id="business-start-title">
-              <UiText>{'განათავსეთ პირველი ვაკანსია'}</UiText>
-            </h2>
-            <p>
-              <UiText>{'შეკითხვების შემთხვევაში დაგვიკავშირდით.'}</UiText>
-            </p>
-          </div>
-          <div className="business-start-actions">
-            <div className="business-start-buttons">
-              <Link
-                href="/post-job"
-                prefetch={false}
-                className="ds-btn ds-btn--primary"
-              >
-                <UiText>{'ვაკანსიის დამატება '}</UiText>
-                <ArrowUpRight size={18} aria-hidden="true" />
-              </Link>
-              <Link
-                href="/company?register=1"
-                prefetch={false}
-                className="ds-btn business-btn-light"
-              >
-                <UiText>კომპანიის რეგისტრაცია</UiText>
-              </Link>
-            </div>
-            <a
-              href={`tel:${invoiceContact.telephone}`}
-              className="business-contact"
-            >
-              <Phone size={15} aria-hidden="true" />
-              <UiText>{'განთავსებაზე კითხვა გაქვთ? '}</UiText>
+          <h2 id="business-start-title">
+            <UiText>{'განათავსეთ ვაკანსია JOBX.GE-ზე'}</UiText>
+          </h2>
+          <Link
+            href="/post-job"
+            prefetch={false}
+            className="ds-btn business-btn-white"
+          >
+            <UiText>{'ვაკანსიის დამატება '}</UiText>
+            <ArrowRight size={18} aria-hidden="true" />
+          </Link>
+          <div className="business-start-contacts">
+            <a href={`mailto:${employerEmail}`}>
+              <Mail size={18} aria-hidden="true" />
+              {employerEmail}
+            </a>
+            <a href={`tel:${invoiceContact.telephone}`}>
+              <Phone size={18} aria-hidden="true" />
               {invoiceContact.phone}
             </a>
           </div>

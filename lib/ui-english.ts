@@ -33,8 +33,6 @@ export const englishUi: Readonly<Record<string, string>> = {
   'ჩაწერეთ პოზიცია ან უნარი და მაშინვე ნახავთ შესაბამის კანდიდატებს.': 'Type a position or skill and see matching candidates right away.',
   'რამდენმა ნახა და გამოგზავნა': 'Who viewed and who applied',
   'თითოეულ ვაკანსიაზე ხედავთ ნახვებისა და განაცხადების რაოდენობას.': 'See the number of views and applications for each job.',
-  'კოლეგებთან ერთად': 'Work with colleagues',
-  'მოიწვიეთ კოლეგები და თავად განსაზღვრეთ, ვინ რას ხედავს და რისი შეცვლა შეუძლია.': 'Invite colleagues and decide who can see and change what.',
   'თქვენი კომპანიის გვერდი': 'Your company page',
   'ლოგო, აღწერა და ბენეფიტები ერთხელ შეავსეთ და ყველა ვაკანსიაზე გამოჩნდება.': 'Add your logo, description and benefits once and they appear on every job.',
   'პასუხი კანდიდატს ერთ წუთში': 'Reply to candidates in a minute',
@@ -1014,6 +1012,44 @@ export const englishUi: Readonly<Record<string, string>> = {
   'განცხადების დასამატებლად რეგისტრაცია საჭირო არ არის. შეავსეთ ვაკანსიისა და კომპანიის მონაცემები და მიუთითეთ საკონტაქტო ინფორმაცია ან განაცხადის მიღების გზა. თუ კანდიდატების ერთ სივრცეში მართვა გსურთ, დაარეგისტრირეთ კომპანიის ანგარიში. ანგარიში ადმინისტრატორის დამტკიცების შემდეგ ჩაირთვება.':
     'You do not need to register to add a job. Fill in the job and company details and give contact details or how to apply. To manage candidates in one place, register a company account; it is switched on after an administrator approves it.',
   ფუნქციები: 'Features',
+  'კანდიდატები თქვენ მიერ მითითებული გზით დაგიკავშირდებიან.':
+    'Candidates contact you the way you choose.',
+  'ანგარიში უფასოა. JOBX-ის CV ბაზა იხსნება SUPER VIP განთავსებით.':
+    'The account is free. The JOBX CV database opens with a Super VIP placement.',
+  'JOBX დამსაქმებლებისთვის':
+    'JOBX for employers',
+  'ვამოწმებთ':
+    'We review it',
+  'ვაკანსია ქვეყნდება':
+    'The job goes live',
+  'რას აკეთებთ კომპანიის ანგარიშით':
+    'What you do with a company account',
+  'თუ ხშირად ეძებთ თანამშრომლებს, ვაკანსიებსა და კანდიდატებს აქ მართავთ.':
+    'If you hire often, this is where you manage your jobs and candidates.',
+  'გაგზავნილ განცხადებას ადმინისტრატორი გამოქვეყნებამდე ამოწმებს.':
+    'An administrator checks every submission before it is published.',
+  'განათავსეთ ვაკანსია JOBX.GE-ზე':
+    'Post a job on JOBX.GE',
+  'კანდიდატს გადაიყვანთ ეტაპზე „გასაუბრებაზე“ და მზა ტექსტით მისწერთ.':
+    'Move a candidate to “Interview” and write to them with a ready-made text.',
+  'ლოგოსა და კომპანიის აღწერას ერთხელ ავსებთ და ყველა თქვენს ვაკანსიაზე გამოჩნდება.':
+    'Fill in your logo and company description once and they appear on all your jobs.',
+  'ამატებთ ვაკანსიას':
+    'Add a job',
+  'იღებთ განაცხადებს':
+    'Receive applications',
+  'ირჩევთ და პასუხობთ':
+    'Choose and reply',
+  'გამარჯობა! გვსურს გასაუბრებაზე მოგიწვიოთ.':
+    'Hello! We would like to invite you to an interview.',
+  'ყველა CV ერთ სიაშია. ხედავთ, რამდენმა ნახა ვაკანსია და რამდენმა გამოგიგზავნათ განაცხადი.':
+    'Every CV is in one list. You see how many people viewed the job and how many applied.',
+  'როგორ განათავსოთ ვაკანსია':
+    'How to post a job',
+  'რეგისტრაცია საჭირო არ არის.':
+    'No registration needed.',
+  'აქტიური':
+    'Active',
   'კითხვა-პასუხი': 'FAQ',
   ფასები: 'Pricing',
   'როგორ მუშაობს': 'How it works',
@@ -1029,17 +1065,14 @@ export const englishUi: Readonly<Record<string, string>> = {
   რეკომენდებული: 'Recommended',
   'შერჩევის მთელი პროცესი ერთ სივრცეში':
     'Your whole hiring process in one place',
-  'განაცხადები აღარ იკარგება ფოსტასა და ჩატებში. ყველა კანდიდატი, CV და კოლეგის შეფასება ერთ ადგილას გაქვთ.':
-    'Applications no longer get lost in email and chats. Every candidate, CV and colleague’s rating is in one place.',
   'განაცხადებს მიიღებთ ელფოსტით ან ტელეფონით':
     'Receive applications by email or phone',
-  'გუნდის მოწვევა და როლები': 'Team invitations and roles',
   'კანდიდატების დაფა და CV ბაზა': 'Candidate board and CV database',
   'კომპანიის გვერდი და ანალიტიკა': 'Company page and analytics',
   'მარტივი ფორმა, რამდენიმე წუთში': 'A simple form, done in minutes',
   'ვაკანსიის განთავსება': 'Post a job',
-  'განათავსეთ ვაკანსია უფასოდ და რეგისტრაციის გარეშე. კომპანიის ანგარიშით კი კანდიდატებს, CV-ებსა და გუნდის მუშაობას ერთ სივრცეში მართავთ.':
-    'Post a job for free, with no registration. With a company account you manage candidates, CVs and your team in one place.',
+  'განათავსეთ ვაკანსია უფასოდ და რეგისტრაციის გარეშე. კომპანიის ანგარიშით კი კანდიდატებსა და CV-ებს ერთ სივრცეში მართავთ.':
+    'Post a job for free, with no registration. With a company account you manage candidates and CVs in one place.',
   'კომპანიის რეგისტრაცია': 'Register your company',
   'კომპანიის რეგისტრაცია ': 'Register your company ',
   'უკვე გაქვს ანგარიში? ': 'Already have an account? ',

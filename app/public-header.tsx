@@ -137,9 +137,9 @@ export function PublicHeader({
               className="site-nav business-nav"
             >
               {[
-                ['#features', 'ფუნქციები'],
                 ['#how', 'როგორ მუშაობს'],
                 ['#placements', 'ფასები'],
+                ['#features', 'კომპანიის ანგარიში'],
                 ['#faq', 'კითხვა-პასუხი'],
               ].map(([href, label]) => (
                 <a
