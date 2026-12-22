@@ -671,7 +671,7 @@
    tall as SUPER VIP needs to be, and no card is stretched. */
 .business-plan:is([data-tier='standard'], [data-tier='basic']) {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) auto;
+  grid-template-columns: auto minmax(0, 1fr);
   grid-template-rows: auto 1fr auto;
   align-items: baseline;
   column-gap: 16px;
@@ -679,11 +679,17 @@
 .business-plan:is([data-tier='standard'], [data-tier='basic']) > :is(ul, a) {
   grid-column: 1 / -1;
 }
+.business-plan:is([data-tier='standard'], [data-tier='basic']) .business-plan-price {
+  justify-content: flex-end;
+}
+.business-plan:is([data-tier='standard'], [data-tier='basic']) .business-plan-price > span {
+  margin-left: 0;
+}
 .business-plan:is([data-tier='standard'], [data-tier='basic']) strong {
   font-size: 32px;
 }
 
-@media (min-width: 1001px) {
+@media (min-width: 1181px) {
   .business-plan:is([data-tier='vip'], [data-tier='premium']) li {
     font-size: 16px;
   }
@@ -803,6 +809,14 @@
   outline-offset: 4px;
 }
 
+@media (max-width: 1180px) {
+  .business-plan-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .business-plan[data-tier] {
+    grid-area: auto;
+  }
+}
 @media (max-width: 1100px) {
   .business-hero-body {
     grid-template-columns: minmax(0, 1fr) minmax(0, 380px);
@@ -830,12 +844,6 @@
   }
   .business-start {
     padding: 48px 40px;
-  }
-  .business-plan-grid {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
-  .business-plan[data-tier] {
-    grid-area: auto;
   }
   .business-process {
     grid-template-columns: minmax(0, 1fr);
