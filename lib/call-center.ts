@@ -630,11 +630,41 @@ export function computePhoneDuplicates(
   }
   return result;
 }
-/** Companies that registered but got stuck, or have not paid, go before the other new ones. */
-export function callFirst(leads: CallLeadItem[]): CallLeadItem[] {
-  const waits = (lead: CallLeadItem) =>
-    !!lead.accountUnverified || !!lead.unpaidInvoice;
-  return [...leads].sort((a, b) => Number(waits(b)) - Number(waits(a)));
+/** Posted on another board today or yesterday, by the Tbilisi calendar. */
+export function leadPostedAgo(
+  lead: CallLeadItem,
+  now = new Date(),
+): 'today' | 'yesterday' | null {
+  return leadMatchesDateFilter(lead, 'today', now)
+    ? 'today'
+    : leadMatchesDateFilter(lead, 'yesterday', now)
+      ? 'yesterday'
+      : null;
+}
+/** Why a new company is called before the others: it posted on JOBX itself, it is stuck on
+    registration or payment, or it posted a vacancy today or yesterday. */
+export function leadImportance(
+  lead: CallLeadItem,
+  now = new Date(),
+): 'self_posted' | 'waiting' | 'just_posted' | null {
+  if (lead.directSubmissionsCount > 0) return 'self_posted';
+  if (lead.accountUnverified || lead.unpaidInvoice) return 'waiting';
+  return leadPostedAgo(lead, now) ? 'just_posted' : null;
+}
+/** Important companies first, in the order above; within each group the newest vacancy leads. */
+export function callFirst(
+  leads: CallLeadItem[],
+  now = new Date(),
+): CallLeadItem[] {
+  const order = ['self_posted', 'waiting', 'just_posted', null];
+  return leads
+    .map((lead) => ({
+      lead,
+      rank: order.indexOf(leadImportance(lead, now)),
+      date: leadPublishedDateYmd(lead) ?? '',
+    }))
+    .sort((a, b) => a.rank - b.rank || b.date.localeCompare(a.date))
+    .map(({ lead }) => lead);
 }
 export function leadMatchesTab(
   lead: CallLeadItem,

@@ -4,7 +4,7 @@ import Link from 'next/link';
 import { useCallback, useEffect, useRef, useState, useSyncExternalStore, type AnchorHTMLAttributes, type MouseEvent, type ReactNode } from 'react';
 import { ArrowRight, Building2, ChevronDown, LogOut, Mail, Phone, RefreshCw, Search, SlidersHorizontal, Users } from 'lucide-react';
 import { adminDate, adminTime } from '@/lib/admin-format';
-import { emailRowMatchesQuery, callFirst, CALL_DATE_FILTERS, CALL_EMAIL_SEGMENTS, CLOSED_OUTCOMES, isFollowupOverdue, isLeadNewCallable, isLeadWorkPending, leadMatchesDateFilter, leadMatchesPreset, leadMatchesTier, normalizePhoneKey, type AdminCallEmailsResponse, type CallActor, type CallDateFilter, type CallEmailSegment, type CallLeadEntityType, type CallLeadItem, type CallQueuePreset, type CallQueueResponse, type PastEmployersResponse } from '@/lib/call-center';
+import { emailRowMatchesQuery, callFirst, leadImportance, CALL_DATE_FILTERS, CALL_EMAIL_SEGMENTS, CLOSED_OUTCOMES, isFollowupOverdue, isLeadNewCallable, isLeadWorkPending, leadMatchesDateFilter, leadMatchesPreset, leadMatchesTier, normalizePhoneKey, type AdminCallEmailsResponse, type CallActor, type CallDateFilter, type CallEmailSegment, type CallLeadEntityType, type CallLeadItem, type CallQueuePreset, type CallQueueResponse, type PastEmployersResponse } from '@/lib/call-center';
 import { assigned, callsHref, callsMode, duplicateAlarm, duplicateTitle, entityNames, leadMark, leadReason, nearTime, outcomeLabel, owned, showPhone, type CallsMode as Mode } from './call-format';
 import { draftFrom, LeadPanel, type Draft } from './lead-panel';
 import { callRequest, CallsPasswordForm, errorText, logoutCalls } from './calls-login';
@@ -112,7 +112,9 @@ export function CallsWorkspace({ initialActor, initialMode, initialCompany }: { 
   const started = leads.filter(item => owned(item, actor) && !item.work?.outcome && !item.work?.followupAt && item.work?.status !== 'closed');
   const due = leads.filter(item => mineOrFree(item) && isFollowupOverdue(item.work)).sort((a, b) => a.work!.followupAt!.localeCompare(b.work!.followupAt!));
   const toSend = leads.filter(item => mineOrFree(item) && item.work?.outcome === 'შეკვეთა / დათანხმდა' && !!item.work.nextStep);
-  const fresh = callFirst(leads.filter(item => isLeadNewCallable(item) && leadMatchesDateFilter(item, queueDate)));
+  const callable = callFirst(leads.filter(isLeadNewCallable));
+  const important = callable.filter(item => leadImportance(item));
+  const fresh = callable.filter(item => !leadImportance(item) && leadMatchesDateFilter(item, queueDate));
   const later = leads.filter(item => mineOrFree(item) && isLeadWorkPending(item.work) && !isFollowupOverdue(item.work) && !started.includes(item)).sort((a, b) => (a.work?.followupAt ?? 'z').localeCompare(b.work?.followupAt ?? 'z'));
   const found = queueSearch.trim() ? leads.filter(item => matches(item, queueSearch)) : null;
   const filtered = leads.filter(item => (channel === 'all' || (channel === 'withPhone' ? item.phones.length > 0 : item.contactChannel === channel)) && leadMatchesDateFilter(item, dateFilter) && (source === 'all' || item.sourceLabels.includes(source)) && (entityType === 'all' || item.entityType === entityType) && leadMatchesPreset(item, preset) && leadMatchesTier(item, tier) && (owner === 'all' || (owner === 'free' ? !assigned(item) : owner === 'mine' ? owned(item, actor) : item.work?.assignedOperatorId === owner)) && matches(item, search));
@@ -389,7 +391,7 @@ export function CallsWorkspace({ initialActor, initialMode, initialCompany }: { 
     if (!mayLeave()) return;
     void logoutCalls(actor).catch(error => setError(errorText(error)));
   }
-  const queueRows = found ? found.slice(0, shown) : [...started, ...due, ...toSend, ...fresh.slice(0, shown)];
+  const queueRows = found ? found.slice(0, shown) : [...started, ...due, ...toSend, ...important, ...fresh.slice(0, shown)];
   useEffect(() => {
     const onKey = (event: KeyboardEvent) => {
       if ((event.target as HTMLElement).closest('input, textarea, select, [contenteditable="true"]') || event.metaKey || event.ctrlKey || event.altKey || narrow || passwordOpen) return;
@@ -463,10 +465,11 @@ export function CallsWorkspace({ initialActor, initialMode, initialCompany }: { 
           {group('ჩაწერეთ შედეგი', 'fresh', started, leadReason)}
           {group('გადაურეკეთ', 'plan', due, resultOf, true)}
           {group('დათანხმდა, გასაკეთებელია', 'won', toSend, item => item.work?.nextStep ?? '')}
+          {group('მნიშვნელოვანი', 'warm', important, leadReason)}
           <section className="cw-group"><h2><i className="cw-tone-fresh">{fresh.length}</i>ახალი<select aria-label="როდის დაიდო ვაკანსია" value={queueDate} onChange={event => { setQueueDate(event.target.value as CallDateFilter); setShown(50); }}>{CALL_DATE_FILTERS.map(value => <option key={value} value={value}>{queueDateNames[value]}</option>)}</select></h2>
             <ul>{fresh.slice(0, shown).map(item => row(item, leadReason(item)))}</ul>
             {fresh.length > shown && <button type="button" className="cw-bar-more" onClick={() => setShown(shown + 50)}>მეტის ჩვენება</button>}
-            {!fresh.length && <p className="cw-bar-note">ახალი კომპანია არ არის.</p>}</section>
+            {!fresh.length && <p className="cw-bar-note">აქ კომპანია არ არის.</p>}</section>
           {later.length > 0 && <details className="cw-later"><summary>დაგეგმილი ზარები<b>{later.length}</b></summary><ul>{later.map(item => row(item, resultOf(item), item.work?.followupAt))}</ul></details>}
         </>}
       </div>
@@ -486,7 +489,7 @@ export function CallsWorkspace({ initialActor, initialMode, initialCompany }: { 
         onSent={() => void mutate('save', { draft: { ...draftFrom(lead), nextStep: '' }, done: 'საქმე დასრულდა.' })} onBack={close} onCopy={(text, done) => { void copy(text, done); if (done.startsWith('ნომერი')) startCall(); }} />
         : detailFailed === selected ? <div className="cw-empty"><h2>კომპანია ვერ გაიხსნა</h2><p>შეიძლება ბმული ძველია ან კავშირი გაწყდა.</p><button type="button" className="cw-btn cw-btn--main" onClick={() => { setDetailFailed(null); setSelectionRevision(value => value + 1); }}>ხელახლა ცდა</button><button type="button" className="cw-link" onClick={close}>უკან, სიაში</button></div>
         : <p className="cw-empty">კომპანია იტვირთება…</p>
-      : mode === 'calls' ? !queue ? <p className="cw-empty">{loading ? 'სია იტვირთება…' : 'სია ვერ ჩაიტვირთა.'}</p> : <div className="cw-empty"><Phone size={30} aria-hidden="true" /><h2>დაიწყეთ შემდეგი ზარით</h2><p>ჯერ გაიხსნება ის, ვისაც ახლა უნდა გადაურეკოთ, შემდეგ ახალი კომპანია. შეგიძლიათ სიიდანაც აირჩიოთ.</p><button type="button" className="cw-btn cw-btn--main" disabled={busy} onClick={() => void goNext()}>შემდეგი კომპანია<ArrowRight size={18} aria-hidden="true" /></button></div>
+      : mode === 'calls' ? !queue ? <p className="cw-empty">{loading ? 'სია იტვირთება…' : 'სია ვერ ჩაიტვირთა.'}</p> : <div className="cw-empty"><Phone size={30} aria-hidden="true" /><h2>დაიწყეთ შემდეგი ზარით</h2><p>ჯერ გაიხსნება ის, ვისაც ახლა უნდა გადაურეკოთ, შემდეგ მნიშვნელოვანი და ახალი კომპანიები. შეგიძლიათ სიიდანაც აირჩიოთ.</p><button type="button" className="cw-btn cw-btn--main" disabled={busy} onClick={() => void goNext()}>შემდეგი კომპანია<ArrowRight size={18} aria-hidden="true" /></button></div>
       : mode === 'emails' ? <section aria-busy={emailLoading}>
         <header className="cw-head"><h2>წერილები</h2><p>საიტი წერილს თავად არ აგზავნის. დააკოპირეთ ელფოსტები, გააგზავნეთ თქვენი ფოსტიდან და შემდეგ დააჭირეთ „გავაგზავნე“.</p></header>
         <fieldset className="cw-switch"><legend className="cw-sr">მდგომარეობა</legend>{([['unsent', 'გასაგზავნი'], ['sent', 'გაგზავნილი']] as const).map(([value, label]) => <button type="button" key={value} aria-pressed={emailStatus === value || (value === 'unsent' && emailStatus === 'all')} onClick={() => setEmailStatus(value)}>{label}</button>)}</fieldset>

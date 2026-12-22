@@ -25,6 +25,7 @@ import {
   computeLeadPriority,
   computePhoneDuplicates,
   callFirst,
+  leadImportance,
   leadMatchesTab,
   callUsernameSchema,
   callLoginSchema,
@@ -526,9 +527,19 @@ void test('a shared e-mail is shown with who called and what was said; a phone m
   assert.deepEqual(both.map(d => d.match), ['phone']);
 });
 
-void test('unfinished registrations and unpaid invoices are called first, the rest keep their order', () => {
-  const order = callFirst([lead({ employerKey: 'a' }), lead({ employerKey: 'b', unpaidInvoice: 'vip' }), lead({ employerKey: 'c' }), lead({ employerKey: 'd', accountUnverified: true })]);
-  assert.deepEqual(order.map(l => l.employerKey), ['b', 'd', 'a', 'c']);
+void test('self-posted, stuck and just posted companies are called first, the rest by newest vacancy', () => {
+  const now = new Date('2026-12-08T22:00:00Z'); // 9 December in Tbilisi
+  const order = callFirst([
+    lead({ employerKey: 'old', latestDatePosted: '2026-11-20' }),
+    lead({ employerKey: 'week', latestDatePosted: '2026-12-05' }),
+    lead({ employerKey: 'yesterday', latestDatePosted: '2026-12-08' }),
+    lead({ employerKey: 'today', latestDatePosted: '2026-12-09' }),
+    lead({ employerKey: 'invoice', latestDatePosted: '2026-11-01', unpaidInvoice: 'vip' }),
+    lead({ employerKey: 'account', latestDatePosted: '2026-11-02', accountUnverified: true }),
+    lead({ employerKey: 'self', latestDatePosted: '2026-11-03', directSubmissionsCount: 1 }),
+  ], now);
+  assert.deepEqual(order.map(l => l.employerKey), ['self', 'account', 'invoice', 'today', 'yesterday', 'week', 'old']);
+  assert.deepEqual(order.map(l => leadImportance(l, now)), ['self_posted', 'waiting', 'waiting', 'just_posted', 'just_posted', null, null]);
 });
 
 void test('email source, date, entity, tier and sent-status filters compose', () => {

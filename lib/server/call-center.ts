@@ -37,6 +37,7 @@ import {
 import { vacancyUrl } from '../seo';
 import {
   callFirst,
+  leadImportance,
   CLOSED_OUTCOMES,
   callEmailFiltersSchema,
   markEmailOutreachSchema,
@@ -1566,13 +1567,14 @@ export async function claimNextCallLead(
         !assigned(work) &&
         work.status !== 'closed' &&
         !work.doNotContact);
-    // Unfinished registrations and unpaid invoices are offered before the rest.
+    // Important companies are offered first, whatever day is chosen for the rest.
     for (const candidate of callFirst(queue.leads)) {
       if (
         !isLeadNewCallable(candidate) ||
         opts.skip.includes(candidate.employerKey) ||
         !candidate.phones.length ||
-        !leadMatchesDateFilter(candidate, opts.dateFilter) ||
+        (!leadImportance(candidate) &&
+          !leadMatchesDateFilter(candidate, opts.dateFilter)) ||
         !leadMatchesPreset(candidate, opts.preset) ||
         !leadMatchesTier(candidate, opts.tier) ||
         (opts.source !== 'all' &&

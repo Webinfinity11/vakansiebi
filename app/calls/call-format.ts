@@ -1,7 +1,7 @@
 import { placementLabels } from '@/lib/placement';
 import { Ban, CalendarClock, Check, Phone, PhoneMissed, PhoneOff, Presentation, Star, X, type LucideIcon } from 'lucide-react';
 import { adminTime } from '@/lib/admin-format';
-import { isFollowupOverdue, isLeadNewCallable, normalizePhoneKey, offsetTbilisiDate, type CallActor, type CallLeadDuplicate, type CallLeadItem, type CallOutcome } from '@/lib/call-center';
+import { daysBetweenYmd, isFollowupOverdue, leadPostedAgo, tbilisiDateString, isLeadNewCallable, normalizePhoneKey, offsetTbilisiDate, type CallActor, type CallLeadDuplicate, type CallLeadItem, type CallOutcome } from '@/lib/call-center';
 
 /** How each result looks. The stored values stay as they are; only the labels here are shorter. */
 export const outcomeLooks: Record<CallOutcome, { label: string; tone: string; icon: LucideIcon }> = {
@@ -71,7 +71,6 @@ export function leadMark(lead: CallLeadItem): { label: string; tone: string; ico
   if (isLeadNewCallable(lead)) return { label: 'ახალი კომპანია', tone: 'fresh', icon: Phone };
   return { label: !lead.phones.length ? 'ტელეფონი არ აქვს' : lead.activeJobsCount ? 'დასარეკი' : 'ძველი კომპანია', tone: 'off', icon: lead.phones.length ? Phone : PhoneOff };
 }
-/** The second line of a company in the list: why it is there. */
 export type CallsMode = 'calls' | 'base' | 'past' | 'emails';
 export const callsMode = (value: unknown): CallsMode => value === 'base' || value === 'past' || value === 'emails' ? value : 'calls';
 /** The address of a call-centre page, with the open company when there is one. */
@@ -79,11 +78,19 @@ export function callsHref(mode: CallsMode, company?: string | null) {
   const params = new URLSearchParams({ ...(mode === 'calls' ? {} : { view: mode }), ...(company ? { company } : {}) });
   return params.size ? `/calls?${params}` : '/calls';
 }
+/** The second line of a company in the list: why it is there. */
 export function leadReason(lead: CallLeadItem) {
   if (lead.accountUnverified) return 'ელფოსტა დაუდასტურებელია';
   if (lead.unpaidInvoice) return `გადაუხდელი ინვოისი: ${placementNames[lead.unpaidInvoice]}`;
   // Labelled, so a job title such as „ოპერატორი“ is not read as a person's role.
-  return [lead.work?.isUrgent && 'სასწრაფოდ ეძებს', lead.mainVacancy && `ვაკანსია: ${lead.mainVacancy}`].filter(Boolean).join(' · ') || lead.sourceLabels.join(', ');
+  const posted = leadPostedAgo(lead);
+  const left = lead.activeJobsCount && lead.nearestDeadline ? daysBetweenYmd(tbilisiDateString(), lead.nearestDeadline) : null;
+  return [
+    lead.work?.isUrgent && 'სასწრაფოდ ეძებს',
+    lead.directSubmissionsCount > 0 ? 'თავად დადო JOBX-ზე' : posted && (posted === 'today' ? 'დღეს დადო' : 'გუშინ დადო'),
+    left !== null && left >= 0 && left <= 3 && (left > 1 ? `ვადა ${left} დღეში იწურება` : left ? 'ვადა ხვალ იწურება' : 'ვადა დღეს იწურება'),
+    lead.mainVacancy && `ვაკანსია: ${lead.mainVacancy}`,
+  ].filter(Boolean).join(' · ') || lead.sourceLabels.join(', ');
 }
 /** What to say first, from what the company already has on JOBX. */
 export function openingLine(lead: CallLeadItem) {
