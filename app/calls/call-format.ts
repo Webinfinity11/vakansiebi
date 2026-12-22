@@ -19,6 +19,8 @@ export const entityNames = { company: 'კომპანია', individual: '�
 export const placementNames = placementLabels;
 export const owned = (lead: CallLeadItem, actor: CallActor) => actor.role === 'admin' ? !!lead.work?.assignedIsAdmin : !!actor.id && lead.work?.assignedOperatorId === actor.id;
 export const assigned = (lead: CallLeadItem) => !!(lead.work?.assignedOperatorId || lead.work?.assignedIsAdmin);
+/** Dialled with the country code, so an internet phone or a phone abroad reaches it too. */
+export const telHref = (phone: string) => { const key = normalizePhoneKey(phone); return `tel:${/^\d{9}$/.test(key) ? `+995${key}` : phone.replace(/[^+\d]/g, '')}`; };
 export const atHour = (days: number, hour: number) => `${offsetTbilisiDate(days)}T${String(hour).padStart(2, '0')}:00`;
 
 export function showPhone(phone: string) {

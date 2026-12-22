@@ -308,7 +308,8 @@ export const callUsernameSchema = z
 export const callPasswordSchema = z.string().min(8).max(128);
 export const callDisplayNameSchema = z.string().trim().min(2).max(80);
 export const callLoginSchema = z.object({
-  username: callUsernameSchema,
+  // Any text may be tried here: a name that cannot exist gets the same answer as a wrong password.
+  username: z.string().trim().toLowerCase().min(1).max(64),
   password: z.string().min(1).max(128),
 });
 export const callChangePasswordSchema = z.object({
@@ -369,6 +370,8 @@ export const saveCallWorkSchema = z.object({
   note: z.string().trim().max(10000).optional(),
   isUrgent: z.boolean().optional(),
   doNotContact: z.boolean().optional(),
+  /** The promised step was carried out: the history names the step. */
+  done: z.boolean().optional(),
   // Fixes the last saved result; it is not counted as another call.
   correction: z.boolean().optional(),
 });
@@ -462,6 +465,12 @@ export function isoToTbilisiLocalInput(iso: string | null): string {
 export function normalizePhoneKey(phone: string): string {
   return phone.replace(/\D/g, '').replace(/^995/, '').replace(/^0/, '');
 }
+/** The digits of a typed number: a whole one in any format, or a few of its digits as they are. */
+export function phoneQuery(query: string): string {
+  if (/\p{L}|@/u.test(query)) return '';
+  const digits = query.replace(/\D/g, '');
+  return digits.length > 8 ? normalizePhoneKey(digits) : digits;
+}
 export function hasCallActivity(work: CallLeadWork | null): boolean {
   return (
     !!work &&
@@ -477,10 +486,17 @@ export function hasCallActivity(work: CallLeadWork | null): boolean {
       work.status === 'closed')
   );
 }
+/** The owner of this number asked, on another company's record, not to be called again. */
+export function isPhoneBlocked(lead: CallLeadItem, phone: string): boolean {
+  const key = normalizePhoneKey(phone);
+  return lead.duplicatePhoneCompanies.some(
+    (other) => other.match === 'phone' && other.doNotContact && other.phone === key,
+  );
+}
 export function isLeadNewCallable(lead: CallLeadItem): boolean {
   return (
     lead.activeJobsCount > 0 &&
-    lead.phones.length > 0 &&
+    lead.phones.some((phone) => !isPhoneBlocked(lead, phone)) &&
     !hasCallActivity(lead.work)
   );
 }
@@ -796,6 +812,9 @@ export function emailRowMatchesQuery(
 ): boolean {
   const q = query.trim().toLocaleLowerCase();
   if (!q) return true;
+  // A number is found however it is written: with +995, a leading zero, spaces or dashes.
+  const digits = phoneQuery(q);
+  if (digits.length > 2 && normalizePhoneKey(row.phone).includes(digits)) return true;
   return [row.email, row.company, row.contactName, row.contactRole, row.phone]
     .join(' ')
     .toLocaleLowerCase()

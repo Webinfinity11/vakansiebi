@@ -74,6 +74,7 @@ void test(
       'კონტაქტების ნაწილობრივი ჩანაწერი',
       'ქეშის ცვლილება',
       'შედეგის გასწორება',
+      'მიტოვებული',
     ].map((x) => `${prefix} ${x}`);
     const identities = names.map((n) => employerIdentity(n, ['jobs'])!);
     const merge = [identities[0], identities[1]].sort();
@@ -1313,7 +1314,8 @@ void test(
           const actor = actors[0].actor;
           const key = identities[28];
           await seed(28, { phone: `+995 593 ${phoneDigits}` });
-          const before = (await service.loadCallQueue(actor)).today.calls;
+          const start = (await service.loadCallQueue(actor)).today;
+          const before = start.calls;
           const otherBefore = (await service.loadCallQueue(actors[1].actor)).today.calls;
           let lead = await service.claimCallLead(actor, key, { expectedVersion: 0 });
           lead = await service.saveCallLeadWork(actor, key, {
@@ -1339,10 +1341,38 @@ void test(
           assert.equal(lead.events[0].eventType, 'note_updated');
           assert.equal(lead.events[0].meta.correction, true);
           assert.equal(lead.events[0].meta.previous, 'უარი');
-          assert.equal((await service.loadCallQueue(actor)).today.calls, before + 1);
+          const today = (await service.loadCallQueue(actor)).today;
+          assert.equal(today.calls, before + 1);
+          assert.equal(today.interested, start.interested + 1, 'the corrected result is counted');
+          const overview = await service.loadAdminCallsOverview();
+          assert.equal(overview.operatorStats.find((item) => item.id === actor.id)!.interestedToday, today.interested);
           assert.equal((await service.loadCallQueue(actors[1].actor)).today.calls, otherBefore);
         },
       );
+      await t.test('a company left without a result returns to the queue after two hours', async () => {
+        const [actor, other] = [actors[0].actor, actors[1].actor];
+        const key = identities[29];
+        await seed(29, { phone: `+995 591 ${phoneDigits}` });
+        const claimed = await service.claimCallLead(actor, key, { expectedVersion: 0 });
+        assert.equal((await service.getCallLeadDetail(other, key)).work!.assignedOperatorId, actor.id);
+        await db().query("UPDATE call_leads SET claimed_at=now()-interval '3 hours' WHERE employer_key=$1", [key]);
+        const freed = await service.getCallLeadDetail(other, key);
+        assert.equal(freed.work!.assignedOperatorId, null);
+        assert.ok(isLeadNewCallable(freed));
+        assert.equal(freed.events[0].eventType, 'released');
+        // The slow operator can still save, because nobody took it meanwhile.
+        const saved = await service.saveCallLeadWork(actor, key, {
+          expectedVersion: claimed.work!.version, outcome: 'შეკვეთა / დათანხმდა', nextStep: 'ინვოისის გაგზავნა', note: 'თანახმაა',
+        });
+        assert.equal(saved.work!.assignedOperatorId, actor.id);
+        await db().query("UPDATE call_leads SET claimed_at=now()-interval '3 hours' WHERE employer_key=$1", [key]);
+        const kept = await service.getCallLeadDetail(other, key);
+        assert.equal(kept.work!.assignedOperatorId, actor.id, 'a company with a result stays with its operator');
+        const done = await service.saveCallLeadWork(actor, key, { expectedVersion: kept.work!.version, nextStep: '', done: true });
+        assert.equal(done.events[0].meta.done, 'ინვოისის გაგზავნა');
+        assert.equal(done.events[0].note, '', 'the old note is not repeated');
+        assert.equal(done.work!.note, 'თანახმაა');
+      });
       await t.test(
         'a skipped company is not handed out again by next company',
         async () => {

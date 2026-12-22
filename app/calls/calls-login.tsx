@@ -1,6 +1,6 @@
 'use client';
 
-import { useRef, useState, type SyntheticEvent } from 'react';
+import { useRef, useState, useSyncExternalStore, type SyntheticEvent } from 'react';
 import { ShieldCheck } from 'lucide-react';
 import { Brand } from '../brand';
 import type { CallActor } from '@/lib/call-center';
@@ -20,11 +20,26 @@ export async function callRequest<T>(url: string, body?: unknown, method = 'POST
   if (!response.ok) throw Object.assign(new Error(data.error || 'მოქმედება ვერ შესრულდა. სცადეთ ხელახლა.'), { status: response.status });
   return data as T;
 }
-export async function logoutCalls(actor: CallActor) {
-  await callRequest(actor.role === 'admin' ? '/api/admin/session' : '/api/calls/session', undefined, 'DELETE');
+export const DRAFTS_KEY = 'jobx-calls-drafts';
+const ENDED_KEY = 'jobx-calls-ended';
+/** True while the page itself reloads or signs out, so the browser does not ask about unsaved text. */
+export const leaving = { current: false };
+/** The session is over: the sign-in form says so, and the unsaved text waits in this tab. */
+export function sessionEnded() {
+  leaving.current = true;
+  try { window.sessionStorage.setItem(ENDED_KEY, window.sessionStorage.getItem(DRAFTS_KEY) ? 'drafts' : 'plain'); } catch { /* The form opens without the note. */ }
   window.location.reload();
 }
+export async function logoutCalls(actor: CallActor) {
+  await callRequest(actor.role === 'admin' ? '/api/admin/session' : '/api/calls/session', undefined, 'DELETE');
+  leaving.current = true;
+  try { window.sessionStorage.removeItem(DRAFTS_KEY); } catch { /* Nothing was kept. */ }
+  // The next person at this computer starts from the queue, not from the last open company.
+  window.location.assign('/calls');
+}
+const endedNote = () => { try { return window.sessionStorage.getItem(ENDED_KEY) ?? ''; } catch { return ''; } };
 export function CallsLogin() {
+  const ended = useSyncExternalStore(() => () => {}, endedNote, () => '');
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
   const lock = useRef(false);
@@ -32,15 +47,17 @@ export function CallsLogin() {
     event.preventDefault();
     if (lock.current) return;
     const values = new FormData(event.currentTarget);
+    if (!(values.get('username') as string | null)?.trim() || !values.get('password')) { setError('ჩაწერეთ მომხმარებლის სახელი და პაროლი.'); return; }
     lock.current = true; setBusy(true); setError('');
     try {
       await callRequest('/api/calls/session', { username: values.get('username'), password: values.get('password') });
+      try { window.sessionStorage.removeItem(ENDED_KEY); } catch { /* Only the note stays. */ }
       window.location.reload();
     } catch (error) { setError(errorText(error)); }
     finally { lock.current = false; setBusy(false); }
   }
-  return <main className="calls-page calls-auth"><Brand /><form method="post" className="calls-auth-card" onSubmit={submit}>
-    <ShieldCheck aria-hidden="true" /><h1>ქოლცენტრი</h1><p>შედით თქვენი მომხმარებლის სახელითა და პაროლით.</p>
+  return <main className="calls-page calls-auth"><Brand /><form method="post" className="calls-auth-card" onSubmit={submit} noValidate>
+    <ShieldCheck aria-hidden="true" /><h1>ქოლცენტრი</h1><p>{ended ? `სესია დასრულდა, შედით ხელახლა.${ended === 'drafts' ? ' შეუნახავი ჩანაწერი დაგხვდებათ.' : ''}` : 'შედით თქვენი მომხმარებლის სახელითა და პაროლით.'}</p>
     <label>მომხმარებლის სახელი<input name="username" autoComplete="username" required maxLength={64} autoCapitalize="none" spellCheck={false} /></label>
     <label>პაროლი<input name="password" type="password" autoComplete="current-password" required maxLength={128} /></label>
     {error && <p className="calls-alert" role="alert">{error}</p>}

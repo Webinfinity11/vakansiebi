@@ -63,6 +63,7 @@ import {
   saveCallWorkSchema,
   computeLeadPriority,
   computePhoneDuplicates,
+  phoneQuery,
   isFollowupDueToday,
   isFollowupOverdue,
   isLeadWorkPending,
@@ -954,6 +955,27 @@ async function loadBaseCatalog(today: string, now: Date): Promise<BaseCatalog> {
   catalogInFlight.set(key, promise);
   return promise;
 }
+/** A correction is not another call, but the day's figures count the corrected result. */
+const finalOutcome = `COALESCE((SELECT c.outcome FROM call_lead_events c
+  WHERE c.employer_key=e.employer_key AND c.meta->>'correction'='true' AND c.created_at>=e.created_at
+    AND NOT EXISTS (SELECT 1 FROM call_lead_events n WHERE n.employer_key=e.employer_key AND n.event_type='outcome_saved'
+      AND n.created_at>e.created_at AND n.created_at<=c.created_at)
+  ORDER BY c.created_at DESC,c.id DESC LIMIT 1),e.outcome)`;
+/* A company taken but left without any result would stay hidden from everyone else when its
+   operator closes the page. After two hours it returns to the queue. The version stays, so an
+   operator who was only slow can still save if nobody took it meanwhile. */
+const releaseAbandoned = `WITH stale AS (
+    SELECT employer_key FROM call_leads
+    WHERE (assigned_operator_id IS NOT NULL OR assigned_is_admin) AND claimed_at < now() - interval '2 hours'
+      AND outcome IS NULL AND last_call_at IS NULL AND followup_at IS NULL AND note='' AND next_step=''
+      AND NOT is_urgent AND NOT do_not_contact AND status<>'closed'
+    FOR UPDATE SKIP LOCKED
+  ), freed AS (
+    UPDATE call_leads l SET assigned_operator_id=NULL,assigned_actor_label='',assigned_is_admin=false,claimed_at=NULL,updated_at=now()
+    FROM stale WHERE l.employer_key=stale.employer_key RETURNING l.employer_key
+  )
+  INSERT INTO call_lead_events(employer_key,actor_type,actor_name,event_type,meta)
+  SELECT employer_key,'system','JOBX','released','{"abandoned":true}'::jsonb FROM freed`;
 async function loadCallQueueInternal(
   actor: CallActor,
   options?: { now?: Date; summaryOnly?: boolean; pastKey?: string },
@@ -967,6 +989,7 @@ async function loadCallQueueInternal(
     suppressedNames = new Set(catalog.suppressedNames);
   const { stored, events, operators, settingsRows, todayCalls } = await withCallClient(
     async (client) => {
+      await client.query(releaseAbandoned);
       const result = await client.query<{
         stored: Record<string, unknown>[];
         events: Record<string, unknown>[];
@@ -978,10 +1001,10 @@ async function loadCallQueueInternal(
           'answered',count(*) FILTER (WHERE outcome NOT IN ('არ უპასუხა','არასწორი ნომერი')),
           'interested',count(*) FILTER (WHERE outcome IN ('დაინტერესდა','პრეზენტაცია უნდა')),
           'won',count(*) FILTER (WHERE outcome='შეკვეთა / დათანხმდა'))
-          FROM call_lead_events WHERE event_type='outcome_saved'
-            AND actor_type=$1 AND actor_operator_id IS NOT DISTINCT FROM $2::uuid
-            AND created_at >= ($3::date)::timestamp AT TIME ZONE 'Asia/Tbilisi'
-            AND created_at < ($3::date + 1)::timestamp AT TIME ZONE 'Asia/Tbilisi') AS today_calls,
+          FROM (SELECT ${finalOutcome} AS outcome FROM call_lead_events e WHERE e.event_type='outcome_saved'
+            AND e.actor_type=$1 AND e.actor_operator_id IS NOT DISTINCT FROM $2::uuid
+            AND e.created_at >= ($3::date)::timestamp AT TIME ZONE 'Asia/Tbilisi'
+            AND e.created_at < ($3::date + 1)::timestamp AT TIME ZONE 'Asia/Tbilisi') mine) AS today_calls,
         (SELECT COALESCE(jsonb_agg(to_jsonb(l)), '[]'::jsonb) FROM call_leads l) AS stored,
         (SELECT COALESCE(jsonb_agg(to_jsonb(e) ORDER BY e.created_at DESC,e.id DESC), '[]'::jsonb)
           FROM call_leads l CROSS JOIN LATERAL
@@ -1376,7 +1399,7 @@ export async function loadPastEmployers(
   const catalog = await loadBaseCatalog(tbilisiDateString(now), now);
   const active = catalog.activeEmployers;
   const q = (input.q ?? '').trim().slice(0, 120);
-  const digits = q.replace(/\D/g, '');
+  const digits = phoneQuery(q);
   const page = Math.max(0, Math.min(1000, Math.trunc(input.page || 0)));
   const where = `employer_key<>ALL($1::text[]) AND NOT name_keys && $2::text[] AND NOT emails && $3::text[]
     AND NOT EXISTS (SELECT 1 FROM call_leads l WHERE l.employer_key=d.employer_key)`;
@@ -1399,7 +1422,7 @@ export async function loadPastEmployers(
     ].filter(Boolean),
     catalog.suppressedEmails,
     q ? likeText(q) : '',
-    digits.length >= 4 ? likeText(digits) : '',
+    digits.length >= 3 ? likeText(digits) : '',
     input.channel ?? 'all',
     sourceIds.length ? sourceIds : source ? [source] : [],
   ];
@@ -1752,8 +1775,13 @@ export async function saveCallLeadWork(
       data.outcome === undefined || data.correction
         ? 'note_updated'
         : 'outcome_saved',
-      { outcome, followupAt, nextStep, note, rejectionReason },
-      data.correction ? { correction: true, previous: work!.outcome } : {},
+      // An untouched note is not written into the history a second time.
+      { outcome, followupAt, nextStep, note: data.note ?? '', rejectionReason },
+      data.correction
+        ? { correction: true, previous: work!.outcome }
+        : data.done && work!.nextStep
+          ? { done: work!.nextStep }
+          : {},
     );
     if (isUrgent !== work!.isUrgent)
       await event(c, key, actor, 'urgent_toggled', undefined, { isUrgent });
@@ -1787,7 +1815,16 @@ export async function loadAdminCallsOverview(options?: {
       `SELECT
       (SELECT COALESCE(jsonb_agg(to_jsonb(e) ORDER BY e.created_at DESC,e.id DESC), '[]'::jsonb)
         FROM (SELECT * FROM call_lead_events ORDER BY created_at DESC,id DESC LIMIT 50) e) AS events,
-      (SELECT COALESCE(jsonb_agg(to_jsonb(a)), '[]'::jsonb) FROM (SELECT actor_operator_id,count(*) FILTER (WHERE event_type='outcome_saved' AND (created_at AT TIME ZONE 'Asia/Tbilisi')::date=$1::date)::int calls_today,count(*) FILTER (WHERE event_type='outcome_saved' AND (created_at AT TIME ZONE 'Asia/Tbilisi')::date=$1::date AND outcome NOT IN ('არ უპასუხა','არასწორი ნომერი'))::int answered_today,count(*) FILTER (WHERE event_type='outcome_saved' AND (created_at AT TIME ZONE 'Asia/Tbilisi')::date=$1::date AND outcome IN ('დაინტერესდა','პრეზენტაცია უნდა'))::int interested_today,count(*) FILTER (WHERE event_type='outcome_saved' AND (created_at AT TIME ZONE 'Asia/Tbilisi')::date=$1::date AND outcome='შეკვეთა / დათანხმდა')::int won_today,max(created_at) last_activity_at FROM call_lead_events GROUP BY actor_operator_id) a) AS activity`,
+      (SELECT COALESCE(jsonb_agg(to_jsonb(a)), '[]'::jsonb) FROM (SELECT actor_operator_id,
+        count(*) FILTER (WHERE called)::int calls_today,
+        count(*) FILTER (WHERE called AND result NOT IN ('არ უპასუხა','არასწორი ნომერი'))::int answered_today,
+        count(*) FILTER (WHERE called AND result IN ('დაინტერესდა','პრეზენტაცია უნდა'))::int interested_today,
+        count(*) FILTER (WHERE called AND result='შეკვეთა / დათანხმდა')::int won_today,
+        max(created_at) last_activity_at
+        FROM (SELECT x.*,CASE WHEN x.called THEN (SELECT ${finalOutcome} FROM call_lead_events e WHERE e.id=x.id) END AS result
+          FROM (SELECT id,actor_operator_id,created_at,event_type='outcome_saved' AND (created_at AT TIME ZONE 'Asia/Tbilisi')::date=$1::date AS called
+            FROM call_lead_events WHERE actor_type<>'system') x) y
+        GROUP BY actor_operator_id) a) AS activity`,
       [tbilisiDateString(now)],
     );
     const eventRows = { rows: result.rows[0].events };

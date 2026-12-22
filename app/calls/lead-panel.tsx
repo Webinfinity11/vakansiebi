@@ -1,11 +1,11 @@
 'use client';
 
 import { useEffect, useRef, useState, type ReactNode, type SyntheticEvent } from 'react';
-import { ArrowLeft, Copy, Link2, Phone, User } from 'lucide-react';
+import { ArrowLeft, Copy, Link2, Phone, User, X } from 'lucide-react';
 import { adminDate, adminTime } from '@/lib/admin-format';
 import { paidPlacementPrices, premiumDays, premiumDiscountPercent } from '@/lib/billing';
-import { CALL_OUTCOMES, CALL_REJECTION_REASONS, CLOSED_OUTCOMES, isoToTbilisiLocalInput, normalizePhoneKey, suggestNoAnswerFollowup, tbilisiDateString, daysBetweenYmd, type CallActor, type CallLeadEvent, type CallLeadItem, type CallOutcome } from '@/lib/call-center';
-import { assigned, atHour, duplicateAlarm, duplicateHeading, duplicateText, entityNames, leadMark, leadReason, nearTime, openingLine, outcomeLabel, outcomeLooks, owned, placementNames, repeatedLine, showPhone } from './call-format';
+import { CALL_OUTCOMES, CALL_REJECTION_REASONS, CLOSED_OUTCOMES, isPhoneBlocked, isoToTbilisiLocalInput, normalizePhoneKey, suggestNoAnswerFollowup, tbilisiDateString, daysBetweenYmd, type CallActor, type CallLeadEvent, type CallLeadItem, type CallOutcome } from '@/lib/call-center';
+import { assigned, atHour, duplicateAlarm, duplicateHeading, duplicateText, entityNames, leadMark, leadReason, nearTime, openingLine, outcomeLabel, outcomeLooks, owned, placementNames, repeatedLine, showPhone, telHref } from './call-format';
 
 /** One call being written down. It starts empty: what was said before is in the history. */
 export type Draft = { correction: boolean; rejectionReason: string; contactName: string; contactRole: string; contactEmail: string; extraPhone: string; outcome: CallOutcome | null; followupAt: string; nextStep: string; note: string; isUrgent: boolean; version: number };
@@ -18,12 +18,12 @@ const quickTimes: [string, () => string][] = [['1 საათში', () => iso
 const terms = `უფასო განთავსება და ანგარიში 0 ₾. სტანდარტული ${paidPlacementPrices.basic} ₾, VIP ${paidPlacementPrices.vip} ₾, SUPER VIP ${paidPlacementPrices.premium} ₾ (${premiumDiscountPercent}%-იანი ფასდაკლებით), სამივე ${premiumDays} დღით. გადახდა საბანკო გადარიცხვით.`;
 
 type Props = {
-  lead: CallLeadItem; draft: Draft; actor: CallActor; hint: string; busy: boolean; dirty: boolean; vacanciesFailed: boolean;
+  now: number; lead: CallLeadItem; draft: Draft; actor: CallActor; hint: string; busy: boolean; dirty: boolean; vacanciesFailed: boolean;
   onDraft: (patch: Partial<Draft>) => void; onDiscard: () => void;
   onStart: () => void; onClaim: (force: boolean) => void; onRelease: () => void; onSave: (next: boolean) => void; onSent: () => void;
   openLink: (key: string, label: string) => ReactNode; onBack: () => void; onCopy: (text: string, done: string) => void; onRetryVacancies: () => void;
 };
-export function LeadPanel({ lead, draft, actor, hint, busy, dirty, vacanciesFailed, onRetryVacancies, onDraft, onDiscard, onStart, onClaim, onRelease, onSave, onSent, openLink, onBack, onCopy }: Props) {
+export function LeadPanel({ now, lead, draft, actor, hint, busy, dirty, vacanciesFailed, onRetryVacancies, onDraft, onDiscard, onStart, onClaim, onRelease, onSave, onSent, openLink, onBack, onCopy }: Props) {
   const work = lead.work, mine = owned(lead, actor), taken = assigned(lead) && !mine;
   const readOnly = taken && actor.role === 'operator';
   const blocked = !!work?.doNotContact;
@@ -34,7 +34,9 @@ export function LeadPanel({ lead, draft, actor, hint, busy, dirty, vacanciesFail
   // Taking and giving back a company is bookkeeping; the history shows calls, notes and changes.
   const history = events.filter(event => event.eventType !== 'claimed' && event.eventType !== 'released');
   // Unanswered calls say nothing about what was agreed, so the last real talk is shown.
-  const talk = events.find(event => event.outcome && (event.eventType === 'outcome_saved' || event.meta?.correction) && event.outcome !== 'არ უპასუხა' && event.outcome !== 'არასწორი ნომერი');
+  // A result that was corrected later was never said, so the correction stands in for it.
+  const results = events.filter(event => event.outcome && (event.eventType === 'outcome_saved' || event.meta?.correction));
+  const talk = results.find((event, index) => !results[index - 1]?.meta?.correction && event.outcome !== 'არ უპასუხა' && event.outcome !== 'არასწორი ნომერი');
   const lastCall = events.find(event => event.eventType === 'outcome_saved');
   const closed = !!draft.outcome && CLOSED_OUTCOMES.has(draft.outcome);
   const [allOthers, setAllOthers] = useState(false);
@@ -54,9 +56,16 @@ export function LeadPanel({ lead, draft, actor, hint, busy, dirty, vacanciesFail
     return () => observer.disconnect();
   }, []);
 
+  // Without a number there is no call that could go unanswered.
+  const noNumber = !phones.length && !draft.extraPhone.trim();
+  const impossible = (outcome: CallOutcome) => noNumber && (outcome === 'არ უპასუხა' || outcome === 'არასწორი ნომერი');
+  const soonest = isoToTbilisiLocalInput(new Date(now).toISOString());
   function pick(outcome: CallOutcome) {
+    if (impossible(outcome)) return;
     const followupAt = CLOSED_OUTCOMES.has(outcome) ? '' : draft.followupAt || (outcome === 'არ უპასუხა' ? suggestNoAnswerFollowup() : atHour(1, 10));
     onDraft({ outcome, followupAt, ...(outcome === 'პრეზენტაცია უნდა' && !draft.nextStep ? { nextStep: 'პრეზენტაციის გაგზავნა' } : {}) });
+    // What the answer asks for next comes into view, clear of the save bar.
+    window.setTimeout(() => document.getElementById('cw-note')?.scrollIntoView({ block: 'nearest', behavior: 'smooth' }), 50);
   }
   function correct() {
     if (!work?.outcome) return;
@@ -65,9 +74,9 @@ export function LeadPanel({ lead, draft, actor, hint, busy, dirty, vacanciesFail
   }
   useEffect(() => {
     const onKey = (event: KeyboardEvent) => {
-      if ((event.metaKey || event.ctrlKey) && event.key === 'Enter') { if (dirty) { event.preventDefault(); formRef.current?.requestSubmit(); } return; }
-      if (event.metaKey || event.ctrlKey || event.altKey || busy || readOnly || (event.target as HTMLElement).closest('input, textarea, select')) return;
-      const outcome = CALL_OUTCOMES[Number(event.key) - 1];
+      if ((event.metaKey || event.ctrlKey) && event.key === 'Enter') { if (dirty && !busy && !readOnly) { event.preventDefault(); onSave(!draft.correction && !event.shiftKey); } return; }
+      if (event.shiftKey || event.metaKey || event.ctrlKey || event.altKey || busy || readOnly || (event.target as HTMLElement).closest('input, textarea, select')) return;
+      const outcome = CALL_OUTCOMES[Number(/^(?:Digit|Numpad)(\d)$/.exec(event.code)?.[1] ?? 0) - 1];
       if (outcome) { event.preventDefault(); pick(outcome); }
     };
     window.addEventListener('keydown', onKey);
@@ -98,16 +107,18 @@ export function LeadPanel({ lead, draft, actor, hint, busy, dirty, vacanciesFail
 
     <div className="cw-columns">
       <div className="cw-steps">
-        <section className="cw-card"><h3><i>1</i>დაურეკეთ</h3>
+        <section className="cw-card"><h3><i>1</i>{phones.length ? 'დაურეკეთ' : 'კონტაქტი'}</h3>
           <ul className="cw-contacts">
             {phones.map((phone, index) => <li key={phone} className={index ? '' : 'is-main'}><strong>{showPhone(phone)}</strong>
               {!index && work?.contactName && <span className="cw-person"><User size={16} aria-hidden="true" />{[work.contactName, work.contactRole].filter(Boolean).join(', ')}</span>}
               <span className="cw-contact-actions">
                 <button type="button" className="cw-icon" aria-label={`ნომრის კოპირება: ${showPhone(phone)}`} title="ნომრის კოპირება" onClick={() => onCopy(phone, 'ნომერი დაკოპირდა.')}><Copy size={18} aria-hidden="true" /></button>
-                {!blocked && /^5\d{8}$/.test(normalizePhoneKey(phone)) && <a className="cw-btn cw-wa" href={`https://wa.me/995${normalizePhoneKey(phone)}`} target="_blank" rel="noopener noreferrer">WhatsApp</a>}
-                {!blocked && <a className={`cw-btn${index ? '' : ' cw-btn--main'}`} href={`tel:${phone.replace(/[^+\d]/g, '')}`} onClick={onStart}><Phone size={17} aria-hidden="true" />დარეკვა</a>}
+                {!blocked && !readOnly && !isPhoneBlocked(lead, phone) && /^5\d{8}$/.test(normalizePhoneKey(phone)) && <a className="cw-btn cw-wa" href={`https://wa.me/995${normalizePhoneKey(phone)}`} target="_blank" rel="noopener noreferrer">WhatsApp</a>}
+                {!blocked && isPhoneBlocked(lead, phone) && <span className="cw-stop">ითხოვეს, აღარ დავურეკოთ</span>}
+                {!blocked && !readOnly && !isPhoneBlocked(lead, phone) && <a className={`cw-btn${index ? '' : ' cw-btn--main'}`} href={telHref(phone)} onClick={onStart}><Phone size={17} aria-hidden="true" />დარეკვა</a>}
               </span></li>)}
             {emails.map(email => <li key={email}>{blocked ? <span>{email}</span> : <a href={`mailto:${email}`}>{email}</a>}<span className="cw-contact-actions"><button type="button" className="cw-icon" aria-label={`ელფოსტის კოპირება: ${email}`} title="ელფოსტის კოპირება" onClick={() => onCopy(email, 'ელფოსტა დაკოპირდა.')}><Copy size={18} aria-hidden="true" /></button></span></li>)}
+            {!phones.length && emails.length > 0 && <li className="cw-muted">ტელეფონი არ აქვს. მისწერეთ, ან ნომერი თუ იპოვეთ, ქვემოთ ჩაწერეთ.</li>}
             {!phones.length && !emails.length && <li>კონტაქტი მითითებული არ არის. თუ იპოვით, ქვემოთ, საკონტაქტო პირში ჩაწერეთ.</li>}
           </ul>
         </section>
@@ -123,11 +134,11 @@ export function LeadPanel({ lead, draft, actor, hint, busy, dirty, vacanciesFail
           {readOnly && <p className="cw-info">ამ კომპანიაზე მუშაობს {work?.assignedActorLabel}. ჩანაწერის ნახვა შეგიძლიათ, შეცვლა არა.</p>}
           <form ref={formRef} onSubmit={(event: SyntheticEvent<HTMLFormElement>) => { event.preventDefault(); onSave(false); }}>
             <fieldset disabled={busy || readOnly}>
-              <div className="cw-outcomes">{CALL_OUTCOMES.map((outcome, index) => { const look = outcomeLooks[outcome], Icon = look.icon; return <button type="button" key={outcome} title={`კლავიში ${index + 1}`} className={`cw-tone-${look.tone}`} aria-pressed={draft.outcome === outcome} onClick={() => pick(outcome)}><span><Icon size={16} aria-hidden="true" /></span>{look.label}</button>; })}</div>
+              <div className="cw-outcomes">{CALL_OUTCOMES.map((outcome, index) => { const look = outcomeLooks[outcome], Icon = look.icon; return <button type="button" key={outcome} title={`კლავიში ${index + 1}`} className={`cw-tone-${look.tone}`} aria-pressed={draft.outcome === outcome} disabled={impossible(outcome)} onClick={() => pick(outcome)}><span><Icon size={16} aria-hidden="true" /></span>{look.label}</button>; })}</div>
               {draft.outcome === 'უარი' && <fieldset className="cw-field"><legend>რატომ თქვა უარი?</legend><div className="cw-chips">{CALL_REJECTION_REASONS.map(reason => <button type="button" key={reason} aria-pressed={draft.rejectionReason === reason} onClick={() => onDraft({ rejectionReason: draft.rejectionReason === reason ? '' : reason })}>{reason}</button>)}</div></fieldset>}
               {draft.outcome === 'შეკვეთა / დათანხმდა' && <fieldset className="cw-field"><legend>რაზე დათანხმდა?</legend><div className="cw-chips">{agreements.map(([label, step]) => <button type="button" key={label} aria-pressed={draft.nextStep === step} onClick={() => onDraft({ nextStep: draft.nextStep === step ? '' : step })}>{label}</button>)}</div></fieldset>}
-              {draft.outcome && !closed && <div className="cw-field"><label htmlFor="cw-followup">შემდეგი ზარი</label><div className="cw-when"><div className="cw-chips">{quickTimes.map(([label, value]) => <button type="button" key={label} onClick={() => onDraft({ followupAt: value() })}>{label}</button>)}</div>
-                <input id="cw-followup" type="datetime-local" value={draft.followupAt} onChange={event => onDraft({ followupAt: event.target.value })} /></div></div>}
+              {draft.outcome && !closed && <div className="cw-field"><label htmlFor="cw-followup">შემდეგი ზარი</label><div className="cw-when"><div className="cw-chips">{quickTimes.filter(([, value]) => value() > soonest).map(([label, value]) => <button type="button" key={label} aria-pressed={draft.followupAt === value()} onClick={() => onDraft({ followupAt: value() })}>{label}</button>)}</div>
+                <input id="cw-followup" type="datetime-local" min={soonest} value={draft.followupAt} onChange={event => onDraft({ followupAt: event.target.value })} /></div></div>}
               <div className="cw-field"><label htmlFor="cw-note">შენიშვნა <small>(არასავალდებულო)</small></label><textarea id="cw-note" rows={3} value={draft.note} maxLength={10000} placeholder="რაზე შეთანხმდით, რა უთხარით" onChange={event => onDraft({ note: event.target.value })} /></div>
               <details className="cw-more" key={lead.employerKey}><summary>საკონტაქტო პირი და შემდეგი ნაბიჯი</summary><div className="cw-more-fields">
                 <div className="cw-field"><label htmlFor="cw-name">სახელი</label><input id="cw-name" value={draft.contactName} maxLength={120} onChange={event => onDraft({ contactName: event.target.value })} /></div>
@@ -139,11 +150,15 @@ export function LeadPanel({ lead, draft, actor, hint, busy, dirty, vacanciesFail
               </div></details>
             </fieldset>
             {dirty && !readOnly ? <div className="cw-save">
-              <button type="submit" className="cw-btn cw-btn--main" disabled={busy}>{busy ? 'ინახება…' : 'შენახვა'}</button>
-              {!draft.correction && <button type="button" className="cw-btn" disabled={busy} onClick={() => onSave(true)}>შენახვა და შემდეგი</button>}
-              <button type="button" className="cw-link" disabled={busy} onClick={onDiscard}>გაუქმება</button>
+              {!draft.correction && <button type="button" className="cw-btn cw-btn--main" title="Ctrl + Enter" disabled={busy} onClick={() => onSave(true)}>{busy ? 'ინახება…' : 'შენახვა და შემდეგი'}</button>}
+              <button type="submit" className={`cw-btn${draft.correction ? ' cw-btn--main' : ''}`} title={draft.correction ? 'Ctrl + Enter' : 'Ctrl + Shift + Enter'} disabled={busy}>შენახვა</button>
+              <button type="button" className="cw-link cw-cancel" aria-label="გაუქმება" disabled={busy} onClick={onDiscard}><span>გაუქმება</span><X size={20} aria-hidden="true" /></button>
+            </div> : dirty ? <div className="cw-save">
+              {draft.note.trim() && <button type="button" className="cw-btn" onClick={() => onCopy(draft.note, 'ტექსტი დაკოპირდა.')}>ტექსტის კოპირება</button>}
+              <button type="button" className="cw-btn" onClick={onDiscard}>ჩემი ჩანაწერის წაშლა</button>
             </div> : !readOnly && far && <button type="button" className="cw-btn cw-btn--main cw-jump" onClick={() => resultRef.current?.scrollIntoView({ behavior: 'smooth' })}>პასუხის ჩანიშვნა</button>}
           </form>
+          {!readOnly && <p className="cw-keys"><kbd>1</kbd>–<kbd>8</kbd> პასუხი <kbd>Ctrl</kbd> + <kbd>Enter</kbd> შენახვა და შემდეგი <kbd>N</kbd> შემდეგი კომპანია <kbd>J</kbd> <kbd>K</kbd> სიაში ქვემოთ და ზემოთ <kbd>/</kbd> ძებნა</p>}
         </section>
       </div>
 
@@ -155,7 +170,7 @@ export function LeadPanel({ lead, draft, actor, hint, busy, dirty, vacanciesFail
           <ul className="cw-jobs">{lead.vacancies.slice(0, 12).map(job => <li key={job.id}><a href={job.url} target="_blank" rel="noopener noreferrer">{job.title}</a><small>{[job.city, job.source, job.datePosted && adminDate(job.datePosted), !job.active && 'დახურული'].filter(Boolean).join(' · ')}</small></li>)}</ul>
           {lead.vacancies.length > 12 && <p className="cw-muted">და კიდევ {lead.vacancies.length - 12}</p>}
         </section>
-        {history.length > 0 && <section className="cw-card"><h3>აქამდე რა მოხდა</h3><ol className="cw-history">{history.map(event => <li key={event.id} className={event.outcome ? `cw-tone-${outcomeLooks[event.outcome].tone}` : ''}><b>{event.meta?.correction ? `შედეგი გასწორდა: ${event.outcome ? outcomeLabel(event.outcome) : ''}` : event.eventType === 'outcome_saved' && event.outcome ? outcomeLabel(event.outcome) : eventNames[event.eventType]}{event.rejectionReason && `: ${event.rejectionReason}`}</b>{event.note && <p>{event.note}</p>}{event.followupAt && <p>შემდეგი ზარი: {adminTime(event.followupAt)}</p>}<small>{adminTime(event.createdAt)} · {event.actorName}</small></li>)}</ol></section>}
+        {history.length > 0 && <section className="cw-card"><h3>აქამდე რა მოხდა</h3><ol className="cw-history">{history.map(event => <li key={event.id} className={event.outcome ? `cw-tone-${outcomeLooks[event.outcome].tone}` : ''}><b>{event.meta?.correction ? `შედეგი გასწორდა: ${event.outcome ? outcomeLabel(event.outcome) : ''}` : event.eventType === 'outcome_saved' && event.outcome ? outcomeLabel(event.outcome) : typeof event.meta?.done === 'string' ? `გაკეთებულია: ${event.meta.done}` : event.eventType === 'note_updated' && !event.note ? 'მონაცემები შეიცვალა' : eventNames[event.eventType]}{event.rejectionReason && `: ${event.rejectionReason}`}</b>{event.note && <p>{event.note}</p>}{event.followupAt && <p>შემდეგი ზარი: {adminTime(event.followupAt)}</p>}<small>{adminTime(event.createdAt)} · {event.actorName}</small></li>)}</ol></section>}
         <section className="cw-card"><h3>კომპანია JOBX-ზე</h3>
           <div className="cw-figures"><div><b>{lead.views30d}</b><span>ნახვა, 30 დღე</span></div>{daysLeft !== null && <div><b>{daysLeft ? `${daysLeft} დღე` : 'დღეს'}</b><span>ვადამდე</span></div>}</div>
           <dl><dt>დარეკილია</dt><dd>{work?.attemptCount ? `${work.attemptCount}-ჯერ` : 'ჯერ არა'}</dd><dt>ანგარიში</dt><dd>{lead.accountUnverified ? 'დაუდასტურებელი' : lead.hasCompanyAccount ? 'აქვს' : 'არ აქვს'}</dd>

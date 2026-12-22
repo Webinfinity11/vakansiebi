@@ -568,10 +568,11 @@ void test('email query schema defaults, trims and limits query length', () => {
 
 void test('email query matches company, email, contact name, role and phone', () => {
   const row = { company: 'ქართული კომპანია', email: 'HR@ExampleCorp.ge', contactName: 'ნინო ბერიძე', contactRole: 'მენეჯერი', phone: '+995 555 123456' };
-  for (const query of ['', '   ', ' ქართული ', 'hr@examplecorp.GE', 'ნინო', 'მენეჯერი', '555 123456']) {
+  for (const query of ['', '   ', ' ქართული ', 'hr@examplecorp.GE', 'ნინო', 'მენეჯერი', '555 123456', '555-12-34-56', '+995555123456', '0555123456', '123']) {
     assert.equal(emailRowMatchesQuery(row, query), true, query);
   }
   assert.equal(emailRowMatchesQuery(row, 'არარსებული'), false);
+  assert.equal(emailRowMatchesQuery(row, '555999'), false);
 });
 
 void test('email query filters each deduplicated segment exactly like client rows and CSV', () => {
