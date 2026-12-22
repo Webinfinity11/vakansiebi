@@ -1053,6 +1053,7 @@ export const englishUi: Readonly<Record<string, string>> = {
   'თჯ':
     'TJ',
   'თანხა ავტომატურად არ ჩამოიჭრება.': 'You are never charged automatically.',
+  'სხვა კითხვა გაქვთ?': 'Have another question?',
   'JOBX დამსაქმებლებისთვის':
     'JOBX for employers',
   'ვამოწმებთ':

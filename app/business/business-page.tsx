@@ -3,7 +3,7 @@ import { UiText } from '@/app/ui-language';
 import { siteName } from '@/lib/site-brand';
 import Link from 'next/link';
 import Image from 'next/image';
-import { ArrowRight, ChevronDown, Mail, Phone } from 'lucide-react';
+import { Mail, Phone, Plus } from 'lucide-react';
 import { PublicHeader } from '../public-header';
 import { ServerSiteFooter } from '../server-site-footer';
 import {
@@ -106,6 +106,8 @@ export async function BusinessPageView({
     },
   ];
   const questions = allQuestions.filter((q) => premiumAvailable || !q.paid);
+  // The contact line takes the last place, so both columns end level.
+  const half = Math.ceil((questions.length + 1) / 2);
   return (
     <div className="board-shell business-page">
       <script
@@ -161,7 +163,6 @@ export async function BusinessPageView({
                   className="ds-btn business-btn-white"
                 >
                   <UiText>{'ვაკანსიის დამატება '}</UiText>
-                  <ArrowRight size={18} aria-hidden="true" />
                 </Link>
                 <Link
                   href="/company?register=1"
@@ -277,18 +278,13 @@ export async function BusinessPageView({
                   ) : (
                     <UiText>SUPER VIP-ის არჩევა</UiText>
                   )}
-                  <ArrowRight size={17} aria-hidden="true" />
                 </Link>
               </article>
             ))}
           </div>
           {premiumAvailable && (
             <p className="business-plan-terms">
-              <UiText>
-                {
-                  'თანხა ავტომატურად არ ჩამოიჭრება.'
-                }
-              </UiText>
+              <UiText>{'თანხა ავტომატურად არ ჩამოიჭრება.'}</UiText>
             </p>
           )}
         </section>
@@ -326,7 +322,6 @@ export async function BusinessPageView({
               className="ds-btn ds-btn--primary"
             >
               <UiText>კომპანიის რეგისტრაცია</UiText>
-              <ArrowRight size={18} aria-hidden="true" />
             </Link>
           </div>
           <WorkspaceArt />
@@ -342,18 +337,32 @@ export async function BusinessPageView({
               <UiText>{'კითხვები და პასუხები'}</UiText>
             </h2>
           </div>
-          <div className="business-faq-list">
-            {questions.map(({ question, answer, values }) => (
-              <details key={question}>
-                <summary>
-                  <UiText>{question}</UiText>
-                  <ChevronDown size={18} aria-hidden="true" />
-                </summary>
-                <p>
-                  <UiText values={values}>{answer}</UiText>
-                </p>
-              </details>
-            ))}
+          <div className="business-faq-columns">
+            {[questions.slice(0, half), questions.slice(half)].map(
+              (column, index) => (
+                <div key={index}>
+                  {column.map(({ question, answer, values }) => (
+                    <details key={question}>
+                      <summary>
+                        <UiText>{question}</UiText>
+                        <Plus size={20} aria-hidden="true" />
+                      </summary>
+                      <p>
+                        <UiText values={values}>{answer}</UiText>
+                      </p>
+                    </details>
+                  ))}
+                  {index === 1 && (
+                    <p className="business-faq-contact">
+                      <UiText>სხვა კითხვა გაქვთ?</UiText>
+                      <a href={`tel:${invoiceContact.telephone}`}>
+                        {invoiceContact.phone}
+                      </a>
+                    </p>
+                  )}
+                </div>
+              ),
+            )}
           </div>
         </section>
 
@@ -361,27 +370,28 @@ export async function BusinessPageView({
           className="business-start"
           aria-labelledby="business-start-title"
         >
-          <h2 id="business-start-title">
-            <UiText>{'განათავსეთ ვაკანსია JOBX.GE-ზე'}</UiText>
-          </h2>
+          <div>
+            <h2 id="business-start-title">
+              <UiText>{'განათავსეთ ვაკანსია JOBX.GE-ზე'}</UiText>
+            </h2>
+            <div className="business-start-contacts">
+              <a href={`mailto:${employerEmail}`}>
+                <Mail size={18} aria-hidden="true" />
+                {employerEmail}
+              </a>
+              <a href={`tel:${invoiceContact.telephone}`}>
+                <Phone size={18} aria-hidden="true" />
+                {invoiceContact.phone}
+              </a>
+            </div>
+          </div>
           <Link
             href="/post-job"
             prefetch={false}
             className="ds-btn business-btn-white"
           >
             <UiText>{'ვაკანსიის დამატება '}</UiText>
-            <ArrowRight size={18} aria-hidden="true" />
           </Link>
-          <div className="business-start-contacts">
-            <a href={`mailto:${employerEmail}`}>
-              <Mail size={18} aria-hidden="true" />
-              {employerEmail}
-            </a>
-            <a href={`tel:${invoiceContact.telephone}`}>
-              <Phone size={18} aria-hidden="true" />
-              {invoiceContact.phone}
-            </a>
-          </div>
         </section>
       </main>
       <ServerSiteFooter showDirectory={false} />

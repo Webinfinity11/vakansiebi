@@ -37,10 +37,12 @@ export function ListingArt() {
             <UiText>თბილისი</UiText>
           </span>
         </div>
-        <b className="bl-pay">1 500 ₾</b>
-        <span className="bl-button">
-          <UiText>ვაკანსიის ნახვა</UiText>
-        </span>
+        <div className="bl-foot">
+          <b className="bl-pay">1 500 ₾</b>
+          <span className="bl-button">
+            <UiText>ვაკანსიის ნახვა</UiText>
+          </span>
+        </div>
       </div>
       {[0, 1].map((row) => (
         <div key={row} className="bl-next">

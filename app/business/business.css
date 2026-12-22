@@ -153,7 +153,7 @@
 }
 .business-number {
   color: var(--bz-link);
-  font-size: 40px;
+  font-size: 28px;
   font-weight: 700;
   line-height: 1;
 }
@@ -207,12 +207,20 @@
   align-items: center;
   gap: 6px;
 }
+.bl-foot {
+  display: flex;
+  grid-column: 1 / -1;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  padding-top: 20px;
+  border-top: 1px solid #dde5f5;
+}
 .bl-pay {
   font-size: 22px;
   white-space: nowrap;
 }
 .bl-button {
-  justify-self: end;
   padding: 11px 18px;
   border-radius: 10px;
   background: #2457e6;
@@ -256,14 +264,12 @@
 }
 
 /* On opening, the vacancy climbs from the bottom of the list to the top while the
-   others make room, then its SUPER VIP label appears; afterwards it floats slightly. */
+   others make room, then its SUPER VIP label appears. It plays once. */
 @media (prefers-reduced-motion: no-preference) {
   .bl-card {
     position: relative;
     z-index: 1;
-    animation:
-      bl-climb 1.5s cubic-bezier(0.65, 0, 0.2, 1) 0.6s backwards,
-      bl-float 5s ease-in-out 2.6s infinite;
+    animation: bl-climb 1.5s cubic-bezier(0.65, 0, 0.2, 1) 0.6s backwards;
   }
   .bl-next {
     animation: bl-yield 1.1s cubic-bezier(0.65, 0, 0.2, 1) 0.75s backwards;
@@ -279,13 +285,10 @@
   from { transform: translateY(164px) scale(0.92); }
 }
 @keyframes bl-yield {
-  from { transform: translateY(-232px); }
+  from { transform: translateY(-250px); }
 }
 @keyframes bl-label {
   from { opacity: 0; transform: translateY(6px); }
-}
-@keyframes bl-float {
-  50% { transform: translateY(-7px); }
 }
 
 /* ── Posting in three steps: open text on a rule, no boxes ── */
@@ -301,7 +304,7 @@
   align-items: baseline;
   gap: 8px 16px;
   padding-top: 24px;
-  border-top: 3px solid var(--bz-blue);
+  border-top: 1px solid var(--bz-line);
 }
 .business-process p {
   grid-column: 2;
@@ -660,21 +663,54 @@
   line-height: 1.75;
 }
 
-/* The tall cards give their lines more air, as the offer does. */
+/* The tall cards set their lines as even rows, so the list fills the card. */
 @media (min-width: 1001px) {
-  .business-plan:is([data-tier='vip'], [data-tier='premium']) ul {
-    gap: 20px;
+  .business-main .business-plan:is([data-tier='vip'], [data-tier='premium']) ul {
+    flex: 1;
+    grid-auto-rows: 1fr;
+    gap: 0;
+    margin-top: 0;
+  }
+  .business-plan:is([data-tier='vip'], [data-tier='premium']) li {
+    display: flex;
+    align-items: center;
+    border-bottom: 1px solid color-mix(in srgb, var(--plan-line) 60%, transparent);
+    font-size: 16px;
+  }
+  .business-plan:is([data-tier='vip'], [data-tier='premium']) li::before {
+    top: calc(50% - 3px);
   }
 }
 
 /* ── Questions ── */
-.business-faq {
+.business-faq-columns {
   display: grid;
-  grid-template-columns: minmax(0, 5fr) minmax(0, 8fr);
-  gap: 0 56px;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  align-items: start;
+  gap: 0 48px;
 }
-.business-faq-list {
+.business-faq-columns > div {
   border-top: 1px solid var(--bz-line);
+}
+.business-faq-contact {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 4px 20px;
+  padding: 20px 0;
+  border-bottom: 1px solid var(--bz-line);
+  color: var(--bz-title);
+  font-size: 16px;
+  font-weight: 600;
+  line-height: 1.6;
+}
+.business-faq-contact a {
+  color: var(--bz-link);
+  text-decoration: none;
+}
+.business-faq-contact a:hover {
+  text-decoration: underline;
 }
 .business-faq details {
   border-bottom: 1px solid var(--bz-line);
@@ -701,10 +737,9 @@
   transition: transform 160ms ease;
 }
 .business-faq details[open] summary > svg {
-  transform: rotate(180deg);
+  transform: rotate(45deg);
 }
 .business-faq details p {
-  max-width: 880px;
   padding-bottom: 24px;
   color: var(--ds-ink-2);
   font-size: 15px;
@@ -718,10 +753,14 @@
 
 /* ── Closing block ── */
 .business-start {
-  display: grid;
-  justify-items: start;
-  gap: 28px;
-  padding: 56px 64px 32px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 32px 48px;
+  padding: 56px 64px;
+}
+.business-start > .ds-btn {
+  flex: none;
 }
 .business-start h2 {
   color: #fff;
@@ -730,10 +769,7 @@
   display: flex;
   flex-wrap: wrap;
   gap: 12px 40px;
-  width: 100%;
-  margin-top: 12px;
-  padding-top: 28px;
-  border-top: 1px solid rgb(255 255 255 / 0.28);
+  margin-top: 16px;
 }
 .business-start-contacts a {
   display: inline-flex;
@@ -780,7 +816,7 @@
     padding: 48px 40px;
   }
   .business-start {
-    padding: 48px 40px 28px;
+    padding: 48px 40px;
   }
   .business-plan-grid {
     grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -788,8 +824,7 @@
   .business-plan[data-tier] {
     grid-area: auto;
   }
-  .business-process,
-  .business-faq {
+  .business-process {
     grid-template-columns: minmax(0, 1fr);
   }
 }
@@ -818,11 +853,12 @@
   }
   .business-hero,
   .business-start {
-    padding: 32px 20px 24px;
+    padding: 32px 20px;
     border-radius: 16px;
   }
-  .business-hero {
-    padding-bottom: 32px;
+  .business-start {
+    align-items: stretch;
+    flex-direction: column;
   }
   .business-hero-mark,
   .bl-next {
@@ -830,11 +866,15 @@
   }
   /* Without the list around it the card only settles into place. */
   .bl-card {
-    animation-name: bl-label, bl-float;
+    animation: none;
   }
   .business-hero-body {
     gap: 32px;
   }
+  .business-faq-columns > div + div {
+    border-top: 0;
+  }
+  .business-faq-columns,
   .business-plan-grid {
     grid-template-columns: minmax(0, 1fr);
   }
