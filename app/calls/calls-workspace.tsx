@@ -2,14 +2,15 @@
 
 import Link from 'next/link';
 import { useCallback, useEffect, useRef, useState, useSyncExternalStore, type AnchorHTMLAttributes, type MouseEvent, type ReactNode } from 'react';
-import { ArrowRight, Building2, ChevronDown, LogOut, Mail, Phone, RefreshCw, Search, SlidersHorizontal, Users } from 'lucide-react';
+import { ArrowRight, Building2, CalendarClock, Check, ChevronDown, LogOut, Mail, PencilLine, Phone, PhoneCall, RefreshCw, Search, SlidersHorizontal, Star, Users } from 'lucide-react';
 import { adminDate, adminTime } from '@/lib/admin-format';
 import { emailRowMatchesQuery, callFirst, leadImportance, CALL_DATE_FILTERS, CALL_EMAIL_SEGMENTS, CLOSED_OUTCOMES, isFollowupOverdue, isLeadNewCallable, isLeadWorkPending, leadMatchesDateFilter, leadMatchesPreset, leadMatchesTier, normalizePhoneKey, type AdminCallEmailsResponse, type CallActor, type CallDateFilter, type CallEmailSegment, type CallLeadEntityType, type CallLeadItem, type CallQueuePreset, type CallQueueResponse, type PastEmployersResponse } from '@/lib/call-center';
-import { assigned, callsHref, callsMode, duplicateAlarm, duplicateTitle, entityNames, leadMark, leadReason, nearTime, outcomeLabel, owned, showPhone, type CallsMode as Mode } from './call-format';
+import { assigned, callsHref, callsMode, duplicateAlarm, duplicateTitle, entityNames, leadMark, leadReason, leadVacancy, leadWhy, nearTime, outcomeLabel, owned, showPhone, type CallsMode as Mode } from './call-format';
 import { draftFrom, LeadPanel, type Draft } from './lead-panel';
 import { callRequest, CallsPasswordForm, errorText, logoutCalls } from './calls-login';
 
 const PAGE_SIZE = 100;
+const FILTERS_KEY = 'jobx-calls-filters';
 function Pagination({ total, page, onPage }: { total: number; page: number; onPage: (page: number) => void }) {
   const totalPages = Math.ceil(total / PAGE_SIZE);
   if (total <= PAGE_SIZE) return null;
@@ -38,6 +39,12 @@ function subscribeNarrow(onChange: () => void) {
   return () => media.removeEventListener('change', onChange);
 }
 
+/** Each group in the queue has its own colour and icon, so they are told apart at a glance. */
+const groups = {
+  record: ['ჩაწერეთ შედეგი', PencilLine], callback: ['გადაურეკეთ', PhoneCall], agreed: ['დათანხმდა, გასაკეთებელია', Check],
+  important: ['მნიშვნელოვანი', Star], fresh: ['ახალი', Phone], found: ['ნაპოვნია', Search],
+} as const;
+type GroupName = keyof typeof groups;
 type Visit = (mode: Mode, company: string | null) => void;
 /** A plain click stays on the page; a new tab or window is left to the browser. */
 function CallLink({ mode, company = null, onVisit, children, ...rest }: { mode: Mode; company?: string | null; onVisit: Visit } & AnchorHTMLAttributes<HTMLAnchorElement>) {
@@ -86,7 +93,7 @@ export function CallsWorkspace({ initialActor, initialMode, initialCompany }: { 
   const emailLoading = !emails && emailError?.key !== emailKey;
   // Employers without an open vacancy are thousands, so the server searches and pages them.
   const pastChannel = channel === 'withPhone' || channel === 'email_only' ? channel : 'all';
-  const pastKey = `/api/calls/past?${new URLSearchParams({ q: search.trim(), channel: pastChannel, source: source === 'all' ? '' : source, page: String(page) })}`;
+  const pastKey = `/api/calls/past?${new URLSearchParams({ q: search.trim(), channel: pastChannel, source: source === 'all' ? '' : source, page: String(mode === 'past' ? page : 0) })}`;
   const pastList = past?.data;
   const pastLoading = mode === 'past' && past?.key !== pastKey && pastError?.key !== pastKey;
   const [loading, setLoading] = useState(true), [busy, setBusy] = useState(false);
@@ -95,6 +102,24 @@ export function CallsWorkspace({ initialActor, initialMode, initialCompany }: { 
   const [filtersOpen, setFiltersOpen] = useState(false);
   const mutationLock = useRef(false), refreshLock = useRef(false);
   // The refresh may clear the error it caused itself, never a save or conflict message.
+  // Search and filters outlive a refresh of this tab; the first render has to match the server's.
+  const filtersRestored = useRef(false);
+  useEffect(() => {
+    const timer = window.setTimeout(() => {
+      try {
+        const saved = JSON.parse(window.sessionStorage.getItem(FILTERS_KEY) ?? '{}') as Record<string, unknown>;
+        const text = (key: string, set: (value: string) => void) => { if (typeof saved[key] === 'string') set(saved[key]); };
+        text('search', setSearch); text('source', setSource); text('owner', setOwner); text('heat', setHeat); text('channel', setChannel);
+        text('date', value => setDateFilter(value as CallDateFilter)); text('type', value => setEntityType(value as 'all' | CallLeadEntityType)); text('queueDate', value => setQueueDate(value as CallDateFilter));
+      } catch { /* A broken or blocked store only means starting without filters. */ }
+      filtersRestored.current = true;
+    }, 0);
+    return () => window.clearTimeout(timer);
+  }, []);
+  useEffect(() => {
+    if (!filtersRestored.current) return;
+    try { window.sessionStorage.setItem(FILTERS_KEY, JSON.stringify({ search, source, owner, heat, channel, date: dateFilter, type: entityType, queueDate })); } catch { /* The page works without it. */ }
+  }, [search, source, owner, heat, channel, dateFilter, entityType, queueDate]);
   const loadError = useRef('');
   const selectedRef = useRef(initialCompany);
   const openedFromList = useRef(false), listScroll = useRef<{ main: number; page: number } | null>(null);
@@ -198,8 +223,8 @@ export function CallsWorkspace({ initialActor, initialMode, initialCompany }: { 
     return () => controller.abort();
   }, [mode, emailUrl, emailKey]);
   useEffect(() => {
-    // The base shows how many past companies there are, so their number is read once there too.
-    if (mode !== 'past' && (mode !== 'base' || past)) return;
+    // The base also says how many past companies there are and how many of them match the search.
+    if (mode !== 'past' && mode !== 'base') return;
     const controller = new AbortController();
     const timer = window.setTimeout(() => {
       fetch(pastKey, { signal: controller.signal, cache: 'no-store' }).then(async response => {
@@ -212,7 +237,7 @@ export function CallsWorkspace({ initialActor, initialMode, initialCompany }: { 
       });
     }, 250);
     return () => { window.clearTimeout(timer); controller.abort(); };
-  }, [mode, pastKey, emailRevision, past]);
+  }, [mode, pastKey, emailRevision]);
   async function markEmails(keys: string[], sent: boolean) {
     const employerKeys = [...new Set(keys)];
     if (!employerKeys.length || mutationLock.current) return;
@@ -391,6 +416,7 @@ export function CallsWorkspace({ initialActor, initialMode, initialCompany }: { 
   function keepDrafts(event: MouseEvent) { if (!mayLeave()) event.preventDefault(); }
   function leave() {
     if (!mayLeave()) return;
+    try { window.sessionStorage.removeItem(FILTERS_KEY); } catch { /* Nothing was kept. */ }
     void logoutCalls(actor).catch(error => setError(errorText(error)));
   }
   const queueRows = found ? found.slice(0, shown) : [...started, ...due, ...toSend, ...important, ...fresh.slice(0, shown)];
@@ -411,17 +437,20 @@ export function CallsWorkspace({ initialActor, initialMode, initialCompany }: { 
     return () => window.removeEventListener('keydown', onKey);
   });
 
-  const row = (item: CallLeadItem, second: string, time?: string | null) => {
+  const row = (item: CallLeadItem, why: string, time?: string | null) => {
     // Only a real warning gets a line here; the rest of what is known shows when the company opens.
     const alarm = item.duplicatePhoneCompanies.some(other => duplicateAlarm(other, actor));
+    const strong = [drafts.has(item.employerKey) && 'შეუნახავი ჩანაწერი', time && nearTime(time), why].filter(Boolean).join(' · ');
     return <li key={item.employerKey}><CallLink className="cw-row" aria-current={mode === 'calls' && selected === item.employerKey ? 'true' : undefined} mode="calls" company={item.employerKey} onVisit={visit}>
-      <span><b>{item.company}</b>{time && <time>{nearTime(time)}</time>}</span>
-      <small>{[drafts.has(item.employerKey) && 'შეუნახავი ჩანაწერი', assigned(item) && !owned(item, actor) && `მუშაობს ${item.work?.assignedActorLabel}`, second].filter(Boolean).join(' · ')}</small>
-      {alarm && <small className="cw-row-known is-alarm">{duplicateTitle(item.duplicatePhoneCompanies, actor)}</small>}
+      <b>{item.company}</b>
+      {strong && <span>{strong}</span>}
+      <small>{[assigned(item) && !owned(item, actor) && `მუშაობს ${item.work?.assignedActorLabel}`, leadVacancy(item)].filter(Boolean).join(' · ')}</small>
+      {alarm && <small className="cw-row-alarm">{duplicateTitle(item.duplicatePhoneCompanies, actor)}</small>}
     </CallLink></li>;
   };
-  const group = (title: string, tone: string, items: CallLeadItem[], second: (item: CallLeadItem) => string, time = false) => items.length > 0 && <section className="cw-group"><h2><i className={`cw-tone-${tone}`}>{items.length}</i>{title}</h2><ul>{items.map(item => row(item, second(item), time ? item.work?.followupAt : null))}</ul></section>;
-  const resultOf = (item: CallLeadItem) => item.work?.outcome ? `წინა ზარი: ${outcomeLabel(item.work.outcome)}` : leadReason(item);
+  const heading = (name: GroupName, count: number, extra?: ReactNode) => { const [title, Icon] = groups[name]; return <h2><Icon size={17} aria-hidden="true" />{title}<b>{count}</b>{extra}</h2>; };
+  const group = (name: GroupName, items: CallLeadItem[], why: (item: CallLeadItem) => string, time = false) => items.length > 0 && <section className={`cw-group cw-group--${name}`}>{heading(name, items.length)}<ul>{items.map(item => row(item, why(item), time ? item.work?.followupAt : null))}</ul></section>;
+  const resultOf = (item: CallLeadItem) => item.work?.outcome ? outcomeLabel(item.work.outcome) : leadWhy(item);
   const nav = <nav className="cw-nav" aria-label="ქოლცენტრის გვერდები">
     {([['calls', 'ზარები', Phone], ['base', 'ბაზა', Building2], ['emails', 'წერილები', Mail]] as const).map(([value, label, Icon]) => <CallLink key={value} aria-current={mode === value || (value === 'base' && mode === 'past') ? 'page' : undefined} mode={value} onVisit={visit}><Icon size={20} aria-hidden="true" />{label}</CallLink>)}
     {actor.role === 'admin' && <Link href="/admin/calls" onClick={keepDrafts}><Users size={20} aria-hidden="true" />გუნდი</Link>}
@@ -469,16 +498,16 @@ export function CallsWorkspace({ initialActor, initialMode, initialCompany }: { 
       <label className="cw-search cw-search--bar"><Search size={17} aria-hidden="true" /><span className="cw-sr">კომპანიის ან ნომრის ძებნა</span><input ref={searchRef} type="search" value={queueSearch} onChange={event => { setQueueSearch(event.target.value); setShown(50); }} placeholder="კომპანია ან ნომერი" /></label>
       <div className="cw-queue" aria-busy={loading}>
         {!queue && <p className="cw-bar-note">{loading ? 'სია იტვირთება…' : 'სია ვერ ჩაიტვირთა.'}</p>}
-        {found ? <section className="cw-group"><h2><i className="cw-tone-fresh">{found.length}</i>ნაპოვნია</h2><ul>{found.slice(0, shown).map(item => row(item, resultOf(item)))}</ul>{found.length > shown && <button type="button" className="cw-bar-more" onClick={() => setShown(shown + 50)}>მეტის ჩვენება</button>}{queue && !found.length && <p className="cw-bar-note">აქ ვერ მოიძებნა. ძველი კომპანიები ბაზაშია.</p>}</section> : queue && <>
-          {group('ჩაწერეთ შედეგი', 'fresh', started, leadReason)}
-          {group('გადაურეკეთ', 'plan', due, resultOf, true)}
-          {group('დათანხმდა, გასაკეთებელია', 'won', toSend, item => item.work?.nextStep ?? '')}
-          {group('მნიშვნელოვანი', 'warm', important, leadReason)}
-          <section className="cw-group"><h2><i className="cw-tone-fresh">{fresh.length}</i>ახალი<select aria-label="როდის დაიდო ვაკანსია" value={queueDate} onChange={event => { setQueueDate(event.target.value as CallDateFilter); setShown(50); }}>{CALL_DATE_FILTERS.map(value => <option key={value} value={value}>{queueDateNames[value]}</option>)}</select></h2>
-            <ul>{fresh.slice(0, shown).map(item => row(item, leadReason(item)))}</ul>
+        {found ? <section className="cw-group cw-group--found">{heading('found', found.length)}<ul>{found.slice(0, shown).map(item => row(item, resultOf(item)))}</ul>{found.length > shown && <button type="button" className="cw-bar-more" onClick={() => setShown(shown + 50)}>მეტის ჩვენება</button>}{queue && !found.length && <><p className="cw-bar-note">აქ ვერ მოიძებნა.</p><button type="button" className="cw-bar-more" onClick={() => { const text = queueSearch; clearFilters(); setSearch(text); setQueueSearch(''); visit('past', null); }}>ძველ კომპანიებში ძებნა</button></>}</section> : queue && <>
+          {group('record', started, leadWhy)}
+          {group('callback', due, resultOf, true)}
+          {group('agreed', toSend, item => item.work?.nextStep ?? '')}
+          {group('important', important, leadWhy)}
+          <section className="cw-group cw-group--fresh">{heading('fresh', fresh.length, <select aria-label="როდის დაიდო ვაკანსია" value={queueDate} onChange={event => { setQueueDate(event.target.value as CallDateFilter); setShown(50); }}>{CALL_DATE_FILTERS.map(value => <option key={value} value={value}>{queueDateNames[value]}</option>)}</select>)}
+            <ul>{fresh.slice(0, shown).map(item => row(item, leadWhy(item)))}</ul>
             {fresh.length > shown && <button type="button" className="cw-bar-more" onClick={() => setShown(shown + 50)}>მეტის ჩვენება</button>}
             {!fresh.length && <p className="cw-bar-note">აქ კომპანია არ არის.</p>}</section>
-          {later.length > 0 && <details className="cw-later"><summary>დაგეგმილი ზარები<b>{later.length}</b></summary><ul>{later.map(item => row(item, resultOf(item), item.work?.followupAt))}</ul></details>}
+          {later.length > 0 && <details className="cw-group cw-group--later"><summary><CalendarClock size={17} aria-hidden="true" />დაგეგმილი ზარები<b>{later.length}</b></summary><ul>{later.map(item => row(item, resultOf(item), item.work?.followupAt))}</ul></details>}
         </>}
       </div>
       <div className="cw-exit">
@@ -532,7 +561,8 @@ export function CallsWorkspace({ initialActor, initialMode, initialCompany }: { 
           {pastList?.rows.length ? <ul className="cw-card cw-list" aria-busy={pastLoading}>{pastList.rows.map(item => <li key={item.employerKey}><CallLink mode="past" company={item.employerKey} onVisit={visit}><span><b>{item.company}</b><small>{item.lastTitle}</small></span><span>{item.phones[0] ? showPhone(item.phones[0]) : item.emails[0]}{item.phones[0] && item.emails[0] && <small>{item.emails[0]}</small>}</span><span><small>{item.sourceLabels.join(', ')}</small><small>ბოლო ვაკანსია: {item.lastPosted ? adminDate(item.lastPosted) : '—'}</small></span></CallLink></li>)}</ul> : pastError?.key !== pastKey && <p className="cw-empty">{pastLoading ? 'სია იტვირთება…' : 'ასეთი კომპანია ვერ მოიძებნა.'}</p>}
           <Pagination total={pastList?.total ?? 0} page={page} onPage={setPage} />
         </> : <>
-          {filtered.length ? <ul className="cw-card cw-list">{filtered.slice(safePage * PAGE_SIZE, (safePage + 1) * PAGE_SIZE).map(item => { const mark = leadMark(item); return <li key={item.employerKey}><CallLink mode="base" company={item.employerKey} onVisit={visit}><span><b>{item.company}</b><small>{leadReason(item)}</small><small>{[item.sourceLabels.join(', '), item.activeJobsCount ? `აქტიური ვაკანსია: ${item.activeJobsCount}` : 'აქტიური ვაკანსია აღარ აქვს', item.latestDatePosted && `ბოლოს დადო ${adminDate(item.latestDatePosted)}`].filter(Boolean).join(' · ')}</small></span><span>{item.phones[0] ? showPhone(item.phones[0]) : item.emails[0] ?? 'კონტაქტი არ აქვს'}{item.phones[0] && item.emails[0] && <small>{item.emails[0]}</small>}</span><span><b className={`cw-state cw-tone-${mark.tone}`}>{mark.label}</b><small>{[assigned(item) && item.work?.assignedActorLabel, item.work?.lastCallAt && nearTime(item.work.lastCallAt)].filter(Boolean).join(' · ') || (item.duplicatePhoneCompanies.length ? duplicateTitle(item.duplicatePhoneCompanies, actor) : '')}</small></span></CallLink></li>; })}</ul> : <p className="cw-empty">{loading && !queue ? 'სია იტვირთება…' : 'ასეთი კომპანია ვერ მოიძებნა.'}</p>}
+          {filtered.length ? <ul className="cw-card cw-list">{filtered.slice(safePage * PAGE_SIZE, (safePage + 1) * PAGE_SIZE).map(item => { const mark = leadMark(item); return <li key={item.employerKey}><CallLink mode="base" company={item.employerKey} onVisit={visit}><span><b>{item.company}</b><small>{leadReason(item)}</small><small>{[item.sourceLabels.join(', '), item.activeJobsCount ? `აქტიური ვაკანსია: ${item.activeJobsCount}` : 'აქტიური ვაკანსია აღარ აქვს', item.latestDatePosted && `ბოლოს დადო ${adminDate(item.latestDatePosted)}`].filter(Boolean).join(' · ')}</small></span><span>{item.phones[0] ? showPhone(item.phones[0]) : item.emails[0] ?? 'კონტაქტი არ აქვს'}{item.phones[0] && item.emails[0] && <small>{item.emails[0]}</small>}</span><span><b className={`cw-state cw-tone-${mark.tone}`}><i><mark.icon size={14} aria-hidden="true" /></i>{mark.label}</b><small>{[assigned(item) && item.work?.assignedActorLabel, item.work?.lastCallAt && nearTime(item.work.lastCallAt)].filter(Boolean).join(' · ') || (item.duplicatePhoneCompanies.length ? duplicateTitle(item.duplicatePhoneCompanies, actor) : '')}</small></span></CallLink></li>; })}</ul> : <p className="cw-empty">{loading && !queue ? 'სია იტვირთება…' : 'ასეთი კომპანია ვერ მოიძებნა.'}</p>}
+          {!!search.trim() && past?.key === pastKey && past.data.total > 0 && <p className="cw-also">ძველ კომპანიებშიც მოიძებნა {past.data.total}. <button type="button" className="cw-link" onClick={() => visit('past', null)}>ნახვა</button></p>}
           <Pagination total={filtered.length} page={safePage} onPage={setPage} />
         </>}
       </section>}

@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useRef, useState, useSyncExternalStore, type ReactNode, type SyntheticEvent } from 'react';
 import { useUrlState } from '../url-state';
 import { adminDate, adminTime } from '@/lib/admin-format';
-import { callsHref, entityNames, outcomeLooks } from '@/app/calls/call-format';
+import { callsHref, leadMark, entityNames, outcomeLooks } from '@/app/calls/call-format';
 import {
   emailRowMatchesQuery,
   CALL_OPERATOR_ROLES,
@@ -151,6 +151,7 @@ function LeadRow({ lead, operators, busy, mutate }: { lead: CallLeadItem; operat
   const current = operators.find(operator => operator.id === lead.work?.assignedOperatorId);
   const change = (fields: Record<string, unknown>) => mutate({ action: 'update-lead', employerKey: lead.employerKey, expectedVersion: lead.work?.version ?? 0, ...fields });
   const owner = lead.work?.assignedIsAdmin ? lead.work.assignedActorLabel || 'ადმინი' : (current?.displayName ?? lead.work?.assignedActorLabel) || 'თავისუფალია';
+  const mark = leadMark(lead), MarkIcon = mark.icon;
   const contact = lead.phones.length ? lead.phones.join(' · ') : lead.contactChannel === 'email_only' ? 'ტელეფონი არ აქვს, მხოლოდ ელფოსტა' : 'კონტაქტი არ აქვს';
   const result = [
     lead.work?.outcome ? outcomeName(lead.work.outcome) : 'ჯერ არ დაურეკავთ',
@@ -168,6 +169,7 @@ function LeadRow({ lead, operators, busy, mutate }: { lead: CallLeadItem; operat
         {[lead.priorityLabel, `${tierName(lead.tier)} (${lead.score})`, lead.entityType !== 'company' ? entityNames[lead.entityType] : null, lead.activeJobsCount ? `${lead.activeJobsCount} აქტიური ვაკანსია` : 'ვაკანსია დახურულია'].filter(Boolean).join(' · ')}
       </p>
       <p>{contact}</p>
+      <p className={`ac-state ac-tone-${mark.tone}`}><i><MarkIcon size={14} aria-hidden="true" /></i>{mark.label}</p>
       <p className="ac-muted">{result}</p>
       {lead.duplicatePhoneCompanies.length > 0 && <div className="ac-dup">
         <strong>{lead.duplicatePhoneContacted ? 'ამ კონტაქტზე უკვე დარეკეს' : 'კონტაქტი სხვა კომპანიასაც აქვს'}</strong>

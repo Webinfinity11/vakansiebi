@@ -178,6 +178,19 @@
 .admin-calls .ac-lead-main > p.ac-muted { color: var(--ds-ink-3); font-size: var(--ds-text-xs); }
 .admin-calls .ac-dup { margin-top: var(--ds-space-2); padding: var(--ds-space-2) var(--ds-space-3); border-left: 3px solid var(--ds-line-strong); background: var(--ds-surface-muted); font-size: var(--ds-text-xs); }
 .admin-calls details:not(.ac-more) > summary { width: fit-content; margin-top: var(--ds-space-1); color: var(--ds-accent); font-size: var(--ds-text-xs); font-weight: 600; cursor: pointer; }
+/* The same colours and icons as on the operators' page. */
+.admin-calls .ac-lead-main > p.ac-state { display: flex; align-items: center; gap: 8px; margin: 4px 0; color: var(--tone); font-weight: 700; }
+.admin-calls .ac-state i { display: grid; place-items: center; width: 24px; height: 24px; border-radius: 6px; background: var(--tone); color: #fff; }
+.admin-calls .ac-tone-fresh { --tone: var(--ds-accent); }
+.admin-calls .ac-tone-plan { --tone: #b35c00; }
+.admin-calls .ac-tone-warm { --tone: #6b46c1; }
+.admin-calls .ac-tone-won { --tone: #142a66; }
+.admin-calls .ac-tone-stop { --tone: var(--ds-danger); }
+.admin-calls .ac-tone-off { --tone: #596981; }
+:root[data-theme='dark'] .admin-calls .ac-tone-plan { --tone: #c97a26; }
+:root[data-theme='dark'] .admin-calls .ac-tone-warm { --tone: #a184ea; }
+:root[data-theme='dark'] .admin-calls .ac-tone-won { --tone: #6f8dea; }
+:root[data-theme='dark'] .admin-calls .ac-tone-off { --tone: #8c99b0; }
 .admin-calls .ac-lead-more { display: grid; gap: var(--ds-space-2); margin-top: var(--ds-space-2); color: var(--ds-ink-2); font-size: var(--ds-text-xs); }
 .admin-calls .ac-assign { display: grid; align-content: start; gap: var(--ds-space-1); }
 .admin-calls .ac-assign-line { display: flex; gap: var(--ds-space-2); }
