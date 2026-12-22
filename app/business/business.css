@@ -484,8 +484,8 @@
 .bp-person {
   display: grid;
   align-content: start;
-  gap: 18px;
-  padding: 20px 20px 0 18px;
+  gap: 14px;
+  padding: 18px 20px 0 18px;
 }
 .bp-person-head {
   display: flex;
@@ -500,14 +500,24 @@
   display: block;
   font-size: 16px;
 }
-.bp-write {
+.bp-contact {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.bp-contact > span {
   display: inline-flex;
   align-items: center;
   gap: 7px;
-  padding: 8px 10px;
+  padding: 8px 12px;
   border: 1px solid var(--bz-line);
   border-radius: 9px;
   font-weight: 600;
+}
+.bp-contact > .bp-call {
+  border-color: #2457e6;
+  background: #2457e6;
+  color: #fff;
 }
 .bp-cv {
   display: grid;
@@ -547,10 +557,9 @@
   --plan-ink: var(--bz-title);
   --plan-text: var(--ds-ink);
   --plan-mark: var(--bz-link);
-  --plan-line: var(--bz-line);
   display: flex;
   flex-direction: column;
-  padding: var(--bz-pad);
+  padding: 24px var(--bz-pad);
   border: 1px solid var(--bz-line);
   border-radius: 14px;
   background: var(--bz-card);
@@ -560,7 +569,6 @@
   --plan-ink: #fff;
   --plan-text: #fff;
   --plan-mark: #fff;
-  --plan-line: rgb(255 255 255 / 0.4);
   border-color: var(--bz-blue);
   background: var(--bz-blue);
 }
@@ -579,10 +587,6 @@
   font-size: 14px;
   line-height: 1.5;
 }
-.business-plan-price {
-  padding-bottom: 16px;
-  border-bottom: 1px solid var(--plan-line);
-}
 .business-plan-price strong {
   color: var(--plan-ink);
   font-size: 40px;
@@ -599,10 +603,10 @@
 }
 .business-plan ul {
   display: grid;
-  gap: 14px;
+  gap: 10px;
 }
 .business-main .business-plan ul {
-  margin: 20px 0 24px;
+  margin: 14px 0 20px;
 }
 .business-plan li {
   position: relative;
@@ -663,22 +667,31 @@
   line-height: 1.75;
 }
 
-/* The tall cards set their lines as even rows, so the list fills the card. */
+/* The two small packages keep name and price on one row: stacked, they are then as
+   tall as SUPER VIP needs to be, and no card is stretched. */
+.business-plan:is([data-tier='standard'], [data-tier='basic']) {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  grid-template-rows: auto 1fr auto;
+  align-items: baseline;
+  column-gap: 16px;
+}
+.business-plan:is([data-tier='standard'], [data-tier='basic']) > :is(ul, a) {
+  grid-column: 1 / -1;
+}
+.business-plan:is([data-tier='standard'], [data-tier='basic']) strong {
+  font-size: 32px;
+}
+
 @media (min-width: 1001px) {
-  .business-main .business-plan:is([data-tier='vip'], [data-tier='premium']) ul {
-    flex: 1;
-    grid-auto-rows: 1fr;
-    gap: 0;
-    margin-top: 0;
-  }
   .business-plan:is([data-tier='vip'], [data-tier='premium']) li {
-    display: flex;
-    align-items: center;
-    border-bottom: 1px solid color-mix(in srgb, var(--plan-line) 60%, transparent);
     font-size: 16px;
   }
-  .business-plan:is([data-tier='vip'], [data-tier='premium']) li::before {
-    top: calc(50% - 3px);
+  .business-plan[data-tier='premium'] ul {
+    gap: 14px;
+  }
+  .business-plan[data-tier='vip'] ul {
+    gap: 22px;
   }
 }
 

@@ -4,8 +4,10 @@ import {
   Building2,
   Database,
   FileText,
+  Mail,
   MapPin,
   MessageSquareText,
+  Phone,
   Plus,
   Upload,
   Users,
@@ -132,9 +134,15 @@ export function WorkspaceArt() {
                   <UiText>ბარისტა</UiText>
                 </small>
               </span>
-              <span className="bp-write">
-                <MessageSquareText size={16} />
-                <UiText>მიწერა</UiText>
+            </div>
+            <div className="bp-contact">
+              <span className="bp-call">
+                <Phone size={16} />
+                <UiText>დარეკვა</UiText>
+              </span>
+              <span>
+                <Mail size={16} />
+                <UiText>მეილი</UiText>
               </span>
             </div>
             <div className="bp-cv">

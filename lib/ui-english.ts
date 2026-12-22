@@ -1020,18 +1020,18 @@ export const englishUi: Readonly<Record<string, string>> = {
     'Candidates in one list',
   'JOBX-ის რეზიუმეები თავად ჩნდება, დანარჩენს თქვენ ტვირთავთ.':
     'JOBX CVs appear on their own; you upload the rest.',
-  'პასუხობთ მზა ტექსტით':
-    'Reply with a ready-made text',
-  'ირჩევთ კანდიდატს, იბარებთ გასაუბრებაზე და იმავე გვერდიდან სწერთ.':
-    'Pick a candidate, invite them to an interview and write to them from the same page.',
+  'ურეკავთ ან მეილს სწერთ':
+    'Call or email them',
+  'კანდიდატის ტელეფონი და ელფოსტა CV-სთან ერთად ჩანს. მეილისთვის მზა ტექსტიც გაქვთ.':
+    'The candidate’s phone and email are shown with the CV. There is a ready-made text for emails.',
   'ვაკანსიები, კანდიდატები და მათი CV-ები ერთ ადგილას. ანგარიში უფასოა.':
     'Your jobs, candidates and their CVs in one place. The account is free.',
   'თქვენი ვაკანსია':
     'Your job',
   'CV-ის ატვირთვა':
     'Upload a CV',
-  'მიწერა':
-    'Message',
+  'მეილი':
+    'Email',
   'სამუშაო გამოცდილება':
     'Work experience',
   'გიორგი მაისურაძე':
