@@ -13,7 +13,13 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
+  # A failed test, type error, build or page stops the release: the site keeps its current version.
+  checks:
+    if: github.ref == 'refs/heads/main'
+    uses: ./.github/workflows/checks.yml
+
   deploy:
+    needs: checks
     if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     timeout-minutes: 15
@@ -21,8 +27,21 @@ jobs:
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
         with:
           persist-credentials: false
+      - name: Stop if the production database lacks a migration this code needs
+        env:
+          DATABASE_URL: ${{ secrets.SCRAPER_DATABASE_URL }}
+          PGSSLROOTCERT: system
+        run: |
+          command -v psql >/dev/null || sudo apt-get install -y -q postgresql-client >/dev/null
+          psql "$DATABASE_URL" -Atc 'SELECT name FROM schema_migrations' | LC_ALL=C sort > applied.txt
+          test -s applied.txt
+          missing=$(ls db/migrations | grep '\.sql$' | LC_ALL=C sort | LC_ALL=C comm -23 - applied.txt)
+          if [ -n "$missing" ]; then echo "::error::Run npm run db:migrate on production first. Missing: $missing"; exit 1; fi
       - name: Deploy changed code and verify production
         env:
           GITHUB_TOKEN: ${{ github.token }}
           VERCEL_DEPLOY_HOOK: ${{ secrets.VERCEL_DEPLOY_HOOK }}
+          TESTED_SHA: ${{ github.sha }}
         run: node scripts/scheduled-deploy.mjs
+      - name: Open the main pages of the live site
+        run: node scripts/smoke.mjs https://jobx.ge

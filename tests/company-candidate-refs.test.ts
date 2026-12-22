@@ -11,7 +11,7 @@ test('add reference: both base sources, ownership, roles, idempotence and privat
   const company={id:randomUUID(),companyKey:key,name:'Refs QA',username:key,email:key+'@example.com',mustChangePassword:false,role:'owner' as const,approvalStatus:'approved' as const,emailVerified:true,representativeName:'QA'};
   const job=randomUUID(),foreign=randomUUID(),resume=randomUUID(),swipe=randomUUID();
   try {
-    await db().query('INSERT INTO company_profiles(company_key,name) VALUES($1,$2)',[key,'Refs QA']);
+    await db().query('INSERT INTO company_profiles(company_key,name,cv_base_enabled) VALUES($1,$2,true)',[key,'Refs QA']);
     for(const id of [job,foreign]) await db().query("INSERT INTO jobs(id,draft,published,status,fingerprint,published_at) VALUES($1::uuid,$2,$2,'published',$1::text,now())",[id,JSON.stringify({title:'QA vacancy'})]);
     await db().query('INSERT INTO company_job_ownership(company_key,job_id) VALUES($1,$2)',[key,job]);
     await db().query('INSERT INTO resumes(id,delete_token_hash,cv) VALUES($1,$2,$3)',[resume,'a'.repeat(64),JSON.stringify({fullName:'ნინო ტესტიძე',email:key+'@example.com'})]);

@@ -19,6 +19,12 @@ Environment-only changes require an explicit Vercel redeploy. Keep the
 project-specific deploy hook in GitHub Secrets.
 Scraper/database updates are independent and do not require website builds.
 
+`checks.yml` runs before every release: all tests on throwaway databases, types,
+the build and the main pages of the built site. Any failure keeps the current
+version live. A migration missing from the production database also stops the
+release, so apply it first. After the release `scripts/smoke.mjs` opens the live
+pages. To try a change without releasing it, open a pull request.
+
 ## Typography and natural text flow
 
 User preference: do not squeeze text or force a heading into an artificially

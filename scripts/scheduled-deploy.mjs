@@ -42,6 +42,11 @@ export async function run({ fetchImpl = fetch, sleep = (ms) => new Promise((reso
   // Read live main, not the possibly stale SHA attached to a queued workflow run.
   const target = (await github('git/ref/heads/main')).object.sha;
   if (!shaPattern.test(target)) throw new Error('Invalid main revision.');
+  // Only the revision that passed the checks goes live; a newer push has its own run.
+  if (process.env.TESTED_SHA && process.env.TESTED_SHA !== target) {
+    report(`Skipped: main moved to ${target} after ${process.env.TESTED_SHA} was tested. The newer run deploys it.`);
+    return;
+  }
   const current = await health();
   const comparison = current !== target && shaPattern.test(current ?? '')
     ? await github(`compare/${current}...${target}`) : undefined;

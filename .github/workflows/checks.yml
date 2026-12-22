@@ -1,0 +1,89 @@
+name: Checks
+
+# Runs on every pull request, and before every production release (deploy.yml calls it).
+on:
+  pull_request:
+  workflow_call:
+
+permissions:
+  contents: read
+
+env:
+  PGUSER: postgres
+  # Test-only value: these jobs never see a production secret or database.
+  SESSION_SECRET: checks-only-secret-0123456789abcdef0123456789
+
+jobs:
+  tests:
+    name: Tests (${{ matrix.name }})
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { name: unit, database: jobx_company_local, files: 'ls tests/*.test.ts', args: '' }
+          - { name: company, database: jobx_company_local, flag: RUN_COMPANY_DB_TESTS, files: 'grep -lE "RUN_(COMPANY|SEO)_DB_TESTS" tests/*.test.ts', args: '--test-concurrency=1' }
+          - { name: call center, database: jobx_calls_local, flag: RUN_CALL_CENTER_DB_TESTS, files: 'grep -l RUN_CALL_CENTER_DB_TESTS tests/*.test.ts', args: '--test-concurrency=1' }
+          - { name: database 1, database: ertad_test, flag: RUN_DB_TESTS, files: 'grep -l RUN_DB_TESTS tests/*.test.ts', args: '--test-concurrency=1 --test-shard=1/4' }
+          - { name: database 2, database: ertad_test, flag: RUN_DB_TESTS, files: 'grep -l RUN_DB_TESTS tests/*.test.ts', args: '--test-concurrency=1 --test-shard=2/4' }
+          - { name: database 3, database: ertad_test, flag: RUN_DB_TESTS, files: 'grep -l RUN_DB_TESTS tests/*.test.ts', args: '--test-concurrency=1 --test-shard=3/4' }
+          - { name: database 4, database: ertad_test, flag: RUN_DB_TESTS, files: 'grep -l RUN_DB_TESTS tests/*.test.ts', args: '--test-concurrency=1 --test-shard=4/4' }
+    services:
+      postgres: &postgres
+        image: postgres:18 # as in production
+        env:
+          POSTGRES_HOST_AUTH_METHOD: trust
+          POSTGRES_DB: ${{ matrix.database || 'jobx_company_local' }}
+        ports: ['5432:5432']
+        options: --health-cmd pg_isready --health-interval 2s --health-timeout 3s --health-retries 20
+    env:
+      DATABASE_URL: postgresql://localhost:5432/${{ matrix.database }}
+    steps:
+      - &checkout
+        uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+      - &node
+        uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: '22'
+          cache: npm
+      - &install
+        run: npm ci --no-audit --no-fund
+      - run: npm run db:migrate
+      - name: Run the tests
+        env:
+          FLAG: ${{ matrix.flag }}
+          FILES: ${{ matrix.files }}
+          ARGS: ${{ matrix.args }}
+        run: |
+          if [ -n "$FLAG" ]; then export "$FLAG=1"; fi
+          if [ "$FLAG" = RUN_COMPANY_DB_TESTS ]; then export RUN_SEO_DB_TESTS=1; fi
+          files=$(bash -c "$FILES")
+          test -n "$files"
+          npx tsx --test --test-reporter=dot --test-reporter-destination=stdout --test-reporter=spec --test-reporter-destination=result.txt $ARGS $files || { sed -n '/failing tests:/,$p' result.txt; exit 1; }
+          tail -n 9 result.txt
+
+  build:
+    name: Types, build and pages
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    services:
+      postgres: *postgres
+    env:
+      DATABASE_URL: postgresql://localhost:5432/jobx_company_local
+      APP_URL: http://127.0.0.1:3000
+      NEXT_TELEMETRY_DISABLED: '1'
+    steps:
+      - *checkout
+      - *node
+      - *install
+      - run: npm run typecheck
+      - run: npm run db:migrate
+      - run: npm run build
+      - name: Open the main pages of the built site
+        run: |
+          npx next start --hostname 127.0.0.1 --port 3000 > server.log 2>&1 &
+          for i in $(seq 60); do curl -sf -o /dev/null http://127.0.0.1:3000/robots.txt && break; sleep 1; done
+          node scripts/smoke.mjs http://127.0.0.1:3000 || { tail -n 60 server.log; exit 1; }

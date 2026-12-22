@@ -41,6 +41,7 @@ void test(
           fullName: 'ნინო ტესტი',
           phone: '555 12 34 56',
           email: 'nino@example.com',
+          summary: 'გამყიდველ-კონსულტანტად სამი წლის გამოცდილება',
         },
       });
       await recordResumeContact({ ...resume, job: ours, kind: 'cv' });

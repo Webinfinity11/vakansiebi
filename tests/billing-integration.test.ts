@@ -42,7 +42,7 @@ void test(
       requestId: randomUUID(),
       placement: 'premium',
       title: key,
-      company: key,
+      company: key + ' LLC',
       category: 'ტექნოლოგიები',
       city: 'თბილისი',
       mode: 'ადგილზე',

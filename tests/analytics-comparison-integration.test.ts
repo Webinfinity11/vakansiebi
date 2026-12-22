@@ -100,7 +100,9 @@ void test(
     assert.equal(report.to, '2026-10-25T00:00');
     assert.equal(report.previousFrom, '2026-10-12T00:00');
     assert.equal(report.previousTo, '2026-10-18T00:00');
+    const none = { apply: 0, call: 0, cv: 0, email: 0, resumeStored: 0, save: 0 };
     assert.deepEqual(report.current, {
+      ...none,
       search: 3,
       view: 1,
       outbound: 0,
@@ -108,6 +110,7 @@ void test(
       receivedPosts: 1,
     });
     assert.deepEqual(report.previous, {
+      ...none,
       search: 2,
       view: 0,
       outbound: 1,
