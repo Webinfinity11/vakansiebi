@@ -11,6 +11,11 @@ void test('a removal walk needs nearly the whole listing before calling anything
   assert.equal(sweepComplete(1935, 2286, null), false);
   assert.equal(sweepComplete(5512, null, 5600), true);
   assert.equal(sweepComplete(3000, null, 5600), false);
+  // jobs.ge: every announced page answered; the board shrank 11% for the holidays.
+  assert.equal(sweepComplete(3988, null, 4453, { pages: 14, perPage: 310 }), true);
+  // Pages came back short, or the board seemingly lost more than a quarter.
+  assert.equal(sweepComplete(2000, null, 4453, { pages: 14, perPage: 310 }), false);
+  assert.equal(sweepComplete(3200, null, 4453, { pages: 11, perPage: 310 }), false);
   assert.equal(sweepComplete(0, null, null), false);
 });
 

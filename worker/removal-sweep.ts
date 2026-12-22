@@ -35,18 +35,30 @@ export function isSweepSource(source: SourceId): source is SweepSource {
 
 /**
  * Whether a walk saw enough of the board to call anything missing: within 5% of the count
- * the board reports, or, for jobs.ge which reports none, within 10% of the previous walk.
+ * the board reports. jobs.ge reports none; there every page the pager announced must have
+ * answered full, and the board may not have shrunk by more than a quarter since the last
+ * complete walk. (Comparing within 10% of that walk alone stopped every removal from
+ * 2026-12-17: the walk paused while jobs.ge blocked us and the board shrank 11% for the
+ * holidays meanwhile.) Without a page layout the 10% rule still applies.
  */
 export function sweepComplete(
   seen: number,
   reported: number | null,
   previous: number | null,
+  layout?: { pages: number; perPage: number },
 ) {
   if (seen === 0) return false;
   if (reported) return seen >= reported * 0.95;
+  if (layout && layout.pages > 1) {
+    if (seen < (layout.pages - 1) * layout.perPage * 0.95) return false;
+    return !previous || seen >= previous * 0.75;
+  }
   if (previous) return seen >= previous * 0.9;
   return true;
 }
+
+/** Above this share of live records absent at once, a walk is not believed. */
+export const MAX_ABSENT_SHARE = 0.25;
 
 async function walk(source: SweepSource) {
   const ids = new Set<string>();
@@ -58,6 +70,7 @@ async function walk(source: SweepSource) {
     throw Error('Removal listing page count unavailable or exceeds walk limit');
   const pages = info.totalPages;
   const guard = new DiscoveryPageGuard();
+  let perPage = 0;
   for (let page = 1; page <= pages; page++) {
     const url = sweepListingUrl(source, page);
     const html = page === 1 ? first : await sourceFetch(source, url);
@@ -65,9 +78,10 @@ async function walk(source: SweepSource) {
     const accepted = guard.accept(links);
     if (accepted !== 'accepted')
       throw Error(`Removal listing returned ${accepted} page ${page}`);
+    if (page === 1) perPage = new Set(links.map((l) => l.externalId)).size;
     for (const link of links) ids.add(link.externalId);
   }
-  return { ids, reported: info.reportedTotal };
+  return { ids, reported: info.reportedTotal, layout: { pages, perPage } };
 }
 
 /** Runs at most once per SWEEP_HOURS per source; returns null when not due. */
@@ -101,10 +115,35 @@ export async function sweepRemovals(source: SourceId) {
   }
   const seen = listed.ids.size;
   if (
-    !sweepComplete(seen, listed.reported, config?.removal_sweep_count ?? null)
+    !sweepComplete(
+      seen,
+      listed.reported,
+      config?.removal_sweep_count ?? null,
+      listed.layout,
+    )
   )
     return { complete: false, seen, missing: 0, removed: 0 };
   const ids = [...listed.ids];
+  // A walk that leaves a large share of what we publish unlisted is more likely broken
+  // than a board that deleted it all overnight: change nothing and say so.
+  const live = (
+    await db().query<{ total: number; absent: number }>(
+      `SELECT count(*)::int total,
+          count(*) FILTER (WHERE NOT (si.external_id=ANY($2::text[])))::int absent
+        FROM source_items si JOIN jobs j ON j.id=si.job_id
+        WHERE si.source_id=$1 AND j.status IN ('published','pending') AND si.error IS NULL`,
+      [source, ids],
+    )
+  ).rows[0];
+  // A share means little for a handful of records.
+  if (live.total >= 50 && live.absent > live.total * MAX_ABSENT_SHARE)
+    return {
+      complete: false,
+      seen,
+      missing: 0,
+      removed: 0,
+      error: `${live.absent} of ${live.total} live vacancies unlisted; walk not believed`,
+    };
   // Listed again: whatever was noticed missing before was a reshuffle.
   await db().query(
     `UPDATE source_items SET missing_since=NULL
