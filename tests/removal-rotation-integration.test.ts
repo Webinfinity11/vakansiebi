@@ -79,7 +79,7 @@ void test('weekly pass: an explicit gone answer twice a day apart removes; alive
       assert.ok(rows[jobs[0]].listing_hints.removalPresentAt);
       assert.ok(rows[jobs[1]].missing_since && rows[jobs[1]].listing_hints.removalMissingAt);
       assert.equal(rows[jobs[2]].missing_since, null, 'an inconclusive answer records nothing');
-      assert.ok(Object.values(rows).every(r => r.status === 'published'));
+      assert.ok((await state()).every(r => r.status === 'published'));
 
       // The same day: nothing to confirm yet, the alive record is not asked again.
       assert.equal((await checkRemovals('awork', ROTATION_CONFIRMATIONS, deadline())).attempted, 0);
