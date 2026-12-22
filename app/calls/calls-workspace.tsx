@@ -1,11 +1,11 @@
 'use client';
 
 import Link from 'next/link';
-import { useCallback, useEffect, useRef, useState, useSyncExternalStore, type ReactNode } from 'react';
-import { ArrowRight, Building2, ChevronDown, Mail, Phone, Search, SlidersHorizontal, Users } from 'lucide-react';
+import { useCallback, useEffect, useRef, useState, useSyncExternalStore, type AnchorHTMLAttributes, type MouseEvent, type ReactNode } from 'react';
+import { ArrowRight, Building2, ChevronDown, LogOut, Mail, Phone, RefreshCw, Search, SlidersHorizontal, Users } from 'lucide-react';
 import { adminDate, adminTime } from '@/lib/admin-format';
 import { emailRowMatchesQuery, callFirst, CALL_DATE_FILTERS, CALL_EMAIL_SEGMENTS, CLOSED_OUTCOMES, isFollowupOverdue, isLeadNewCallable, isLeadWorkPending, leadMatchesDateFilter, leadMatchesPreset, leadMatchesTier, normalizePhoneKey, type AdminCallEmailsResponse, type CallActor, type CallDateFilter, type CallEmailSegment, type CallLeadEntityType, type CallLeadItem, type CallQueuePreset, type CallQueueResponse, type PastEmployersResponse } from '@/lib/call-center';
-import { assigned, duplicateAlarm, duplicateTitle, entityNames, leadMark, leadReason, nearTime, outcomeLabel, owned, showPhone } from './call-format';
+import { assigned, callsHref, callsMode, duplicateAlarm, duplicateTitle, entityNames, leadMark, leadReason, nearTime, outcomeLabel, owned, showPhone, type CallsMode as Mode } from './call-format';
 import { draftFrom, LeadPanel, type Draft } from './lead-panel';
 import { callRequest, CallsPasswordForm, errorText, logoutCalls } from './calls-login';
 
@@ -37,13 +37,21 @@ function subscribeNarrow(onChange: () => void) {
   media.addEventListener('change', onChange);
   return () => media.removeEventListener('change', onChange);
 }
-type Mode = 'calls' | 'base' | 'past' | 'emails';
 
-export function CallsWorkspace({ initialActor }: { initialActor: CallActor }) {
+type Visit = (mode: Mode, company: string | null) => void;
+/** A plain click stays on the page; a new tab or window is left to the browser. */
+function CallLink({ mode, company = null, onVisit, children, ...rest }: { mode: Mode; company?: string | null; onVisit: Visit } & AnchorHTMLAttributes<HTMLAnchorElement>) {
+  return <a {...rest} href={callsHref(mode, company)} onClick={(event: MouseEvent<HTMLAnchorElement>) => {
+    if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+    event.preventDefault(); onVisit(mode, company);
+  }}>{children}</a>;
+}
+
+export function CallsWorkspace({ initialActor, initialMode, initialCompany }: { initialActor: CallActor; initialMode: Mode; initialCompany: string | null }) {
   const [queue, setQueue] = useState<CallQueueResponse | null>(null);
-  const [selected, setSelected] = useState<string | null>(null);
+  const [selected, setSelected] = useState<string | null>(initialCompany);
   const [drafts, setDrafts] = useState<Map<string, Draft>>(new Map());
-  const [mode, setMode] = useState<Mode>('calls');
+  const [mode, setMode] = useState<Mode>(initialMode);
   // The sidebar queue has its own search and day filter, so the base filters never hide calls.
   const [queueSearch, setQueueSearch] = useState('');
   const [queueDate, setQueueDate] = useState<CallDateFilter>('all');
@@ -89,6 +97,8 @@ export function CallsWorkspace({ initialActor }: { initialActor: CallActor }) {
   const mutationLock = useRef(false), refreshLock = useRef(false);
   // The refresh may clear the error it caused itself, never a save or conflict message.
   const loadError = useRef('');
+  const selectedRef = useRef(initialCompany);
+  const openedFromList = useRef(false), listScroll = useRef<{ main: number; page: number } | null>(null);
   const generation = useRef(0);
   const searchRef = useRef<HTMLInputElement>(null), mainRef = useRef<HTMLElement>(null), accountRef = useRef<HTMLDetailsElement>(null);
   const narrow = useSyncExternalStore(subscribeNarrow, () => window.matchMedia('(max-width: 900px)').matches, () => false);
@@ -113,9 +123,16 @@ export function CallsWorkspace({ initialActor }: { initialActor: CallActor }) {
   const safeEmailPage = Math.min(emailPage, Math.max(0, Math.ceil(emailRows.length / PAGE_SIZE) - 1));
   const hasFilters = !!search.trim() || (mode === 'past' ? pastChannel !== 'all' || !!pastSource : dateFilter !== 'all' || source !== 'all' || entityType !== 'all' || heat !== 'all' || (mode === 'base' && (owner !== 'all' || channel !== 'all')));
   function clearFilters() { setSearch(''); setDateFilter('all'); setSource('all'); setEntityType('all'); setHeat('all'); setOwner('all'); setChannel('all'); setPastSource(''); }
-  useEffect(() => { mainRef.current?.scrollTo({ top: 0 }); if (window.matchMedia('(max-width: 900px)').matches) window.scrollTo({ top: 0 }); }, [selected, filterKey, page, emailPage]);
   useEffect(() => {
-    const close = (event: MouseEvent) => { if (accountRef.current && !accountRef.current.contains(event.target as Node)) accountRef.current.open = false; };
+    selectedRef.current = selected;
+    // Back in the list, the operator is where they left it.
+    const place = selected ? null : listScroll.current;
+    if (!selected) listScroll.current = null;
+    mainRef.current?.scrollTo({ top: place?.main ?? 0 });
+    if (window.matchMedia('(max-width: 900px)').matches) window.scrollTo({ top: place?.page ?? 0 });
+  }, [selected, filterKey, page, emailPage]);
+  useEffect(() => {
+    const close = (event: globalThis.MouseEvent) => { if (accountRef.current && !accountRef.current.contains(event.target as Node)) accountRef.current.open = false; };
     document.addEventListener('click', close);
     return () => document.removeEventListener('click', close);
   }, []);
@@ -129,7 +146,9 @@ export function CallsWorkspace({ initialActor }: { initialActor: CallActor }) {
       if (generation.current === revision) {
         setQueue(old => {
           const previous = new Map(old?.leads.map(item => [item.employerKey, item]));
-          return { ...data, leads: data.leads.map(item => {
+          // An open past company is not in the queue; dropping it would close the form being filled in.
+          const open = data.leads.some(item => item.employerKey === selectedRef.current) ? undefined : previous.get(selectedRef.current ?? '');
+          return { ...data, leads: [...data.leads, ...(open ? [open] : [])].map(item => {
             const cached = previous.get(item.employerKey);
             return cached?.vacanciesLoaded === true && cached.totalJobsCount === item.totalJobsCount && cached.activeJobsCount === item.activeJobsCount && cached.latestPublishedAt === item.latestPublishedAt
               ? { ...item, vacancies: cached.vacancies, vacanciesLoaded: true } : item;
@@ -240,15 +259,39 @@ export function CallsWorkspace({ initialActor }: { initialActor: CallActor }) {
     void callRequest<{ lead: CallLeadItem }>('/api/calls/leads', { action: 'release', employerKey: key, expectedVersion: item.work.version })
       .then(result => replaceLead(result.lead)).catch(() => undefined);
   }
-  function openLead(key: string) { if (key !== selected) giveBack(selected); setSelectionRevision(value => value + 1); setSelected(key); setNotice(''); setError(''); }
-  function openFromQueue(key: string) { setMode('calls'); openLead(key); }
-  function close() { giveBack(selected); setSelected(null); }
-  function go(next: Mode) { setMode(next); close(); setNotice(''); }
+  /* The address names the page and the open company: the browser's Back returns to the list,
+     a refresh keeps the company and a link can be sent or opened in a new tab. */
+  function show(next: Mode, key: string | null) {
+    if (key !== selected) giveBack(selected);
+    if (!selected && key) listScroll.current = { main: mainRef.current?.scrollTop ?? 0, page: window.scrollY };
+    if (!key && next !== mode) listScroll.current = null;
+    setMode(next); setSelected(key); setSelectionRevision(value => value + 1); setNotice(''); setError('');
+  }
+  function visit(next: Mode, key: string | null) {
+    const address = callsHref(next, key);
+    if (address !== window.location.pathname + window.location.search) {
+      openedFromList.current = !selected && !!key && next === mode;
+      window.history.pushState(null, '', address);
+    }
+    show(next, key);
+  }
+  function close() { if (openedFromList.current) { openedFromList.current = false; window.history.back(); } else visit(mode, null); }
+  useEffect(() => {
+    const onPop = () => {
+      if (window.location.pathname !== '/calls') return;
+      openedFromList.current = false;
+      const params = new URLSearchParams(window.location.search);
+      show(callsMode(params.get('view')), params.get('company') || null);
+    };
+    window.addEventListener('popstate', onPop);
+    return () => window.removeEventListener('popstate', onPop);
+  });
+  const loaded = !!queue;
   const needsDetail = !!selected && (!lead || lead.vacanciesLoaded === false);
   // A failed vacancy list says so in its own box, with a retry, instead of loading forever.
   const [detailFailed, setDetailFailed] = useState<string | null>(null);
   useEffect(() => {
-    if (!selected || !needsDetail || busy) return;
+    if (!selected || !loaded || !needsDetail || busy) return;
     const controller = new AbortController();
     const revision = generation.current;
     fetch(`/api/calls/leads?key=${encodeURIComponent(selected)}`, { signal: controller.signal, cache: 'no-store' })
@@ -259,7 +302,7 @@ export function CallsWorkspace({ initialActor }: { initialActor: CallActor }) {
         if (!controller.signal.aborted && generation.current === revision) { replaceLead(data.lead); setDetailFailed(null); }
       }).catch(() => { if (!controller.signal.aborted) setDetailFailed(selected); });
     return () => controller.abort();
-  }, [selected, needsDetail, selectionRevision, busy, lead?.totalJobsCount, lead?.activeJobsCount, lead?.latestPublishedAt, lead?.work?.version]);
+  }, [selected, loaded, needsDetail, selectionRevision, busy, lead?.totalJobsCount, lead?.activeJobsCount, lead?.latestPublishedAt, lead?.work?.version]);
   async function claimNext() {
     if (mutationLock.current) return;
     mutationLock.current = true; generation.current++; setBusy(true); setError(''); setNotice('');
@@ -267,14 +310,14 @@ export function CallsWorkspace({ initialActor }: { initialActor: CallActor }) {
       const result = await callRequest<{ lead: CallLeadItem | null }>('/api/calls/leads', { action: 'claim-next', dateFilter: queueDate, phoneOnly: true, skip: [...skipped.current].slice(-200) });
       if (!result.lead) {
         // The round is over: the last one goes back, and skipped ones may be offered again.
-        giveBack(selected); skipped.current.clear(); seenDue.current.clear(); setSelected(null); setNotice(queueDate === 'all' ? 'ახალი კომპანიები დასრულდა.' : 'ამ დღის ახალი კომპანიები დასრულდა.'); return; }
-      const next = result.lead, previous = selected;
+        visit(mode, null); skipped.current.clear(); seenDue.current.clear(); setNotice(queueDate === 'all' ? 'ახალი კომპანიები დასრულდა.' : 'ამ დღის ახალი კომპანიები დასრულდა.'); return; }
+      const next = result.lead;
       replaceLead(next);
       untouched.current.add(next.employerKey);
       setDrafts(old => old.has(next.employerKey) ? new Map(old).set(next.employerKey, { ...old.get(next.employerKey)!, version: next.work?.version ?? 0 }) : old);
-      setMode('calls'); setQueueSearch(''); setSelectionRevision(value => value + 1); setSelected(next.employerKey);
-      // Given back only after the new one is taken, so it is not handed out again at once.
-      if (previous !== next.employerKey) giveBack(previous);
+      setQueueSearch('');
+      // The previous one is given back only now, so it is not handed out again at once.
+      visit('calls', next.employerKey);
     } catch (error) {
       if ((error as { status?: number }).status === 401) { window.location.reload(); return; }
       setError(errorText(error));
@@ -285,7 +328,7 @@ export function CallsWorkspace({ initialActor }: { initialActor: CallActor }) {
     // A skipped due call stays in the list on the left; next company offers it again only when the new ones run out.
     if (selected) seenDue.current.add(selected);
     const next = due.find(item => !seenDue.current.has(item.employerKey));
-    if (next) { seenDue.current.add(next.employerKey); openFromQueue(next.employerKey); }
+    if (next) { seenDue.current.add(next.employerKey); visit('calls', next.employerKey); }
     else await claimNext();
   }
   async function mutate(action: 'claim' | 'release' | 'save', options: { force?: boolean; draft?: Draft; done?: string } = {}): Promise<boolean> {
@@ -339,6 +382,13 @@ export function CallsWorkspace({ initialActor }: { initialActor: CallActor }) {
     try { await navigator.clipboard.writeText(text); setNotice(done); }
     catch { setError('კოპირება ვერ მოხერხდა. მონიშნეთ და ხელით დააკოპირეთ.'); }
   }
+  function reload() { setEmailRevision(value => value + 1); void refresh(); }
+  const mayLeave = () => !drafts.size || window.confirm('შეუნახავი ჩანაწერი გაქვთ. გასვლისას დაიკარგება. მაინც გახვიდეთ?');
+  function keepDrafts(event: MouseEvent) { if (!mayLeave()) event.preventDefault(); }
+  function leave() {
+    if (!mayLeave()) return;
+    void logoutCalls(actor).catch(error => setError(errorText(error)));
+  }
   const queueRows = found ? found.slice(0, shown) : [...started, ...due, ...toSend, ...fresh.slice(0, shown)];
   useEffect(() => {
     const onKey = (event: KeyboardEvent) => {
@@ -349,8 +399,9 @@ export function CallsWorkspace({ initialActor }: { initialActor: CallActor }) {
         event.preventDefault();
         const index = queueRows.findIndex(item => item.employerKey === selected);
         const item = queueRows[Math.max(0, Math.min(queueRows.length - 1, index + (event.key === 'j' ? 1 : -1)))];
-        if (item) openLead(item.employerKey);
+        if (item) visit('calls', item.employerKey);
       }
+      if (event.key === 'Escape' && selected) close();
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
@@ -359,17 +410,17 @@ export function CallsWorkspace({ initialActor }: { initialActor: CallActor }) {
   const row = (item: CallLeadItem, second: string, time?: string | null) => {
     // Only a real warning gets a line here; the rest of what is known shows when the company opens.
     const alarm = item.duplicatePhoneCompanies.some(other => duplicateAlarm(other, actor));
-    return <li key={item.employerKey}><button type="button" className="cw-row" aria-pressed={mode === 'calls' && selected === item.employerKey} onClick={() => openFromQueue(item.employerKey)}>
+    return <li key={item.employerKey}><CallLink className="cw-row" aria-current={mode === 'calls' && selected === item.employerKey ? 'true' : undefined} mode="calls" company={item.employerKey} onVisit={visit}>
       <span><b>{item.company}</b>{time && <time>{nearTime(time)}</time>}</span>
       <small>{[drafts.has(item.employerKey) && 'შეუნახავი ჩანაწერი', assigned(item) && !owned(item, actor) && `მუშაობს ${item.work?.assignedActorLabel}`, second].filter(Boolean).join(' · ')}</small>
       {alarm && <small className="cw-row-known is-alarm">{duplicateTitle(item.duplicatePhoneCompanies, actor)}</small>}
-    </button></li>;
+    </CallLink></li>;
   };
   const group = (title: string, tone: string, items: CallLeadItem[], second: (item: CallLeadItem) => string, time = false) => items.length > 0 && <section className="cw-group"><h2><i className={`cw-tone-${tone}`}>{items.length}</i>{title}</h2><ul>{items.map(item => row(item, second(item), time ? item.work?.followupAt : null))}</ul></section>;
   const resultOf = (item: CallLeadItem) => item.work?.outcome ? `წინა ზარი: ${outcomeLabel(item.work.outcome)}` : leadReason(item);
   const nav = <nav className="cw-nav" aria-label="ქოლცენტრის გვერდები">
-    {([['calls', 'ზარები', Phone], ['base', 'ბაზა', Building2], ['emails', 'წერილები', Mail]] as const).map(([value, label, Icon]) => <button type="button" key={value} aria-current={mode === value || (value === 'base' && mode === 'past') ? 'page' : undefined} onClick={() => go(value)}><Icon size={20} aria-hidden="true" />{label}</button>)}
-    {actor.role === 'admin' && <Link href="/admin/calls"><Users size={20} aria-hidden="true" />გუნდი</Link>}
+    {([['calls', 'ზარები', Phone], ['base', 'ბაზა', Building2], ['emails', 'წერილები', Mail]] as const).map(([value, label, Icon]) => <CallLink key={value} aria-current={mode === value || (value === 'base' && mode === 'past') ? 'page' : undefined} mode={value} onVisit={visit}><Icon size={20} aria-hidden="true" />{label}</CallLink>)}
+    {actor.role === 'admin' && <Link href="/admin/calls" onClick={keepDrafts}><Users size={20} aria-hidden="true" />გუნდი</Link>}
   </nav>;
   const select = (label: string, value: string, onChange: (value: string) => void, options: [string, string][]) => <label className="cw-select"><span>{label}</span><select value={value} onChange={event => onChange(event.target.value)}>{options.map(([id, name]) => <option key={id} value={id}>{name}</option>)}</select></label>;
   const searchBox = <label className="cw-search"><Search size={17} aria-hidden="true" /><span className="cw-sr">ძებნა</span><input type="search" value={search} onChange={event => setSearch(event.target.value)} placeholder="კომპანია, ნომერი, ელფოსტა ან ვაკანსია" /></label>;
@@ -394,12 +445,13 @@ export function CallsWorkspace({ initialActor }: { initialActor: CallActor }) {
   return <div className={`cw cw-mode-${mode}${selected ? ' cw-open' : ''}`}>
     <aside className="cw-bar" aria-label="ზარების რიგი">
       <div className="cw-top">{/* eslint-disable-next-line @next/next/no-img-element */}
-        <Link href="/" aria-label="JOBX-ის მთავარი გვერდი"><img src="/brand/jobx-mark.png" alt="" width={34} height={26} /></Link><h1>ქოლცენტრი</h1>
+        <CallLink aria-label="ქოლცენტრის დასაწყისი" mode="calls" onVisit={visit}><img src="/brand/jobx-mark.png" alt="" width={34} height={26} /></CallLink><h1>ქოლცენტრი</h1>
+        <button type="button" className="cw-refresh" aria-label="სიის განახლება" title="სიის განახლება" disabled={loading || busy} onClick={reload}><RefreshCw size={18} aria-hidden="true" /></button>
         <details className="cw-account" ref={accountRef}><summary>{actor.role === 'admin' ? 'ადმინი' : actor.displayName.split(' ')[0]}<ChevronDown size={16} aria-hidden="true" /></summary><div>
           <small>{roleNames[actor.role]}</small>
-          {actor.role === 'admin' ? <Link href="/admin">ადმინის პანელი</Link> : <button type="button" onClick={() => { setPasswordOpen(true); accountRef.current!.open = false; }}>პაროლის შეცვლა</button>}
-          <button type="button" disabled={loading || busy} onClick={() => { setEmailRevision(value => value + 1); void refresh(); accountRef.current!.open = false; }}>სიის განახლება</button>
-          <button type="button" disabled={busy} onClick={() => void logoutCalls(actor).catch(error => setError(errorText(error)))}>გასვლა</button>
+          {actor.role === 'admin' ? <Link href="/admin" onClick={keepDrafts}>ადმინის პანელი</Link> : <button type="button" onClick={() => { setPasswordOpen(true); accountRef.current!.open = false; }}>პაროლის შეცვლა</button>}
+          <button type="button" disabled={loading || busy} onClick={() => { reload(); accountRef.current!.open = false; }}>სიის განახლება</button>
+          <button type="button" disabled={busy} onClick={leave}>გასვლა</button>
         </div></details>
       </div>
       {nav}
@@ -418,6 +470,10 @@ export function CallsWorkspace({ initialActor }: { initialActor: CallActor }) {
           {later.length > 0 && <details className="cw-later"><summary>დაგეგმილი ზარები<b>{later.length}</b></summary><ul>{later.map(item => row(item, resultOf(item), item.work?.followupAt))}</ul></details>}
         </>}
       </div>
+      <div className="cw-exit">
+        {actor.role === 'admin' ? <Link href="/admin" onClick={keepDrafts}>ადმინის პანელი</Link> : <button type="button" onClick={() => setPasswordOpen(true)}>პაროლის შეცვლა</button>}
+        <button type="button" disabled={busy} onClick={leave}><LogOut size={16} aria-hidden="true" />გასვლა</button>
+      </div>
     </aside>
 
     <main className="cw-main" ref={mainRef}>
@@ -425,9 +481,10 @@ export function CallsWorkspace({ initialActor }: { initialActor: CallActor }) {
       {error && <p className="cw-alert" role="alert">{error} <button type="button" className="cw-link" onClick={() => setError('')}>დახურვა</button></p>}
       {passwordOpen && <section className="cw-card cw-password calls-page"><h2>პაროლის შეცვლა</h2><CallsPasswordForm actor={actor} onDone={() => { setPasswordOpen(false); setNotice('პაროლი შეიცვალა.'); }} /><button type="button" className="cw-link" onClick={() => setPasswordOpen(false)}>დახურვა</button></section>}
       {mode === 'calls' && today && <p className="cw-today"><span><b>{today.calls}</b> ზარი დღეს</span><span><b>{today.answered}</b> უპასუხა</span><span><b>{today.interested}</b> დაინტერესდა</span><span><b>{today.won}</b> დათანხმდა</span></p>}
-      {selected ? lead && draft ? <LeadPanel key={lead.employerKey} lead={lead} draft={draft} actor={actor} hint={queue?.settings.callScriptHint ?? ''} busy={busy} dirty={drafts.has(lead.employerKey)} vacanciesFailed={detailFailed === lead.employerKey} onRetryVacancies={() => { setDetailFailed(null); setSelectionRevision(value => value + 1); }} backLabel={mode === 'calls' ? 'რიგი' : 'უკან, სიაში'}
+      {selected ? lead && draft ? <LeadPanel key={lead.employerKey} lead={lead} draft={draft} actor={actor} hint={queue?.settings.callScriptHint ?? ''} busy={busy} dirty={drafts.has(lead.employerKey)} vacanciesFailed={detailFailed === lead.employerKey} onRetryVacancies={() => { setDetailFailed(null); setSelectionRevision(value => value + 1); }} openLink={(key, label) => <CallLink className="cw-btn" mode={mode} company={key} onVisit={visit}>{label}</CallLink>}
         onDraft={updateDraft} onDiscard={() => dropDraft(lead.employerKey)} onStart={startCall} onClaim={force => void mutate('claim', { force })} onRelease={() => void mutate('release')} onSave={next => void save(next)}
-        onSent={() => void mutate('save', { draft: { ...draftFrom(lead), nextStep: '' }, done: 'საქმე დასრულდა.' })} onOpen={openLead} onBack={close} onCopy={(text, done) => { void copy(text, done); if (done.startsWith('ნომერი')) startCall(); }} />
+        onSent={() => void mutate('save', { draft: { ...draftFrom(lead), nextStep: '' }, done: 'საქმე დასრულდა.' })} onBack={close} onCopy={(text, done) => { void copy(text, done); if (done.startsWith('ნომერი')) startCall(); }} />
+        : detailFailed === selected ? <div className="cw-empty"><h2>კომპანია ვერ გაიხსნა</h2><p>შეიძლება ბმული ძველია ან კავშირი გაწყდა.</p><button type="button" className="cw-btn cw-btn--main" onClick={() => { setDetailFailed(null); setSelectionRevision(value => value + 1); }}>ხელახლა ცდა</button><button type="button" className="cw-link" onClick={close}>უკან, სიაში</button></div>
         : <p className="cw-empty">კომპანია იტვირთება…</p>
       : mode === 'calls' ? !queue ? <p className="cw-empty">{loading ? 'სია იტვირთება…' : 'სია ვერ ჩაიტვირთა.'}</p> : <div className="cw-empty"><Phone size={30} aria-hidden="true" /><h2>დაიწყეთ შემდეგი ზარით</h2><p>ჯერ გაიხსნება ის, ვისაც ახლა უნდა გადაურეკოთ, შემდეგ ახალი კომპანია. შეგიძლიათ სიიდანაც აირჩიოთ.</p><button type="button" className="cw-btn cw-btn--main" disabled={busy} onClick={() => void goNext()}>შემდეგი კომპანია<ArrowRight size={18} aria-hidden="true" /></button></div>
       : mode === 'emails' ? <section aria-busy={emailLoading}>
@@ -447,7 +504,7 @@ export function CallsWorkspace({ initialActor }: { initialActor: CallActor }) {
           <label className="cw-check cw-all"><input type="checkbox" checked={emailRows.every(item => emailSelection.has(item.employerKey))} onChange={event => setEmailSelection(event.target.checked ? new Set(emailRows.map(item => item.employerKey)) : new Set())} />ყველას მონიშვნა</label>
           {emailRows.slice(safeEmailPage * PAGE_SIZE, (safeEmailPage + 1) * PAGE_SIZE).map(item => <article className="cw-mail" key={item.employerKey + item.email}>
             <label className="cw-check"><input type="checkbox" checked={emailSelection.has(item.employerKey)} onChange={event => setEmailSelection(old => { const next = new Set(old); if (event.target.checked) next.add(item.employerKey); else next.delete(item.employerKey); return next; })} /><span className="cw-sr">მონიშვნა: {item.company}</span></label>
-            <div><b>{item.company}</b><span>{item.email}</span></div>
+            <div><CallLink mode="emails" company={item.employerKey} onVisit={visit}>{item.company}</CallLink><span>{item.email}</span></div>
             <small>{item.activeJobsCount} აქტიური ვაკანსია · {item.sources.join(', ')}{item.emailOutreachSentAt && <><br />გაიგზავნა {adminTime(item.emailOutreachSentAt)} · {item.emailOutreachSentBy}</>}</small>
             <button type="button" className="cw-btn" disabled={busy} onClick={() => void markEmails([item.employerKey], !item.emailOutreachSentAt)}>{item.emailOutreachSentAt ? 'მონიშვნის მოხსნა' : 'გავაგზავნე'}</button>
           </article>)}
@@ -455,15 +512,15 @@ export function CallsWorkspace({ initialActor }: { initialActor: CallActor }) {
         <Pagination total={emailRows.length} page={safeEmailPage} onPage={setEmailPage} />
       </section> : <section>
         <header className="cw-head"><h2>ბაზა</h2></header>
-        <fieldset className="cw-tabs"><legend className="cw-sr">რომელი კომპანიები</legend><button type="button" aria-pressed={mode === 'base'} onClick={() => setMode('base')}>აქტიური ვაკანსიით და დარეკილები <span>{queue?.counts.all ?? '—'}</span></button><button type="button" aria-pressed={mode === 'past'} onClick={() => setMode('past')}>ძველი კომპანიები {pastList && <span>{pastList.total}</span>}</button></fieldset>
+        <fieldset className="cw-tabs"><legend className="cw-sr">რომელი კომპანიები</legend><button type="button" aria-pressed={mode === 'base'} onClick={() => visit('base', null)}>აქტიური ვაკანსიით და დარეკილები <span>{queue?.counts.all ?? '—'}</span></button><button type="button" aria-pressed={mode === 'past'} onClick={() => visit('past', null)}>ძველი კომპანიები {pastList && <span>{pastList.total}</span>}</button></fieldset>
         {moreFilters(baseCount, <>{select('კონტაქტი', channel, setChannel, [['all', 'ყველა'], ['withPhone', 'ტელეფონით'], ['email_only', 'მხოლოდ ელფოსტით'], ...(mode === 'base' ? [['none', 'კონტაქტის გარეშე'] as [string, string]] : [])])}
           {mode === 'past' ? select('წყარო', pastSource, setPastSource, [['', 'ყველა'], ...(pastList?.sources ?? []).map(item => [item.id, item.label] as [string, string])]) : <>{commonFilters}{select('ვინ მუშაობს', owner, setOwner, [['all', 'ყველა'], ['mine', 'მე'], ['free', 'არავინ'], ...(queue?.operators ?? []).filter(item => item.id !== actor.id).map(item => [item.id, item.displayName] as [string, string])])}</>}</>)}
         {mode === 'past' ? <>
           {pastError?.key === pastKey && <p className="cw-alert" role="alert">{pastError.message}</p>}
-          {pastList?.rows.length ? <ul className="cw-card cw-list" aria-busy={pastLoading}>{pastList.rows.map(item => <li key={item.employerKey}><button type="button" onClick={() => openLead(item.employerKey)}><span><b>{item.company}</b><small>{item.lastTitle}</small></span><span>{item.phones[0] ? showPhone(item.phones[0]) : item.emails[0]}</span><span><small>{item.sourceLabels.join(', ')}</small><small>ბოლო ვაკანსია: {item.lastPosted ? adminDate(item.lastPosted) : '—'}</small></span></button></li>)}</ul> : pastError?.key !== pastKey && <p className="cw-empty">{pastLoading ? 'სია იტვირთება…' : 'ასეთი კომპანია ვერ მოიძებნა.'}</p>}
+          {pastList?.rows.length ? <ul className="cw-card cw-list" aria-busy={pastLoading}>{pastList.rows.map(item => <li key={item.employerKey}><CallLink mode="past" company={item.employerKey} onVisit={visit}><span><b>{item.company}</b><small>{item.lastTitle}</small></span><span>{item.phones[0] ? showPhone(item.phones[0]) : item.emails[0]}</span><span><small>{item.sourceLabels.join(', ')}</small><small>ბოლო ვაკანსია: {item.lastPosted ? adminDate(item.lastPosted) : '—'}</small></span></CallLink></li>)}</ul> : pastError?.key !== pastKey && <p className="cw-empty">{pastLoading ? 'სია იტვირთება…' : 'ასეთი კომპანია ვერ მოიძებნა.'}</p>}
           <Pagination total={pastList?.total ?? 0} page={page} onPage={setPage} />
         </> : <>
-          {filtered.length ? <ul className="cw-card cw-list">{filtered.slice(safePage * PAGE_SIZE, (safePage + 1) * PAGE_SIZE).map(item => { const mark = leadMark(item); return <li key={item.employerKey}><button type="button" onClick={() => openLead(item.employerKey)}><span><b>{item.company}</b><small>{leadReason(item)}</small></span><span>{item.phones[0] ? showPhone(item.phones[0]) : item.emails[0] ?? 'კონტაქტი არ აქვს'}</span><span><b className={`cw-state cw-tone-${mark.tone}`}>{mark.label}</b><small>{[assigned(item) && item.work?.assignedActorLabel, item.work?.lastCallAt && nearTime(item.work.lastCallAt)].filter(Boolean).join(' · ') || (item.duplicatePhoneCompanies.length ? duplicateTitle(item.duplicatePhoneCompanies, actor) : '')}</small></span></button></li>; })}</ul> : <p className="cw-empty">{loading && !queue ? 'სია იტვირთება…' : 'ასეთი კომპანია ვერ მოიძებნა.'}</p>}
+          {filtered.length ? <ul className="cw-card cw-list">{filtered.slice(safePage * PAGE_SIZE, (safePage + 1) * PAGE_SIZE).map(item => { const mark = leadMark(item); return <li key={item.employerKey}><CallLink mode="base" company={item.employerKey} onVisit={visit}><span><b>{item.company}</b><small>{leadReason(item)}</small></span><span>{item.phones[0] ? showPhone(item.phones[0]) : item.emails[0] ?? 'კონტაქტი არ აქვს'}</span><span><b className={`cw-state cw-tone-${mark.tone}`}>{mark.label}</b><small>{[assigned(item) && item.work?.assignedActorLabel, item.work?.lastCallAt && nearTime(item.work.lastCallAt)].filter(Boolean).join(' · ') || (item.duplicatePhoneCompanies.length ? duplicateTitle(item.duplicatePhoneCompanies, actor) : '')}</small></span></CallLink></li>; })}</ul> : <p className="cw-empty">{loading && !queue ? 'სია იტვირთება…' : 'ასეთი კომპანია ვერ მოიძებნა.'}</p>}
           <Pagination total={filtered.length} page={safePage} onPage={setPage} />
         </>}
       </section>}

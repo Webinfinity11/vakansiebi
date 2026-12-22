@@ -72,6 +72,13 @@ export function leadMark(lead: CallLeadItem): { label: string; tone: string; ico
   return { label: !lead.phones.length ? 'ტელეფონი არ აქვს' : lead.activeJobsCount ? 'დასარეკი' : 'ძველი კომპანია', tone: 'off', icon: lead.phones.length ? Phone : PhoneOff };
 }
 /** The second line of a company in the list: why it is there. */
+export type CallsMode = 'calls' | 'base' | 'past' | 'emails';
+export const callsMode = (value: unknown): CallsMode => value === 'base' || value === 'past' || value === 'emails' ? value : 'calls';
+/** The address of a call-centre page, with the open company when there is one. */
+export function callsHref(mode: CallsMode, company?: string | null) {
+  const params = new URLSearchParams({ ...(mode === 'calls' ? {} : { view: mode }), ...(company ? { company } : {}) });
+  return params.size ? `/calls?${params}` : '/calls';
+}
 export function leadReason(lead: CallLeadItem) {
   if (lead.accountUnverified) return 'ელფოსტა დაუდასტურებელია';
   if (lead.unpaidInvoice) return `გადაუხდელი ინვოისი: ${placementNames[lead.unpaidInvoice]}`;

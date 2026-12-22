@@ -1,7 +1,7 @@
 'use client';
 
-import { useEffect, useRef, useState, type SyntheticEvent } from 'react';
-import { ArrowLeft, Copy, Phone, User } from 'lucide-react';
+import { useEffect, useRef, useState, type ReactNode, type SyntheticEvent } from 'react';
+import { ArrowLeft, Copy, Link2, Phone, User } from 'lucide-react';
 import { adminDate, adminTime } from '@/lib/admin-format';
 import { paidPlacementPrices, premiumDays, premiumDiscountPercent } from '@/lib/billing';
 import { CALL_OUTCOMES, CALL_REJECTION_REASONS, CLOSED_OUTCOMES, isoToTbilisiLocalInput, normalizePhoneKey, suggestNoAnswerFollowup, tbilisiDateString, daysBetweenYmd, type CallActor, type CallLeadEvent, type CallLeadItem, type CallOutcome } from '@/lib/call-center';
@@ -18,12 +18,12 @@ const quickTimes: [string, () => string][] = [['1 საათში', () => iso
 const terms = `უფასო განთავსება და ანგარიში 0 ₾. სტანდარტული ${paidPlacementPrices.basic} ₾, VIP ${paidPlacementPrices.vip} ₾, SUPER VIP ${paidPlacementPrices.premium} ₾ (${premiumDiscountPercent}%-იანი ფასდაკლებით), სამივე ${premiumDays} დღით. გადახდა საბანკო გადარიცხვით.`;
 
 type Props = {
-  lead: CallLeadItem; draft: Draft; actor: CallActor; hint: string; busy: boolean; dirty: boolean; backLabel: string; vacanciesFailed: boolean;
+  lead: CallLeadItem; draft: Draft; actor: CallActor; hint: string; busy: boolean; dirty: boolean; vacanciesFailed: boolean;
   onDraft: (patch: Partial<Draft>) => void; onDiscard: () => void;
   onStart: () => void; onClaim: (force: boolean) => void; onRelease: () => void; onSave: (next: boolean) => void; onSent: () => void;
-  onOpen: (key: string) => void; onBack: () => void; onCopy: (text: string, done: string) => void; onRetryVacancies: () => void;
+  openLink: (key: string, label: string) => ReactNode; onBack: () => void; onCopy: (text: string, done: string) => void; onRetryVacancies: () => void;
 };
-export function LeadPanel({ lead, draft, actor, hint, busy, dirty, backLabel, vacanciesFailed, onRetryVacancies, onDraft, onDiscard, onStart, onClaim, onRelease, onSave, onSent, onOpen, onBack, onCopy }: Props) {
+export function LeadPanel({ lead, draft, actor, hint, busy, dirty, vacanciesFailed, onRetryVacancies, onDraft, onDiscard, onStart, onClaim, onRelease, onSave, onSent, openLink, onBack, onCopy }: Props) {
   const work = lead.work, mine = owned(lead, actor), taken = assigned(lead) && !mine;
   const readOnly = taken && actor.role === 'operator';
   const blocked = !!work?.doNotContact;
@@ -40,6 +40,8 @@ export function LeadPanel({ lead, draft, actor, hint, busy, dirty, backLabel, va
   const [allOthers, setAllOthers] = useState(false);
   const others = allOthers ? lead.duplicatePhoneCompanies : lead.duplicatePhoneCompanies.slice(0, 3);
   const warned = lead.duplicatePhoneCompanies.some(item => duplicateAlarm(item, actor));
+  // The vacancy named in the opening line, so it can be looked at during the call.
+  const spoken = lead.vacancies.find(job => job.active && job.title === lead.mainVacancy);
   const daysLeft = lead.nearestDeadline ? daysBetweenYmd(tbilisiDateString(), lead.nearestDeadline) : null;
   const formRef = useRef<HTMLFormElement>(null), resultRef = useRef<HTMLElement>(null);
   // On a phone the result is below the fold: one button leads there until it comes into view.
@@ -74,10 +76,11 @@ export function LeadPanel({ lead, draft, actor, hint, busy, dirty, backLabel, va
 
   return <div className="cw-company">
     <header className="cw-band">
-      <button type="button" className="cw-back" onClick={onBack}><ArrowLeft size={18} aria-hidden="true" />{backLabel}</button>
+      <button type="button" className="cw-back" onClick={onBack}><ArrowLeft size={18} aria-hidden="true" />უკან</button>
       <span className={`cw-band-icon cw-tone-${mark.tone}`}><MarkIcon size={22} aria-hidden="true" /></span>
       <div className="cw-band-text"><p>{[mark.label, work?.followupAt && !CLOSED_OUTCOMES.has(work.outcome as CallOutcome) ? nearTime(work.followupAt) : '', leadReason(lead)].filter(Boolean).join(' · ')}</p><h2>{lead.company}</h2></div>
       <div className="cw-band-actions">
+        <button type="button" onClick={() => onCopy(window.location.href, 'ბმული დაკოპირდა.')}><Link2 size={17} aria-hidden="true" />ბმულის კოპირება</button>
         {mine && <button type="button" disabled={busy} onClick={onRelease}>{lastCall ? 'გათავისუფლება' : 'ზარი არ შედგა'}</button>}
         {taken && <><strong>მუშაობს: {work?.assignedActorLabel}</strong>{actor.role !== 'operator' && <button type="button" disabled={busy} onClick={() => onClaim(true)}>ჩემზე გადმოყვანა</button>}</>}
       </div>
@@ -87,7 +90,7 @@ export function LeadPanel({ lead, draft, actor, hint, busy, dirty, backLabel, va
       <strong>{duplicateHeading(lead.duplicatePhoneCompanies)}</strong>
       <ul>{others.map(other => <li key={`${other.employerKey}:${other.match}:${other.phone}`}>
         <div><b>{other.company}</b><span className={duplicateAlarm(other, actor) ? 'is-alarm' : ''}>{duplicateText(other, actor)}</span>{other.note && <q>{other.note}</q>}</div>
-        <button type="button" onClick={() => onOpen(other.employerKey)}>ნახვა</button>
+        {openLink(other.employerKey, 'ნახვა')}
       </li>)}</ul>
       {lead.duplicatePhoneCompanies.length > 3 && <button type="button" className="cw-link" onClick={() => setAllOthers(!allOthers)}>{allOthers ? 'ნაკლების ჩვენება' : `კიდევ ${lead.duplicatePhoneCompanies.length - 3} კომპანია`}</button>}
     </aside>}
@@ -112,6 +115,7 @@ export function LeadPanel({ lead, draft, actor, hint, busy, dirty, backLabel, va
         <section className="cw-card"><h3><i>2</i>უთხარით</h3>
           {talk && <div className="cw-talk"><small>წინა საუბარი · {nearTime(talk.createdAt)} · {talk.actorName} · {outcomeLabel(talk.outcome!)}</small>{(talk.note || talk.rejectionReason) && <strong>{[talk.rejectionReason, talk.note].filter(Boolean).join('. ')}</strong>}</div>}
           <p className="cw-say">{[repeatedLine(talk?.outcome), openingLine(lead)].filter(Boolean).join(' ')}</p>
+          {spoken && <p className="cw-spoken"><a href={spoken.url} target="_blank" rel="noopener noreferrer">ვაკანსიის ნახვა საიტზე</a></p>}
         </section>
 
         <section className="cw-card" ref={resultRef}><h3><i>3</i>ჩაინიშნეთ პასუხი{work?.outcome && !draft.correction && !readOnly && <button type="button" className="cw-link" onClick={correct}>ბოლო შედეგის გასწორება</button>}</h3>

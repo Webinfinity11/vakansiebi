@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useRef, useState, useSyncExternalStore, type ReactNode, type SyntheticEvent } from 'react';
 import { useUrlState } from '../url-state';
 import { adminDate, adminTime } from '@/lib/admin-format';
-import { entityNames, outcomeLooks } from '@/app/calls/call-format';
+import { callsHref, entityNames, outcomeLooks } from '@/app/calls/call-format';
 import {
   emailRowMatchesQuery,
   CALL_OPERATOR_ROLES,
@@ -161,7 +161,7 @@ function LeadRow({ lead, operators, busy, mutate }: { lead: CallLeadItem; operat
   ].filter(Boolean).join(' · ');
   return <article className="ac-lead">
     <div className="ac-lead-main">
-      <h3>{lead.company}</h3>
+      <h3><a href={callsHref('base', lead.employerKey)} target="_blank" rel="noreferrer" title="კომპანიის გახსნა ქოლცენტრში">{lead.company}</a></h3>
       <p>
         {lead.work?.isUrgent && <><span className="ac-alert">სასწრაფო</span> · </>}
         {lead.work?.doNotContact && <><span className="ac-alert">აღარ დაურეკოთ</span> · </>}
