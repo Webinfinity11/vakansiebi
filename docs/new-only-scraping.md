@@ -98,3 +98,18 @@ blocking and lists/releases active phone rules. Each active rule also supports
 additive phone editing by ID with preview, confirmation and before/after audit;
 existing criteria and source exemptions remain unchanged. Preview/count and
 confirmation expose the exempt source hosts and exclude their matching vacancies. Phone-only requests send no email.
+
+## Weekly page pass (2026-12-22)
+
+`myjobs`, `dk`, `awork`, `hrgov` and `worknet` are never read whole, so absence from a
+listing proves nothing there. Each run, after new imports and in the budget left, a
+seventh of the live records (`ceil(live / 7) + 2`, at most 120) whose last check is over
+seven days old get their own page requested. Alive: `last_checked_at` and
+`listing_hints.removalPresentAt`. Explicitly gone (404/410 or the adapter's unavailable
+answer, e.g. worknet status not 1, myjobs status not active): `missing_since` and
+`removalMissingAt`; the next run's `checkRemovals` (up to 40) confirms it no sooner than
+20 hours later and only then removes. An inconclusive answer (403/429/5xx, worknet's 400,
+timeout, parser drift) records nothing and stops the pass for that run. Metrics:
+`removal_rotation` and `removal_check`. `gancxadebebi` is left out: a removed advertisement
+redirects ambiguously. Checked live 2026-12-22: three live pages per board read as alive,
+an invented ID as gone (worknet: closed vacancies gone, an unknown ID inconclusive).

@@ -30,6 +30,9 @@ import {
   countShadowAbsences,
   markRemovalCandidates,
   removalAllowance,
+  ROTATION_CONFIRMATIONS,
+  rotateRemovalChecks,
+  rotationSources,
   shadowSources,
 } from './removal-check';
 import type { SourceId } from '../lib/types';
@@ -103,6 +106,8 @@ export async function runSource(
     recheckAttempts = 0,
     unchanged = 0;
   let removalCheck: Awaited<ReturnType<typeof checkRemovals>> | null = null;
+  let removalRotation: Awaited<ReturnType<typeof rotateRemovalChecks>> | null =
+    null;
   let removalSweep: Awaited<ReturnType<typeof sweepRemovals>> = null;
   let removalShadow: number | null = null;
   const metrics = () => ({
@@ -120,6 +125,7 @@ export async function runSource(
     batch_limit: limit,
     budget_minutes: budgetMs / 60_000,
     ...(removalCheck ? { removal_check: removalCheck } : {}),
+    ...(removalRotation ? { removal_rotation: removalRotation } : {}),
     ...(removalSweep ? { removal_sweep: removalSweep } : {}),
     ...(removalShadow === null ? {} : { removal_shadow: removalShadow }),
   });
@@ -334,6 +340,14 @@ export async function runSource(
       recheckAttempts += removalCheck.attempted;
       removed += removalCheck.removed;
     }
+    // Weekly-pass boards: yesterday's "gone" answers are confirmed first.
+    if (!discoveryWarning && rotationSources.includes(source)) {
+      removalCheck = await checkRemovals(
+        source, ROTATION_CONFIRMATIONS, startedAt + budgetMs,
+      );
+      recheckAttempts += removalCheck.attempted;
+      removed += removalCheck.removed;
+    }
     if (!discoveryWarning && shadowSources.includes(source))
       removalShadow = await countShadowAbsences(source, listedIds);
     const pending = (
@@ -442,6 +456,11 @@ export async function runSource(
         worker,
       ),
     );
+    // New vacancies first; the weekly pass gets the time that is left.
+    if (!discoveryWarning && !stoppedEarly) {
+      removalRotation = await rotateRemovalChecks(source, startedAt + budgetMs);
+      recheckAttempts += removalRotation.attempted;
+    }
     // Once a day the whole listing shows which imported vacancies the board removed early.
     removalSweep = await sweepRemovals(source);
     const warning =
@@ -451,7 +470,7 @@ export async function runSource(
         removalSweep && !removalSweep.complete
           ? `Removal check incomplete (${removalSweep.seen} listed)`
           : null,
-        removalCheck?.unknown
+        removalCheck?.unknown || removalRotation?.unknown
           ? 'Removal verification stopped after an inconclusive response'
           : null,
         qualityHeld ? `${qualityHeld} invalid new snapshots skipped` : null,

@@ -16,6 +16,18 @@ import { archiveRemovedByHand } from './removal-sweep';
  *   removalPresentAt  = the page was alive although the listing omitted it
  */
 export const candidateSources: readonly SourceId[] = ['infobatumi', 'liberty'];
+/*
+ * Boards whose listing we never read whole: each live record's own page is opened about
+ * once a week instead (a seventh of them a day, after new imports, in the time left).
+ * An explicit "gone" there starts the same two-answer confirmation as a nomination.
+ * gancxadebebi is not here: a removed advertisement redirects ambiguously.
+ */
+export const rotationSources: readonly SourceId[] = ['myjobs', 'dk', 'awork', 'hrgov', 'worknet'];
+const ROTATION_DAYS = 7;
+/** At most this many pages a run per board for the weekly pass. */
+export const ROTATION_CAP = 120;
+/** Confirmations a rotation board may spend a run on. */
+export const ROTATION_CONFIRMATIONS = 40;
 /** Completeness of these listings is not established: absences are only counted. */
 export const shadowSources: readonly SourceId[] = ['awork'];
 
@@ -85,7 +97,8 @@ const queueSql = `SELECT i.id,i.job_id,i.url,i.listing_hints,
 /** Called under runSource's lease. Never updates immutable source text or retries inline. */
 export async function checkRemovals(source: SourceId, limit: number, deadline: number) {
   const result = { attempted: 0, missing: 0, removed: 0, unknown: 0 };
-  if (limit <= 0 || !candidateSources.includes(source) || Date.now() >= deadline) return result;
+  if (limit <= 0 || Date.now() >= deadline ||
+      !(candidateSources.includes(source) || rotationSources.includes(source))) return result;
   const items = (await db().query<{
     id: string; job_id: string; url: string;
     listing_hints: Parameters<typeof parseDetail>[3]; confirmable: boolean;
@@ -123,6 +136,68 @@ export async function checkRemovals(source: SourceId, limit: number, deadline: n
       result.unknown++;
       // 403/429/5xx, timeouts, robots denial, parser drift: no more verification this run.
       break;
+    }
+  }
+  return result;
+}
+
+/** A seventh of the live records a day, oldest check first; at least a few. */
+export function rotationAllowance(live: number) {
+  return Math.min(ROTATION_CAP, Math.ceil(live / ROTATION_DAYS) + (live ? 2 : 0));
+}
+
+const rotationSql = `SELECT i.id,i.url,i.listing_hints
+  FROM source_items i JOIN jobs j ON j.id=i.job_id JOIN sources s ON s.id=i.source_id
+  WHERE i.source_id=$1 AND s.enabled AND NOT s.retired AND i.missing_since IS NULL
+    AND j.status IN ('published','pending')
+    AND NOT EXISTS (SELECT 1 FROM job_submissions sub WHERE sub.job_id=j.id)
+    AND COALESCE(i.error,'') !~ '^(Source returned HTTP (404|410)|Source vacancy unavailable)$'
+    AND COALESCE(i.last_checked_at,i.discovered_at) < now()-interval '${ROTATION_DAYS} days'
+  ORDER BY COALESCE(i.last_checked_at,i.discovered_at),i.id
+  LIMIT $2`;
+
+/**
+ * The weekly pass. Present: checked, nothing else changes. Gone: nominated with its first
+ * answer, so checkRemovals confirms it no sooner than 20 hours later. Inconclusive: the
+ * pass stops; nothing is recorded. Called under runSource's lease.
+ */
+export async function rotateRemovalChecks(source: SourceId, deadline: number) {
+  const result = { attempted: 0, present: 0, missing: 0, unknown: 0 };
+  if (!rotationSources.includes(source) || Date.now() + 30000 >= deadline) return result;
+  const live = (await db().query<{ n: number }>(
+    `SELECT count(*)::int n FROM source_items i JOIN jobs j ON j.id=i.job_id
+     WHERE i.source_id=$1 AND j.status IN ('published','pending')`, [source],
+  )).rows[0].n;
+  const items = (await db().query<{
+    id: string; url: string; listing_hints: Parameters<typeof parseDetail>[3];
+  }>(rotationSql, [source, rotationAllowance(live)])).rows;
+  for (const item of items) {
+    if (Date.now() + 30000 >= deadline) break;
+    result.attempted++;
+    let observation: RemovalObservation = 'present';
+    try {
+      parseDetail(source, await sourceFetch(source, detailRequestUrl(source, item.url)), item.url, item.listing_hints);
+    } catch (error) {
+      observation = removalObservation(error);
+    }
+    if (observation === 'unknown') {
+      result.unknown++;
+      break;
+    }
+    if (observation === 'present') {
+      result.present++;
+      await db().query(
+        `UPDATE source_items SET last_checked_at=now(),
+           listing_hints=(COALESCE(listing_hints,'{}'::jsonb)-'removalMissingAt')||jsonb_build_object('removalPresentAt',now())
+         WHERE id=$1`, [item.id],
+      );
+    } else {
+      result.missing++;
+      await db().query(
+        `UPDATE source_items SET last_checked_at=now(),missing_since=now(),
+           listing_hints=COALESCE(listing_hints,'{}'::jsonb)||jsonb_build_object('removalMissingAt',now())
+         WHERE id=$1`, [item.id],
+      );
     }
   }
   return result;
