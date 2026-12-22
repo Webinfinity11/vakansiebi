@@ -47,7 +47,7 @@ function ApplicationsScreen() {
         </span>
         <span>
           <strong>3</strong>
-          <UiText>განაცხადი</UiText>
+          <UiText>კანდიდატი</UiText>
         </span>
       </div>
       <ul>
@@ -82,7 +82,7 @@ function ReplyScreen() {
         <UiText>გამარჯობა! გვსურს გასაუბრებაზე მოგიწვიოთ.</UiText>
       </p>
       <span className="ba-send">
-        <UiText>გაგზავნა</UiText>
+        <UiText>წერილის მიწერა</UiText>
         <Send size={16} />
       </span>
     </div>
@@ -96,8 +96,8 @@ const steps: { title: string; text: string; screen: ReactNode }[] = [
     screen: <VacancyScreen />,
   },
   {
-    title: 'იღებთ განაცხადებს',
-    text: 'ყველა CV ერთ სიაშია. ხედავთ, რამდენმა ნახა ვაკანსია და რამდენმა გამოგიგზავნათ განაცხადი.',
+    title: 'აგროვებთ კანდიდატებს',
+    text: 'JOBX-ზე შექმნილი რეზიუმით დაინტერესებული კანდიდატი სიაში თავად ჩნდება. ელფოსტაზე მიღებულ CV-ს თქვენ ამატებთ.',
     screen: <ApplicationsScreen />,
   },
   {

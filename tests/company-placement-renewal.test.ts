@@ -86,6 +86,20 @@ test('placement renewals: one invoice/mail per period, opt-out, activation and e
         await run(f.key);
         assert.equal((await invoices(f.id)).length, 2);
       });
+      await t.test('a placement bought at an earlier price renews and activates at that price', async () => {
+        const f = await fixture('premium');
+        await db().query('UPDATE job_invoices SET amount_gel=50 WHERE job_id=$1', [f.id]);
+        await run(f.key);
+        const renewal = (await invoices(f.id))[1];
+        assert.equal(renewal.amount_gel, 50);
+        const mail = (await db().query('SELECT payload FROM notification_emails WHERE dedupe_key=$1',
+          [`placement-renewal:${f.id}:${f.expiry.toISOString()}`])).rows[0];
+        assert.match(mail.payload.text, /50 ₾/);
+        assert.doesNotMatch(mail.payload.text, /100 ₾/);
+        await act(f.id, 'confirm-payment');
+        await act(f.id, 'publish');
+        assert.equal((await read(f.id)).placement_expires_at.getTime(), f.expiry.getTime() + premiumDays * DAY);
+      });
       await t.test('email construction failure rolls back the invoice and audit together', async () => {
         const f = await fixture();
         const appUrl = process.env.APP_URL;

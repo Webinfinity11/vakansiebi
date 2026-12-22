@@ -1036,14 +1036,16 @@ export const englishUi: Readonly<Record<string, string>> = {
     'Fill in your logo and company description once and they appear on all your jobs.',
   'ამატებთ ვაკანსიას':
     'Add a job',
-  'იღებთ განაცხადებს':
-    'Receive applications',
+  'კანდიდატი': 'Candidates',
+  'წერილის მიწერა': 'Write an email',
+  'აგროვებთ კანდიდატებს':
+    'Collect candidates',
   'ირჩევთ და პასუხობთ':
     'Choose and reply',
   'გამარჯობა! გვსურს გასაუბრებაზე მოგიწვიოთ.':
     'Hello! We would like to invite you to an interview.',
-  'ყველა CV ერთ სიაშია. ხედავთ, რამდენმა ნახა ვაკანსია და რამდენმა გამოგიგზავნათ განაცხადი.':
-    'Every CV is in one list. You see how many people viewed the job and how many applied.',
+  'JOBX-ზე შექმნილი რეზიუმით დაინტერესებული კანდიდატი სიაში თავად ჩნდება. ელფოსტაზე მიღებულ CV-ს თქვენ ამატებთ.':
+    'Candidates who apply with a JOBX CV appear in your list on their own. CVs that reach you by email you add yourself.',
   'როგორ განათავსოთ ვაკანსია':
     'How to post a job',
   'რეგისტრაცია საჭირო არ არის.':

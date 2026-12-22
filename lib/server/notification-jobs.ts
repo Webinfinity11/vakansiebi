@@ -96,8 +96,12 @@ async function queueCompany(client: PoolClient, companyKey: string, now: Date, i
         AND (status='pending' OR renewal_for_expires_at=$2
           OR (status='paid' AND activated_at IS NULL)) LIMIT 1`, [job.id, job.placement_expires_at])).rowCount;
       if (blocked) continue;
+      // A placement already running renews at the price it was last paid at, not the new list price.
+      const paid = (await client.query(`SELECT amount_gel FROM job_invoices WHERE job_id=$1
+        AND placement_tier=$2 AND status='paid' AND activated_at IS NOT NULL
+        ORDER BY activated_at DESC LIMIT 1`, [job.id, job.placement_tier])).rows[0];
       const invoice = await createInvoiceDetails(client, {
-        id: job.id, company: owner.name, title: job.title, billingEmail: owner.email,
+        amountGel: paid?.amount_gel, id: job.id, company: owner.name, title: job.title, billingEmail: owner.email,
         placement: job.placement_tier, renewalForExpiresAt: job.placement_expires_at,
       });
       await enqueue(client, { kind: 'deadline',
