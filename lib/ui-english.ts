@@ -38,7 +38,6 @@ export const englishUi: Readonly<Record<string, string>> = {
   'პასუხი კანდიდატს ერთ წუთში': 'Reply to candidates in a minute',
   'მზა შაბლონით მოიწვიეთ გასაუბრებაზე ან თავაზიანად უპასუხეთ უარით.': 'Use a ready template to invite to an interview or decline politely.',
   'ახალი განაცხადი': 'New application',
-  'კომპანიის სივრცე სატესტო რეჟიმში მუშაობს.': 'The company workspace is in beta.',
   'ბუღალტერი 1C': 'Accountant 1C',
   '12 CV': '12 CVs',
   '5 წელი · თბილისი': '5 years · Tbilisi',
@@ -892,8 +891,7 @@ export const englishUi: Readonly<Record<string, string>> = {
   'სტანდარტულის არჩევა':
     'Choose Standard',
   'ვაკანსიის განთავსება JobX.ge-ზე': 'Your job listed on JobX.ge',
-  'ვაკანსიის განთავსება VIP-ის ქვემოთ': 'Your job listed below VIP',
-  'მართვის პანელი': 'Management panel',
+  'ვაკანსიის განთავსება უფასო ვაკანსიებზე მაღლა, VIP-ის ქვემოთ': 'Your job listed above free jobs and below VIP',
   'ვაკანსიის განთავსება სტანდარტულ ვაკანსიებზე მაღლა': 'Your job listed above Standard jobs',
   'ვაკანსიის პოსტერის მომზადება': 'A poster made for your job',
   'განთავსება Facebook-ზე, Instagram-სა და LinkedIn-ზე': 'Posts on Facebook, Instagram and LinkedIn',
@@ -1020,8 +1018,8 @@ export const englishUi: Readonly<Record<string, string>> = {
     'Add a job once, then edit it and extend its deadline whenever you need to.',
   'კანდიდატები ერთ სიაშია':
     'Candidates in one list',
-  'JOBX-ის რეზიუმით დაინტერესებული კანდიდატი თავად ჩნდება. ელფოსტაზე მიღებულ CV-ს თქვენ ტვირთავთ.':
-    'Candidates who apply with a JOBX CV appear on their own. CVs that reach you by email you upload yourself.',
+  'JOBX-ის რეზიუმეები თავად ჩნდება, დანარჩენს თქვენ ტვირთავთ.':
+    'JOBX CVs appear on their own; you upload the rest.',
   'პასუხობთ მზა ტექსტით':
     'Reply with a ready-made text',
   'ირჩევთ კანდიდატს, იბარებთ გასაუბრებაზე და იმავე გვერდიდან სწერთ.':
@@ -1054,6 +1052,7 @@ export const englishUi: Readonly<Record<string, string>> = {
     'LG',
   'თჯ':
     'TJ',
+  'თანხა ავტომატურად არ ჩამოიჭრება.': 'You are never charged automatically.',
   'JOBX დამსაქმებლებისთვის':
     'JOBX for employers',
   'ვამოწმებთ':

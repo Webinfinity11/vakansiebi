@@ -55,21 +55,6 @@
 .business-page .site-footer {
   margin-top: 0;
 }
-.business-beta-bar {
-  padding: 9px 16px;
-  border-bottom: 1px solid #c8d7ff;
-  background: #eef3ff;
-  color: #203e82;
-  font-size: 13px;
-  line-height: 1.6;
-  text-align: center;
-}
-:root[data-theme='dark'] .business-beta-bar {
-  border-color: #2d4875;
-  background: #152442;
-  color: #d6e3ff;
-}
-
 /* ── Cover ── */
 .business-hero,
 .business-start {
@@ -80,7 +65,7 @@
 .business-hero {
   position: relative;
   overflow: hidden;
-  padding: 64px 64px 32px;
+  padding: 64px;
 }
 .business-hero-mark {
   position: absolute;
@@ -143,23 +128,6 @@
   background: rgb(255 255 255 / 0.1);
   color: #fff;
 }
-.business-hero-foot {
-  position: relative;
-  display: flex;
-  flex-wrap: wrap;
-  gap: 10px 40px;
-  border-top: 1px solid rgb(255 255 255 / 0.28);
-}
-.business-main .business-hero-foot {
-  margin-top: 56px;
-  padding-top: 28px;
-}
-.business-hero-foot li {
-  font-size: 16px;
-  font-weight: 600;
-  line-height: 1.6;
-}
-
 /* ── Headings ── */
 .business-section-heading {
   display: grid;
@@ -285,6 +253,39 @@
 .bl-next b + b {
   width: 38%;
   background: rgb(255 255 255 / 0.22);
+}
+
+/* On opening, the vacancy climbs from the bottom of the list to the top while the
+   others make room, then its SUPER VIP label appears; afterwards it floats slightly. */
+@media (prefers-reduced-motion: no-preference) {
+  .bl-card {
+    position: relative;
+    z-index: 1;
+    animation:
+      bl-climb 1.5s cubic-bezier(0.65, 0, 0.2, 1) 0.6s backwards,
+      bl-float 5s ease-in-out 2.6s infinite;
+  }
+  .bl-next {
+    animation: bl-yield 1.1s cubic-bezier(0.65, 0, 0.2, 1) 0.75s backwards;
+  }
+  .bl-next + .bl-next {
+    animation-delay: 0.6s;
+  }
+  .bl-tier {
+    animation: bl-label 0.5s ease-out 2s backwards;
+  }
+}
+@keyframes bl-climb {
+  from { transform: translateY(164px) scale(0.92); }
+}
+@keyframes bl-yield {
+  from { transform: translateY(-232px); }
+}
+@keyframes bl-label {
+  from { opacity: 0; transform: translateY(6px); }
+}
+@keyframes bl-float {
+  50% { transform: translateY(-7px); }
 }
 
 /* ── Posting in three steps: open text on a rule, no boxes ── */
@@ -776,7 +777,7 @@
     --bz-head: 28px;
   }
   .business-hero {
-    padding: 48px 40px 28px;
+    padding: 48px 40px;
   }
   .business-start {
     padding: 48px 40px 28px;
@@ -820,9 +821,16 @@
     padding: 32px 20px 24px;
     border-radius: 16px;
   }
+  .business-hero {
+    padding-bottom: 32px;
+  }
   .business-hero-mark,
   .bl-next {
     display: none;
+  }
+  /* Without the list around it the card only settles into place. */
+  .bl-card {
+    animation-name: bl-label, bl-float;
   }
   .business-hero-body {
     gap: 32px;
@@ -847,10 +855,6 @@
   .business-start > .ds-btn {
     justify-content: center;
     width: 100%;
-  }
-  .business-main .business-hero-foot {
-    margin-top: 28px;
-    padding-top: 20px;
   }
   .business-account {
     gap: 32px;

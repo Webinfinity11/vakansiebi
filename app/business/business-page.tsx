@@ -52,7 +52,7 @@ const accountPoints = [
   },
   {
     title: 'კანდიდატები ერთ სიაშია',
-    text: 'JOBX-ის რეზიუმით დაინტერესებული კანდიდატი თავად ჩნდება. ელფოსტაზე მიღებულ CV-ს თქვენ ტვირთავთ.',
+    text: 'JOBX-ის რეზიუმეები თავად ჩნდება, დანარჩენს თქვენ ტვირთავთ.',
   },
   {
     title: 'პასუხობთ მზა ტექსტით',
@@ -126,9 +126,6 @@ export async function BusinessPageView({
           ),
         }}
       />
-      <div className="business-beta-bar" role="note">
-        <UiText>{'კომპანიის სივრცე სატესტო რეჟიმში მუშაობს.'}</UiText>
-      </div>
       <PublicHeader />
       <main className="business-main">
         <section className="business-hero" aria-labelledby="business-title">
@@ -177,14 +174,6 @@ export async function BusinessPageView({
             </div>
             <ListingArt />
           </div>
-          <ul className="business-hero-foot">
-            <li>
-              <UiText>უფასო განთავსება</UiText>
-            </li>
-            <li>
-              <UiText>რეგისტრაციის გარეშე</UiText>
-            </li>
-          </ul>
         </section>
 
         <section id="how" aria-labelledby="business-process-title">
@@ -297,7 +286,7 @@ export async function BusinessPageView({
             <p className="business-plan-terms">
               <UiText>
                 {
-                  'ფასიანი პაკეტის 30-დღიანი პერიოდი იწყება განცხადებისა და ჩარიცხვის დადასტურების შემდეგ. დასრულების შემდეგ ვაკანსია უფასო განთავსებაზე რჩება მის ბოლო ვადამდე. თანხა ავტომატურად არ ჩამოიჭრება.'
+                  'თანხა ავტომატურად არ ჩამოიჭრება.'
                 }
               </UiText>
             </p>
