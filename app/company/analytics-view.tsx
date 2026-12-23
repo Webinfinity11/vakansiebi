@@ -1,7 +1,7 @@
 'use client';
 import { useMemo, useState } from 'react';
 import Link from 'next/link';
-import { ArrowDownRight, ArrowUpRight, Lightbulb } from 'lucide-react';
+import { ArrowDownRight, ChevronDown, ArrowUpRight } from 'lucide-react';
 import {
   DropdownMenu,
   DropdownMenuTrigger,
@@ -23,7 +23,7 @@ import { candidateSources, candidateHireTime, candidateApplicationFunnel } from 
 import './analytics-extra.css';
 import { StatusMark } from './status-mark';
 import type { Candidate } from '@/lib/company-candidates';
-import { daysLeft, type CompanyJob } from './company-api';
+import { type CompanyJob } from './company-api';
 
 type Measure = 'view' | 'contact';
 const months = [
@@ -78,14 +78,12 @@ export function AnalyticsView({
   loaded,
   jobs,
   candidates,
-  onOpenJob,
   canEdit = true,
 }: {
   stats: CompanyJobStats[];
   loaded: boolean;
   jobs: CompanyJob[];
   candidates: Candidate[];
-  onOpenJob: (job: CompanyJob) => void;
   canEdit?: boolean;
 }) {
   const [job, setJob] = useState<string>('all');
@@ -135,43 +133,6 @@ export function AnalyticsView({
       .sort((a, b) => b.month.view - a.month.view);
   }, [stats, candidates, titles, since]);
   const average = contactRate(month);
-  const tips = useMemo(() => {
-    const all = contactRate(sumCounts(perJob.map((r) => r.month)));
-    const out: { id: string; text: string; job: CompanyJob }[] = [];
-    for (const r of perJob) {
-      const j = r.job!;
-      if (j.status !== 'published') continue;
-      const rate = contactRate(r.month);
-      const left = daysLeft(j.form.deadline);
-      if (r.month.view >= 20 && rate !== null && all && rate < all / 2)
-        out.push({
-          id: j.id + 'rate',
-          job: j,
-          text: `„${j.title}“ ბევრს უნახავს, მაგრამ ცოტა გიკავშირდებათ — გადახედეთ ხელფასსა და მოთხოვნებს.`,
-        });
-      if (!j.imported && !j.form.salaryFrom && !j.form.salaryTo)
-        out.push({
-          id: j.id + 'salary',
-          job: j,
-          text: `„${j.title}“: მიუთითეთ ანაზღაურების დიაპაზონი.`,
-        });
-      if (left !== null && left >= 0 && left <= 3)
-        out.push({
-          id: j.id + 'deadline',
-          job: j,
-          text: `„${j.title}“: ვადა ${left === 0 ? 'დღეს' : `${left} დღეში`} იწურება. თუ კანდიდატი ჯერ არ შეგირჩევიათ, ვადა გააგრძელეთ.`,
-        });
-      const age = (Date.now() - Date.parse(r.stats.publishedAt)) / 864e5;
-      if (age >= 7 && r.week.view === 0)
-        out.push({
-          id: j.id + 'quiet',
-          job: j,
-          text: `„${j.title}“ ბოლო კვირაში არავის უნახავს — სცადეთ უფრო მარტივი სათაური.`,
-        });
-    }
-    return out.slice(0, 5);
-  }, [perJob]);
-
   const values = series.map((d) => dayValue(d, measure));
   const max = Math.max(1, ...values);
   const step = max <= 5 ? 1 : Math.ceil(max / 4 / 5) * 5;
@@ -229,8 +190,9 @@ export function AnalyticsView({
         </div>
         {jobs.length > 0 && perJob.length > 0 && <div className="cp-head-actions">
           <DropdownMenu>
-            <DropdownMenuTrigger className="cp-btn cp-btn--ghost an-filter">
-              {selectedTitle}
+            <DropdownMenuTrigger className="cl-select" aria-label="ვაკანსიის ფილტრი" data-on={job !== 'all' || undefined}>
+              <span>{selectedTitle}</span>
+              <ChevronDown size={16} aria-hidden="true" />
             </DropdownMenuTrigger>
             <DropdownMenuContent align="end" className="min-w-64">
               <DropdownMenuItem onClick={() => setJob('all')}>
@@ -276,11 +238,7 @@ export function AnalyticsView({
               <span className="cp-metric-label">დაკავშირების მცდელობა</span>
               <strong>{num(contacts(month))}</strong>
               <Trend value={trend(series, 'contact')} />
-            </div>
-            <div>
-              <span className="cp-metric-label">კონვერსია</span>
-              <strong>{pct(average)}</strong>
-              <span className="an-trend">ნახვიდან დაკავშირებამდე</span>
+              {average !== null && <span className="an-trend">{pct(average)} ნახვიდან დაკავშირებამდე</span>}
             </div>
             <div>
               <span className="cp-metric-label">განაცხადი პანელში</span>
@@ -292,33 +250,6 @@ export function AnalyticsView({
               </span>
             </div>
           </div>
-
-            <section className="an-card an-card--tips">
-              <div className="an-card-head">
-                <div>
-                  <h2>რჩევები</h2>
-                </div>
-              </div>
-              {tips.length ? (
-                <ul className="an-tips">
-                  {tips.map((t) => (
-                    <li key={t.id}>
-                      {t.id.endsWith('deadline') ? <StatusMark kind="expiring">{null}</StatusMark> : <Lightbulb size={16} aria-hidden />}
-                      <div>
-                        <p>{t.text}</p>
-                        {canEdit && (
-                          <button type="button" onClick={() => onOpenJob(t.job)}>
-                             რედაქტირება: {t.job.title} </button>
-                        )}
-                      </div>
-                    </li>
-                  ))}
-                </ul>
-              ) : (
-                <p className="an-none">
-                   ყველაფერი რიგზეა: საყურადღებო ვაკანსია ახლა არ გაქვთ. </p>
-              )}
-            </section>
 
           <section className="an-card">
             <div className="an-card-head">
@@ -338,7 +269,7 @@ export function AnalyticsView({
                   )}
                 </p>
               </div>
-              <div className="cc-switch" role="group" aria-label="მაჩვენებელი">
+              <div className="cl-switch" role="group" aria-label="მაჩვენებელი">
                 <button
                   type="button"
                   aria-pressed={measure === 'view'}
@@ -380,6 +311,7 @@ export function AnalyticsView({
                         role="listitem"
                         className="an-bar"
                         data-active={hover === i || undefined}
+                        data-week={i >= series.length - 7 || undefined}
                         aria-label={`${shortDay(d.day)}: ${v}`}
                         onMouseEnter={() => setHover(i)}
                       >
@@ -417,27 +349,6 @@ export function AnalyticsView({
               </div>
             </div>
           </section>
-
-          {extraCards}
-
-            <section className="an-card">
-              <div className="an-card-head">
-                <div>
-                  <h2>რას აკეთებენ ნახვის შემდეგ</h2>
-                </div>
-              </div>
-              <ul className="an-actions">
-                {actions.map((a) => (
-                  <li key={a.kind}>
-                    <span>{a.label}</span>
-                    <span className="an-track">
-                      <i style={{ width: `${(a.n / actionMax) * 100}%` }} />
-                    </span>
-                    <b>{num(a.n)}</b>
-                  </li>
-                ))}
-              </ul>
-            </section>
 
           <section className="an-card an-card--table">
             <div className="an-card-head">
@@ -496,6 +407,30 @@ export function AnalyticsView({
               ))}
             </div>
           </section>
+          <details className="an-more">
+            <summary>დაწვრილებითი მონაცემები<ChevronDown size={16} aria-hidden="true" /></summary>
+          {extraCards}
+
+            <section className="an-card">
+              <div className="an-card-head">
+                <div>
+                  <h2>რას აკეთებენ ნახვის შემდეგ</h2>
+                </div>
+              </div>
+              <ul className="an-actions">
+                {actions.map((a) => (
+                  <li key={a.kind}>
+                    <span>{a.label}</span>
+                    <span className="an-track">
+                      <i style={{ width: `${(a.n / actionMax) * 100}%` }} />
+                    </span>
+                    <b>{num(a.n)}</b>
+                  </li>
+                ))}
+              </ul>
+            </section>
+
+          </details>
           <p className="an-foot">
             მონაცემები ანონიმურია: ითვლება ქმედებები, მათ შორის განმეორებითი ნახვები.
             <span> სულ {num(total.view)} ნახვა გამოქვეყნებიდან.</span>

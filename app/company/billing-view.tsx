@@ -1,7 +1,6 @@
 'use client';
 import './billing.css';
 import Link from 'next/link';
-import { StatusMark } from './status-mark';
 import { useCallback, useEffect, useState } from 'react';
 import {
   invoiceContact,
@@ -34,16 +33,17 @@ export function BillingView() {
   useEffect(() => {
     void load();
   }, [load]);
+  // One blue button on the page: the newest invoice still to be paid.
+  const firstDue = data?.invoices.find((invoice) => invoice.status === 'pending');
   return (
     <>
       <header className="cp-head">
         <div className="cp-head-title">
           <h1>გადახდები</h1>
-          <p>ინვოისები და გადახდის რეკვიზიტები</p>
         </div>
         <button
           type="button"
-          className="cp-btn cp-btn--primary"
+          className="cp-btn cp-btn--ghost"
           disabled={busy}
           onClick={() => void load()}
         >
@@ -58,49 +58,32 @@ export function BillingView() {
       {busy && !data && <p role="status">იტვირთება…</p>}
       {data && (
         <>
+          <section className="cb" aria-label="ინვოისები">
+            {!data.invoices.length && <div className="cp-billing-empty"><p>ინვოისი ჯერ არ გაქვთ.</p><a className="cp-btn cp-btn--ghost" href="/company">ვაკანსიების სია</a></div>}
+            <ul>
+              {data.invoices.map((invoice) => (
+                <li key={invoice.id}>
+                  <div>
+                    <strong>{invoice.vacancy_title}</strong>
+                    <p>№{invoiceNumber(invoice.number)} · {formatDate(invoice.created_at)} · {invoiceServiceLabel(invoice)}, {invoice.service_days} დღე</p>
+                  </div>
+                  <div className="cb-sum">
+                    <b>{invoice.amount_gel} ₾</b>
+                    <span>{invoice.status === 'pending'
+                      ? invoice.renewal_for_expires_at ? 'გასაგრძელებლად გადასახდელია' : 'გადასახდელია'
+                      : invoice.status === 'paid' && !invoice.activated_at
+                        ? 'გადახდილია, განთავსება მოწმდება'
+                        : invoiceStatuses[invoice.status]}</span>
+                  </div>
+                  <div className="cb-acts">
+                    {invoice.status === 'pending' && <Link className={`cp-btn ${invoice.id === firstDue?.id ? 'cp-btn--primary' : 'cp-btn--ghost'}`} href={`/company/jobs/${invoice.job_id}/promote`}>გადახდის მონაცემები</Link>}
+                    <a className="cp-btn cp-btn--ghost" href={`/invoices/${invoice.token}`} target="_blank" rel="noreferrer" title="ინვოისის ნახვა და PDF-ის შენახვა">ინვოისი</a>
+                  </div>
+                </li>
+              ))}
+            </ul>
+          </section>
           <section className="cp-settings">
-            <div className="cp-settings-row">
-              <div className="cp-settings-label">
-                <h2>ინვოისები</h2>
-                <p>
-                  ინვოისის გვერდზე „ბეჭდვა / PDF“-ით ფაილის შენახვაც შეგიძლიათ.
-                </p>
-              </div>
-              <div className="cp-fields">
-                {!data.invoices.length && <div className="cp-billing-empty"><p>ინვოისი ჯერ არ გაქვთ.</p><a className="cp-btn cp-btn--ghost" href="/company">ვაკანსიების სია</a></div>}
-                {data.invoices.map((invoice) => (
-                  <article className="cp-invoice" key={invoice.id}>
-                    <h3>ინვოისი {invoiceNumber(invoice.number)}</h3>
-                    <p>{invoice.vacancy_title}</p>
-                    {invoice.status === 'pending' && <div className="cp-payment-pending">
-                      <strong>{invoice.renewal_for_expires_at ? 'გასაგრძელებლად გადასახდელია' : 'გადასახდელია'} — {invoice.amount_gel} ₾</strong>
-                      <Link href={`/company/jobs/${invoice.job_id}/promote`}>გადახდის მონაცემები</Link>
-                    </div>}
-                    <p>
-                      {invoiceServiceLabel(invoice)} ·{' '}
-                      {invoice.status !== 'pending' && <>{invoice.amount_gel} ₾ · </>}
-                      {invoice.service_days} დღე
-                    </p>
-                    <p>
-                      {[invoiceStatuses[invoice.status] ? <StatusMark key="status" kind={invoice.status}>{invoiceStatuses[invoice.status]}</StatusMark> : null, formatDate(invoice.created_at)].filter(Boolean).map((part, index) => <span key={index}>{index > 0 ? ' · ' : ''}{part}</span>)}
-                    </p>
-                    {invoice.status === 'paid' && !invoice.activated_at && (
-                      <p className="cp-subtle">
-                        განთავსება ელოდება JOBX-ის გუნდის დადასტურებას.
-                      </p>
-                    )}
-                    <a
-                      className="cp-btn cp-btn--ghost cp-btn--sm"
-                      href={`/invoices/${invoice.token}`}
-                      target="_blank"
-                      rel="noreferrer"
-                    >
-                      ნახვა / PDF-ის შენახვა
-                    </a>
-                  </article>
-                ))}
-              </div>
-            </div>
             <div className="cp-settings-row">
               <div className="cp-settings-label">
                 <h2>რეკვიზიტები</h2>

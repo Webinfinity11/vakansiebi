@@ -4,8 +4,8 @@ import { rejectionText, rejectionGuidance } from '@/lib/job-rejection';
 import './job-rejection.css';
 import Link from 'next/link';
 import { canPromoteJob } from './jobs/placement-eligibility';
-import { StatusMark } from './status-mark';
 import { candidateStages, stageLabels, type Candidate, type CandidateStage } from '@/lib/company-candidates';
+import { StatusMark } from './status-mark';
 import { Dialog, DialogContent, DialogTitle, DialogDescription } from '@/components/ui/dialog';
 import { companyRequest, formatTime } from './company-api';
 type Draft = { id: string; jobId: string | null; title: string; updatedBy: string; updatedAt: string };
@@ -51,19 +51,26 @@ const sorts: { value: Sort; label: string }[] = [
   { value: 'deadline', label: 'ვადის მიხედვით' },
   { value: 'title', label: 'დასახელებით' },
 ];
-const groups: { id: JobGroup; label: string }[] = [
+type Group = JobGroup | 'soon';
+const groups: { id: Group; label: string }[] = [
   { id: 'all', label: 'ყველა' },
   { id: 'active', label: 'აქტიური' },
+  { id: 'soon', label: 'ვადა იწურება' },
   { id: 'review', label: 'განხილვაში' },
+  { id: 'fix', label: 'გასასწორებელი' },
   { id: 'closed', label: 'დახურული' },
 ];
-const soonDays = 7;
-const expiringSoon = (j: CompanyJob) => {
-  const left = daysLeft(j.form.deadline);
-  return (
-    j.status === 'published' && left !== null && left >= 0 && left <= soonDays
-  );
+/** From this many days on, the row itself offers to prolong the vacancy. */
+const soonDays = 3;
+/** The „ვადა იწურება“ tab looks a week ahead. */
+const expiringDays = 7;
+const inTab = (job: CompanyJob, group: Group) => {
+  if (group !== 'soon') return inGroup(job, group);
+  const left = daysLeft(job.form.deadline);
+  return inGroup(job, 'active') && left !== null && left >= 0 && left <= expiringDays;
 };
+/** Tabs that appear only when they have something in them. */
+const occasional: Group[] = ['soon', 'fix'];
 const typing = (target: EventTarget | null) =>
   target instanceof HTMLElement &&
   (target.isContentEditable ||
@@ -98,7 +105,7 @@ export function JobsView({
   onCopy: (job: CompanyJob) => void;
   onClose: (job: CompanyJob) => void;
 }) {
-  const [group, setGroup] = useState<JobGroup | 'drafts'>('all');
+  const [group, setGroup] = useState<Group | 'drafts'>('all');
   const [drafts, setDrafts] = useState<Draft[]>([]);
   const [deleting, setDeleting] = useState<Draft | null>(null);
   const [deletingBusy, setDeletingBusy] = useState(false);
@@ -106,7 +113,6 @@ export function JobsView({
   useEffect(() => { let active = true; companyRequest('job-drafts').then(value => { if (active) setDrafts(value); }).catch(e => { if (active) setDraftError(e.message); }); return () => { active = false; }; }, []);
   const newDrafts = drafts.filter(d => !d.jobId);
 
-  const [expiring, setExpiring] = useState(false);
   const [query, setQuery] = useState('');
   const [sort, setSort] = useState<Sort>('new');
   const search = useRef<HTMLInputElement>(null);
@@ -132,21 +138,14 @@ export function JobsView({
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
   }, [canEdit, onCreate]);
-  const counts = useMemo(() => {
-    const count = (g: JobGroup) => jobs.filter((j) => inGroup(j, g)).length;
-    return {
-      all: jobs.length,
-      active: count('active'),
-      review: count('review'),
-      closed: count('closed'),
-      expiring: jobs.filter(expiringSoon).length,
-    };
-  }, [jobs]);
+  const counts = useMemo(
+    () => Object.fromEntries(groups.map((g) => [g.id, jobs.filter((j) => inTab(j, g.id)).length])) as Record<Group, number>,
+    [jobs],
+  );
   const visible = useMemo(() => {
     const q = query.trim().toLowerCase();
     return jobs
-      .filter((j) => group !== 'drafts' && inGroup(j, group))
-      .filter((j) => !expiring || expiringSoon(j))
+      .filter((j) => group !== 'drafts' && inTab(j, group))
       .filter(
         (j) =>
           !q ||
@@ -165,53 +164,13 @@ export function JobsView({
           );
         return b.createdAt.localeCompare(a.createdAt);
       });
-  }, [jobs, group, expiring, query, sort]);
-  function pick(next: JobGroup | 'drafts', soon = false) {
-    setGroup(next);
-    setExpiring(soon);
-  }
-  const metrics = [
-    {
-      key: 'active',
-      label: 'აქტიური',
-      value: counts.active,
-      note: 'ჩანს საიტზე',
-      on: group === 'active' && !expiring,
-      pick: () => pick('active'),
-    },
-    {
-      key: 'review',
-      label: 'განხილვაში',
-      value: counts.review,
-      note: 'ელოდება დადასტურებას',
-      on: group === 'review',
-      pick: () => pick('review'),
-    },
-    {
-      key: 'expiring',
-      label: 'ვადა იწურება',
-      value: counts.expiring,
-      note: `${soonDays} დღეში ან უფრო ადრე`,
-      tone: counts.expiring ? 'warn' : undefined,
-      on: expiring,
-      pick: () => pick('active', true),
-    },
-    {
-      key: 'closed',
-      label: 'დახურული',
-      value: counts.closed,
-      note: 'არქივი',
-      on: group === 'closed',
-      pick: () => pick('closed'),
-    },
-  ];
+  }, [jobs, group, query, sort]);
   const sortLabel = sorts.find((s) => s.value === sort)?.label;
   return (
     <>
       <header className="cp-head">
         <div className="cp-head-title">
           <h1>ვაკანსიები</h1>
-          {loaded && <span>{counts.all}</span>}
         </div>
         <div className="cp-head-actions">
           <label className="cp-search">
@@ -241,50 +200,27 @@ export function JobsView({
         </div>
       </header>
       {intro}
-      <div className="cp-metrics" role="group" aria-label="შეჯამება">
-        {metrics.map((m) => (
-          <button
-            key={m.key}
-            type="button"
-            aria-pressed={m.on}
-            data-tone={m.tone}
-            onClick={() => (m.on ? pick('all') : m.pick())}
-          >
-            <span className="cp-metric-label">{m.label}</span>
-            <strong>{loaded ? m.value : '–'}</strong>
-            <span className="cp-metric-note">{m.note}</span>
-          </button>
-        ))}
-      </div>
-      <section className="cp-jobs-list">
-      <div className="cp-tabs-row">
-        <div className="cp-tabs" role="group" aria-label="სტატუსი">
-          {groups.map((g) => (
+      <section className="cj">
+      <div className="cj-bar">
+        <div className="cj-tabs" role="group" aria-label="სტატუსი">
+          {groups.filter((g) => !occasional.includes(g.id) || counts[g.id] > 0 || group === g.id).map((g) => (
             <button
               key={g.id}
               type="button"
-              aria-pressed={group === g.id && !expiring}
-              onClick={() => pick(g.id)}
+              aria-pressed={group === g.id}
+              data-alert={g.id === 'fix' && counts.fix > 0 ? '' : undefined}
+              onClick={() => setGroup(g.id)}
             >
               {g.label}
-              <span>{counts[g.id]}</span>
+              <span>{loaded ? counts[g.id] : ''}</span>
             </button>
           ))}
-          <button type="button" aria-pressed={group === 'drafts'} onClick={() => pick('drafts')}>მონახაზები<span>{newDrafts.length}</span></button>
-          {expiring && (
-            <button
-              type="button"
-              aria-pressed
-              className="cp-tab-chip"
-              onClick={() => pick('all')}
-            >
-               ვადა იწურება × </button>
-          )}
+          <button type="button" aria-pressed={group === 'drafts'} onClick={() => setGroup('drafts')}>მონახაზები<span>{newDrafts.length}</span></button>
         </div>
         <DropdownMenu>
-          <DropdownMenuTrigger className="cp-btn cp-btn--ghost cp-btn--sm">
-            <ArrowDownUp size={14} />
-            {sortLabel}
+          <DropdownMenuTrigger className="cp-btn cp-btn--ghost cj-sort" aria-label={`დალაგება: ${sortLabel}`}>
+            <ArrowDownUp size={15} />
+            <span>{sortLabel}</span>
           </DropdownMenuTrigger>
           <DropdownMenuContent align="end" className="cp-menu min-w-52">
             <DropdownMenuRadioGroup
@@ -308,9 +244,9 @@ export function JobsView({
         </article>)}
         {!newDrafts.length && <div className="cp-empty"><p>მონახაზები არ არის</p>{canEdit && <Link className="cp-btn cp-btn--ghost" href="/company/jobs/new">ახალი ვაკანსია</Link>}</div>}
       </div> : !loaded ? (
-        <div className="cp-table" aria-busy="true">
+        <div className="cj-list" aria-busy="true">
           {[0, 1, 2, 3].map((i) => (
-            <div key={i} className="cp-row cp-row--loading">
+            <div key={i} className="cj-row">
               <span className="ds-skeleton" />
             </div>
           ))}
@@ -333,23 +269,20 @@ export function JobsView({
             type="button"
             className="cp-btn cp-btn--ghost cp-btn--sm"
             onClick={() => {
-              pick('all');
+              setGroup('all');
               setQuery('');
             }}
           >
              ფილტრების მოხსნა </button>
         </div>
       ) : (
-        <div className="cp-table" role="table" aria-label="ვაკანსიები">
-          <div className="cp-row cp-row--head" role="row">
-            <span role="columnheader">ვაკანსია</span>
-            <span role="columnheader">სტატუსი</span>
-            <span role="columnheader">ანაზღაურება</span>
-            <span role="columnheader">ვადა</span>
-            <span role="columnheader">დამატებულია</span>
-            <span role="columnheader" className="cp-sr">
-               მოქმედებები </span>
-          </div>
+        <>
+        <div className="cj-row cj-row--head" aria-hidden="true">
+          <span>ვაკანსია</span>
+          <span>კანდიდატები</span>
+          <span>სტატუსი</span>
+        </div>
+        <ul className="cj-list" aria-label="ვაკანსიები">
           {visible.map((job) => (
             <JobRow
               key={job.id}
@@ -367,23 +300,14 @@ export function JobsView({
               onClose={onClose}
             />
           ))}
-        </div>
+        </ul>
+        </>
       )}
       </section>
       <Dialog open={!!deleting} onOpenChange={open => { if (!open && !deletingBusy) setDeleting(null); }}><DialogContent className="cp-dialog"><DialogTitle>მონახაზის წაშლა</DialogTitle><DialogDescription>მონახაზი წაიშლება. ამ მოქმედების გაუქმება შეუძლებელია.</DialogDescription><div className="cp-dialog-actions"><button className="cp-btn cp-btn--ghost" disabled={deletingBusy} onClick={() => setDeleting(null)}>გაუქმება</button><button className="cp-btn cp-btn--danger" disabled={deletingBusy} onClick={async () => { if (!deleting) return; setDeletingBusy(true); try { await companyRequest('job-drafts', { action: 'delete', id: deleting.id }); setDrafts(list => list.filter(d => d.id !== deleting.id)); setDeleting(null); } catch(e) { onError(e instanceof Error ? e.message : 'მონახაზის წაშლა ვერ მოხერხდა'); } finally { setDeletingBusy(false); } }}>მონახაზის წაშლა</button></div></DialogContent></Dialog>
 
     </>
   );
-}
-
-/** Share of the posting period that is still left, 0–1. */
-function remaining(job: CompanyJob, left: number | null) {
-  if (left === null) return 0;
-  if (left <= 0) return 0;
-  const start = job.publishedAt ?? job.createdAt;
-  const total = daysLeft(job.form.deadline, new Date(start));
-  if (!total || total <= 0) return 1;
-  return Math.min(1, left / total);
 }
 
 function JobRow({
@@ -411,124 +335,88 @@ function JobRow({
   onClose: (job: CompanyJob) => void;
 }) {
   const canPromote = canPromoteJob(job, !!canManageBilling, approved, new Date());
-  const rejection = job.rejection;
+  const rejection = job.status === 'rejected' ? job.rejection : null;
   const status = jobStatus(job);
   const closed = isClosed(job);
   const expired = isExpired(job);
+  const open = job.status === 'published' && !expired;
   const left = daysLeft(job.form.deadline);
-  const urgency = closed
-    ? undefined
-    : left !== null && left < 0
-      ? 'over'
-      : left !== null && left <= soonDays
-        ? 'soon'
-        : 'ok';
-  const salary = salaryText(job);
+  const soon = open && left !== null && left <= soonDays;
   const reopen = ['archived', 'rejected'].includes(job.status);
-  const place = [
+  const due = job.invoice?.status === 'pending' ? job.invoice : null;
+  const tier =
+    job.placement && job.placement !== 'standard' && job.placementExpiresAt &&
+    new Date(job.placementExpiresAt).getTime() > Date.now()
+      ? `${placementLabels[job.placement]} ${formatUntilDate(job.placementExpiresAt)}`
+      : '';
+  const meta = [
     job.form.city,
     !job.imported && job.form.mode !== 'ადგილზე' ? job.form.mode : '',
-  ]
-    .filter(Boolean)
-    .join(' · ');
+    salaryText(job) || 'ანაზღაურება მითითებული არ არის',
+    `დაემატა ${formatDate(job.createdAt)}`,
+  ].filter(Boolean);
+  const notes = [
+    /* An unpaid order also marks the vacancy for review; that is not an edit. */
+    job.needsReview && job.status === 'published' && !due ? (job.nameInReview ? 'კომპანიის სახელი მოწმდება' : 'ცვლილება განხილვაშია') : '',
+    job.invoice?.status === 'paid' && job.placement === 'standard' ? 'გადახდილია, ელოდება განთავსების დადასტურებას' : '',
+  ].filter(Boolean);
+  /* One step the row needs now; everything else is in the menu beside it. */
+  const step: { label: string; href: string; quiet?: boolean } | null = !canEdit
+      ? null
+      : job.status === 'rejected'
+        ? { label: 'გასწორება', href: `/company/jobs/${job.id}/edit` }
+        : expired || soon
+          ? { label: 'გაგრძელება', href: `/company/jobs/${job.id}/extend` }
+          : canPromote
+            ? { label: 'წინ წამოწევა', href: `/company/jobs/${job.id}/promote`, quiet: true }
+            : null;
+  const title = canEdit
+    ? <Link href={`/company/jobs/${job.id}/edit`}>{job.title}</Link>
+    : job.publicPath
+      ? <a href={job.publicPath} target="_blank" rel="noopener noreferrer">{job.title}</a>
+      : <strong>{job.title}</strong>;
   return (
-    <div
-      className="cp-row"
-      role="row"
-      data-closed={closed || undefined}
-      data-read-only={!canEdit || undefined}
-      onClick={(e) => {
-        // Clicks inside the row's menu reach here through the React portal; only plain
-        // clicks on the row itself open the editor.
-        if (!e.currentTarget.contains(e.target as Node)) return;
-        if ((e.target as HTMLElement).closest('button,a')) return;
-        if (canEdit) onEdit(job);
-      }}
-    >
-      <div role="cell" className="cp-cell-title">
-        {canEdit ? (
-          <button type="button" onClick={() => onEdit(job)}>
-            {job.title}
-          </button>
-        ) : (
-          <strong>{job.title}</strong>
-        )}
-        <span>{place}</span>
-        {job.status === 'rejected' && <div className="cp-job-rejection">
-          {rejection && <><StatusMark kind="rejected">{rejectionText(rejection.reason, rejection.note)}</StatusMark><p>{rejectionGuidance[rejection.reason]}</p></>}
-          {canEdit && <Link href={`/company/jobs/${job.id}/edit`}>გასწორება და ხელახლა გაგზავნა</Link>}
-        </div>}
-        {candidates.length > 0 && <div className="cp-stage-bar" aria-hidden="true">
-          {candidateStages.map(stage => {
-            const count = candidates.filter(c => c.stage === stage).length;
-            return count > 0 ? <i key={stage} data-stage={stage} style={{ flex: count }} /> : null;
-          })}
-        </div>}
-        <div className="cp-stage-counts" aria-label="კანდიდატების ეტაპები">
-          {candidates.length ? [...candidateStages, 'all' as const].map(stage => {
-            const count = stage === 'all' ? candidates.length : candidates.filter(c => c.stage === stage).length;
-            return count > 0 ? <button type="button" key={stage} data-stage={stage} onClick={() => onCandidates(job.id, stage === 'all' ? undefined : stage)}><StatusMark kind={stage}>{stage === 'all' ? 'სულ' : stageLabels[stage]}{' '}<b>{count}</b></StatusMark></button> : null;
-          }) : <span>განაცხადები ჯერ არ არის</span>}
-        </div>
-        {canEdit && expired && <Link className="cp-btn cp-btn--primary cp-btn--sm" href={`/company/jobs/${job.id}/extend`}>ვადის გაგრძელება</Link>}
-        {hasDraft && (canEdit ? <Link href={`/company/jobs/${job.id}/edit`}>შეუნახავი ცვლილებები</Link> : <span>შეუნახავი ცვლილებები</span>)}
-
-        {job.placement &&
-          job.placement !== 'standard' &&
-          job.placementExpiresAt &&
-          new Date(job.placementExpiresAt).getTime() > Date.now() && (
-            <span>
-              {placementLabels[job.placement]} აქტიურია{' '}
-              {formatUntilDate(job.placementExpiresAt)}</span>
-          )}
-        {job.invoice?.status === 'pending' && (
-          <div className="cp-payment-pending">
-            <strong>{job.invoice.renewal_for_expires_at ? 'გასაგრძელებლად გადასახდელია' : 'გადასახდელია'} — {job.invoice.amount_gel} ₾</strong>
-            <Link href={`/company/jobs/${job.id}/promote`}>გადახდის მონაცემები</Link>
+    <li className="cj-row" data-closed={closed || undefined}>
+      <div className="cj-title">
+        <p className="cj-name">{title}{tier && <b>{tier}</b>}</p>
+        <p>{meta.join(' · ')}</p>
+        {notes.length > 0 && <p className="cj-note">{notes.join(' · ')}</p>}
+        {hasDraft && <p className="cj-note">შეუნახავი ცვლილებები{canEdit && <> <Link href={`/company/jobs/${job.id}/edit`}>გაგრძელება</Link></>}</p>}
+        {rejection && <p className="cj-reason"><b>{rejectionText(rejection.reason, rejection.note)}.</b> {rejectionGuidance[rejection.reason]}</p>}
+      </div>
+      <div className="cj-people">
+        {candidates.length ? <>
+          <button type="button" onClick={() => onCandidates(job.id)}><b>{candidates.length}</b> კანდიდატი</button>
+          <div className="cj-stages" role="group" aria-label="კანდიდატების ეტაპები">
+            {candidateStages.map((stage) => {
+              const count = candidates.filter((c) => c.stage === stage).length;
+              return count > 0 ? <button type="button" key={stage} data-stage={stage} onClick={() => onCandidates(job.id, stage)}>{stageLabels[stage]} {count}</button> : null;
+            })}
           </div>
-        )}
-        {job.invoice?.status === 'paid' && job.placement === 'standard' && (
-          <span>გადახდილია · ელოდება განთავსების დადასტურებას</span>
-        )}
-        {canPromote && (
-            <Link className="cp-btn cp-btn--ghost cp-btn--sm" href={`/company/jobs/${job.id}/promote`}>წინ წამოწევა</Link>
-          )}
+        </> : open ? <span>ჯერ არ არის</span> : null}
       </div>
-      <div role="cell" className="cp-cell-status">
-        <StatusMark kind={expired ? 'expiring' : job.status} className="cp-status" data-tone={status.tone}>
-          {status.label}
-        </StatusMark>
-        {job.needsReview && job.status === 'published' && job.invoice?.status !== 'pending' && (
-          <StatusMark kind="update" className="cp-subtle">{job.nameInReview ? 'კომპანიის სახელი მოწმდება' : 'ცვლილება განხილვაშია'}</StatusMark>
-        )}
+      <div className="cj-status">
+        <strong data-tone={expired || job.status === 'rejected' ? 'bad' : closed ? 'off' : undefined}><StatusMark kind={expired ? 'expiring' : job.status}>{status.label}</StatusMark></strong>
+        <span data-soon={soon || undefined}>
+          {open || (job.status === 'pending' && left !== null)
+            ? deadlineText(left)
+            : expired
+              ? formatDate(job.form.deadline)
+              : rejection?.createdAt ? formatDate(rejection.createdAt) : null}
+        </span>
       </div>
-      <div role="cell" className="cp-cell-salary">
-        {salary || <span className="cp-subtle">არ არის მითითებული</span>}
+      <div className="cj-step">
+        {step && <Link className={step.quiet ? 'cj-quiet' : 'cp-btn cp-btn--ghost'} href={step.href}>{step.label}</Link>}
+        {due && <Link className="cj-pay" href={`/company/jobs/${job.id}/promote`} title={due.renewal_for_expires_at ? 'გასაგრძელებლად გადასახდელია' : 'გადასახდელია'}>გადახდა {due.amount_gel} ₾</Link>}
       </div>
-      <div role="cell" className="cp-cell-deadline" data-urgency={urgency}>
-        {closed ? (
-          <span className="cp-subtle">—</span>
-        ) : (
-          <>
-            <span>{deadlineText(left)}</span>
-            <span className="cp-meter" aria-hidden>
-              <span style={{ width: `${remaining(job, left) * 100}%` }} />
-            </span>
-          </>
-        )}
-      </div>
-      <div role="cell" className="cp-cell-date">
-        {formatDate(job.createdAt)}
-      </div>
-
-      <div role="cell" className="cp-cell-actions">
+      <div className="cj-menu">
             {(canEdit || job.publicPath) && <DropdownMenu>
               <DropdownMenuTrigger
                 className="cp-icon-btn"
                 aria-label={`სხვა მოქმედებები: ${job.title}`}
                 title={`სხვა მოქმედებები: ${job.title}`}
               >
-                <MoreHorizontal size={16} />
+                <MoreHorizontal size={18} />
               </DropdownMenuTrigger>
               <DropdownMenuContent align="end" className="cp-menu min-w-48">
                 {canEdit && <DropdownMenuItem onClick={() => onEdit(job)}>
@@ -552,6 +440,6 @@ function JobRow({
               </DropdownMenuContent>
             </DropdownMenu>}
       </div>
-    </div>
+    </li>
   );
 }

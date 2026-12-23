@@ -48,7 +48,7 @@ export function ProfileLogo({ profile, onChange, logo, initial }: {
   }
 
   return (
-    <div className="cp-cover-pick" aria-busy={busy}>
+    <div className="cp-cover-pick cp-logo-pick" aria-busy={busy}>
       <div className="cp-logo-field">
         <span className="cp-avatar cp-avatar--lg">
           {logo ? <img src={logo} alt="კომპანიის ლოგო" /> : initial}

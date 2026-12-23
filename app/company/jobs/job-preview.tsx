@@ -1,6 +1,5 @@
 'use client';
 import { shortCompanyDescription, visibleJobDeadline } from '@/lib/company-job-form';
-import { StatusMark } from '../status-mark';
 import type { CompanyJobForm } from '@/lib/company-job-form';
 import { submissionVacancy } from '@/lib/job-submission';
 import { qualityHints } from '@/lib/company-job-steps';
@@ -26,8 +25,8 @@ export function JobPreview({ form, profile, importedSalary, variant = 'company',
       </>}
       {company && (profile.description || profile.benefits.length > 0 || profile.whyUs) && <section className="jw-company-about">
         {profile.description && <><h3>კომპანიის შესახებ</h3><p>{shortCompanyDescription(profile.description)}</p></>}
-        {profile.benefits.length > 0 && <><h3>შეღავათები</h3><div className="jw-benefits">{profile.benefits.map(benefit => <StatusMark key={benefit} kind="hired">{benefit}</StatusMark>)}</div></>}
-        {profile.whyUs && <><h3>რატომ ჩვენ</h3><p>{shortCompanyDescription(profile.whyUs)}</p></>}
+        {profile.benefits.length > 0 && <><h3>ბენეფიტები</h3><ul className="jw-perks">{profile.benefits.map(benefit => <li key={benefit}>{benefit}</li>)}</ul></>}
+        {profile.whyUs && <><h3>რატომ ჩვენთან</h3><p>{shortCompanyDescription(profile.whyUs)}</p></>}
         <p className="cp-subtle">ეს ინფორმაცია თქვენი კომპანიის გვერდიდან ავტომატურად ერთვის.</p>
       </section>}
       <button type="button" className={company ? 'cp-btn cp-btn--secondary' : 'post-secondary'} disabled>{t('CV-ის გაგზავნა')}</button>

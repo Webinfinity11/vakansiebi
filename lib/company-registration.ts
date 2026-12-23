@@ -51,8 +51,3 @@ export function missingCompanyDetails(d: Partial<Record<keyof CompanyDetails, st
     .filter((key) => !(d[key] ?? '').trim())
     .map((key) => companyDetailLabels[key]);
 }
-
-export const invitationSchema = z.object({
-  email: z.email().trim().toLowerCase().max(254),
-  role: z.enum(['recruiter', 'viewer']),
-});

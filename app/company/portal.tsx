@@ -15,7 +15,6 @@ import {
   BarChart3,
   Users,
   UsersRound,
-  UserPlus,
   MoreHorizontal,
   PanelLeftClose,
   PanelLeftOpen,
@@ -39,7 +38,7 @@ import {
   type CompanyJob,
   type CompanyProfile,
 } from "./company-api";
-import type { Candidate, CandidateStage } from "@/lib/company-candidates";
+import { normalizeCandidateStage, type Candidate, type CandidateStage } from "@/lib/company-candidates";
 import { BillingView } from "./billing-view";
 import { CompanyDetailsForm } from "./company-details";
 import { missingCompanyDetails, type CompanyDetails } from "@/lib/company-registration";
@@ -52,7 +51,7 @@ import { TalentView } from "./talent-view";
 import { AnalyticsView } from "./analytics-view";
 import type { CompanyJobStats } from "@/lib/company-analytics";
 import "./portal.css";
-import { TeamView } from "./team-view";
+import "./workspace.css";
 
 type Tab =
   | "jobs"
@@ -61,8 +60,7 @@ type Tab =
   | "analytics"
   | "profile"
   | "billing"
-  | "security"
-  | "team";
+  | "security";
 const nav: { id: Tab; label: string; Icon: typeof Briefcase }[] = [
   { id: "jobs", label: "ვაკანსიები", Icon: Briefcase },
   { id: "candidates", label: "კანდიდატები", Icon: Users },
@@ -70,8 +68,12 @@ const nav: { id: Tab; label: string; Icon: typeof Briefcase }[] = [
   { id: "analytics", label: "ანალიტიკა", Icon: BarChart3 },
   { id: "profile", label: "კომპანიის გვერდი", Icon: Building2 },
   { id: "billing", label: "გადახდები", Icon: CreditCard },
-  { id: "team", label: "გუნდი", Icon: UserPlus },
   { id: "security", label: "ანგარიში", Icon: Settings },
+];
+/* The same order as `nav`: daily work first, the company's own pages below it. */
+const navGroups: { title: string; ids: Tab[] }[] = [
+  { title: "შერჩევა", ids: ["jobs", "candidates", "talent", "analytics"] },
+  { title: "კომპანია", ids: ["profile", "billing", "security"] },
 ];
 
 const googleErrors: Record<string, string> = {
@@ -107,14 +109,15 @@ function GoogleMark() {
 export function CompanyPortal({
   identity,
   googleEnabled = false,
+  navFolded: initialNavFolded = false,
 }: {
   identity: CompanyIdentity | null;
   googleEnabled?: boolean;
+  navFolded?: boolean;
 }) {
   const [registering, setRegistering] = useState(false);
   // "Forgot password": the address form, then the address the letter went to.
   const [recovering, setRecovering] = useState<false | 'ask' | { sentTo: string }>(false);
-  const [inviteToken, setInviteToken] = useState("");
   // A one-time "create your password" link from JOBX: whose account it opens.
   const [setupToken, setSetupToken] = useState("");
   const [setupFor, setSetupFor] = useState<{ name: string; email: string; reset?: boolean } | null>(null);
@@ -125,37 +128,42 @@ export function CompanyPortal({
   const [detailsDirty, setDetailsDirty] = useState(false);
   const [moreOpen, setMoreOpen] = useState(false);
   // The desktop sidebar can fold to icons; the choice is remembered on this device.
-  const [navFolded, setNavFolded] = useState(false);
-  useEffect(() => {
-    setNavFolded(localStorage.getItem("jobx-company-nav") === "folded");
-  }, []);
+  // A cookie, so the server already draws the chosen width and the page does not jump on load.
+  const [navFolded, setNavFolded] = useState(initialNavFolded);
   function toggleNav() {
-    setNavFolded((folded) => {
-      localStorage.setItem("jobx-company-nav", folded ? "open" : "folded");
-      return !folded;
-    });
+    document.cookie = `jobx-company-nav=${navFolded ? "open" : "folded"}; path=/company; max-age=31536000; samesite=lax`;
+    setNavFolded(!navFolded);
   }
   const [loginNotice, setLoginNotice] = useState("");
   const [loginUsername, setLoginUsername] = useState("");
+  const [profile, setProfile] = useState<CompanyProfile | null>(null);
+  // The company page as last saved: the logo is stored at once, the rest waits for the button.
+  const [savedProfile, setSavedProfile] = useState<CompanyProfile | null>(null);
+  const profileDirty = !!profile && !!savedProfile &&
+    (["website", "description", "whyUs", "benefits", "cvBoxEnabled", "coverUrl"] as const)
+      .some((key) => JSON.stringify(profile[key] ?? "") !== JSON.stringify(savedProfile[key] ?? ""));
+  const unsaved = detailsDirty || profileDirty;
   const confirmLeaving = useCallback(() => {
-    if (detailsDirty && !window.confirm("შეუნახავი ცვლილებები დაიკარგება. გადავიდეთ?")) return false;
+    if (unsaved && !window.confirm("შეუნახავი ცვლილებები დაიკარგება. გადავიდეთ?")) return false;
     setDetailsDirty(false);
+    if (profileDirty && savedProfile)
+      setProfile((current) => current && { ...savedProfile, logoUrl: current.logoUrl, version: current.version });
     return true;
-  }, [detailsDirty]);
+  }, [unsaved, profileDirty, savedProfile]);
   const setTab = useCallback((next: Tab) => {
     if (next !== tab && !confirmLeaving()) return false;
     setTabState(next);
     return true;
   }, [tab, confirmLeaving]);
   useEffect(() => {
-    if (!detailsDirty) return;
+    if (!unsaved) return;
     const warn = (event: BeforeUnloadEvent) => {
       event.preventDefault();
       event.returnValue = "";
     };
     window.addEventListener("beforeunload", warn);
     return () => window.removeEventListener("beforeunload", warn);
-  }, [detailsDirty]);
+  }, [unsaved]);
   useEffect(() => {
     try {
       if (sessionStorage.getItem("jobx.company.sessionExpired") === "1") {
@@ -175,9 +183,8 @@ export function CompanyPortal({
     setTab(place.tab);
     setSelected(place.entry);
     if (place.job || place.stage)
-      setCandidateFilter({ jobId: place.job, stage: place.stage as CandidateStage | undefined });
+      setCandidateFilter({ jobId: place.job, stage: place.stage ? normalizeCandidateStage(place.stage) : undefined });
     setUrlReady(true);
-    setInviteToken(params.get("invite") || "");
     const setup = params.get("setup") || "";
     setSetupToken(setup);
     if (setup)
@@ -207,7 +214,6 @@ export function CompanyPortal({
   const missing = missingCompanyDetails(details);
   const [jobs, setJobs] = useState<CompanyJob[]>([]);
   const [loaded, setLoaded] = useState(false);
-  const [profile, setProfile] = useState<CompanyProfile | null>(null);
   const [candidateFilter, setCandidateFilter] = useState<
     { jobId?: string; stage?: CandidateStage } | undefined
   >();
@@ -289,6 +295,7 @@ export function CompanyPortal({
     const [a, b] = await Promise.all([request("jobs"), request("profile")]);
     setJobs(a);
     setProfile(b);
+    setSavedProfile(b);
     setLoaded(true);
   }
   useEffect(() => {
@@ -311,6 +318,7 @@ export function CompanyPortal({
       .then(([a, b, c, d]) => {
         setJobs(a);
         setProfile(b);
+        setSavedProfile(b);
         setCandidates(c);
         setStats(d);
         setLoaded(true);
@@ -359,16 +367,7 @@ export function CompanyPortal({
     event.preventDefault();
     const data = Object.fromEntries(new FormData(event.currentTarget));
     await action(async () => {
-      await request(
-        inviteToken ? "team/accept" : "register",
-        inviteToken
-          ? {
-              token: inviteToken,
-              name: data.representativeName,
-              password: data.password,
-            }
-          : data,
-      );
+      await request("register", data);
       window.location.href = "/company";
     });
   }
@@ -468,14 +467,14 @@ export function CompanyPortal({
       </button>
     </output>
   );
-  if (!identity || identity.mustChangePassword || inviteToken || setupToken) {
-    const choosing = !identity && !inviteToken && !setupToken;
+  if (!identity || identity.mustChangePassword || setupToken) {
+    const choosing = !identity && !setupToken;
     return (
-      <div className="cp cp--auth">
+      <div className="cp cpx cp--auth">
         <div className="cp-auth-shell">
           <aside className="cp-auth-aside">
             <span className="cp-auth-kicker">კომპანიის სივრცე</span>
-            <h2>შერჩევის მთელი პროცესი ერთ სივრცეში</h2>
+            <h2>გამოაქვეყნეთ ვაკანსია და შეარჩიეთ კანდიდატი</h2>
             <ul>
               <li>
                 <Briefcase size={18} />
@@ -483,11 +482,11 @@ export function CompanyPortal({
               </li>
               <li>
                 <UsersRound size={18} />
-                კანდიდატები ეტაპების მიხედვით: ახალი, გასაუბრება, შეთავაზება
+                კანდიდატები ეტაპების მიხედვით: ახალი, გასაუბრება, აყვანილი
               </li>
               <li>
                 <Database size={18} />
-                CV ბაზა, ანალიტიკა და გუნდთან ერთად მუშაობა
+                CV ბაზა და ვაკანსიების ანალიტიკა
               </li>
             </ul>
             <p>კომპანიის სივრცე სატესტო რეჟიმში მუშაობს.</p>
@@ -567,14 +566,10 @@ export function CompanyPortal({
                     {busy ? "ინახება…" : "შენახვა"}
                   </button>
                 </form>
-              ) : registering || inviteToken ? (
+              ) : registering ? (
                 <form className="cp-auth-form" onSubmit={register}>
-                  <h1>
-                    {inviteToken
-                      ? "გუნდში გაწევრიანება"
-                      : "კომპანიის რეგისტრაცია"}
-                  </h1>
-                  {google && !inviteToken && (
+                  <h1>კომპანიის რეგისტრაცია</h1>
+                  {google && (
                     <div className="cp-auth-linked">
                       <GoogleMark />
                       <span>
@@ -591,18 +586,6 @@ export function CompanyPortal({
                          გაუქმება </button>
                     </div>
                   )}
-                  {inviteToken ? (
-                    <label>
-                       საკონტაქტო პირი (სახელი, გვარი) <input
-                        className="cp-input"
-                        name="representativeName"
-                        autoComplete="name"
-                        required
-                        minLength={2}
-                        maxLength={120}
-                      />
-                    </label>
-                  ) : (
                     <>
                       <label>
                          კომპანიის დასახელება <input
@@ -652,8 +635,7 @@ export function CompanyPortal({
                         <input type="hidden" name="representativeName" value={google.name} />
                       )}
                     </>
-                  )}
-                  {!(google && !inviteToken) && (
+                  {!google && (
                     <label>
                        პაროლი <NewPasswordInput />
                     </label>
@@ -662,11 +644,7 @@ export function CompanyPortal({
                     className="cp-btn cp-btn--primary cp-btn--block"
                     disabled={busy}
                   >
-                    {busy
-                      ? "მიმდინარეობს…"
-                      : inviteToken
-                        ? "გუნდში გაწევრიანება"
-                        : "რეგისტრაცია"}
+                    {busy ? "მიმდინარეობს…" : "რეგისტრაცია"}
                   </button>
                 </form>
               ) : !identity && recovering ? (
@@ -773,58 +751,70 @@ export function CompanyPortal({
   const openJobs = jobs.filter((j) => inGroup(j, "active")).length;
   const unseen = candidates.filter((c) => !c.seen).length;
   const visibleNav = nav.filter((item) =>
-    (item.id !== "billing" && item.id !== "team") || identity.role === "owner",
+    item.id !== "billing" || identity.role === "owner",
   );
   const { more } = mobileNav(visibleNav);
   return (
-    <div className="cp" data-nav-folded={navFolded || undefined}>
-      <aside className="cp-side">
-        <div className="cp-workspace">
+    <div className="cp cpx" data-nav-folded={navFolded || undefined}>
+      <aside className="cs-side">
+        <div className="cs-workspace">
           {avatar}
           <div>
-            <strong>{identity.name}</strong>
+            <strong title={identity.name}>{identity.name}</strong>
             <span>კომპანიის სივრცე</span>
           </div>
+          <Link href="/" className="cs-site-link">
+            jobx.ge
+            <ArrowUpRight size={15} aria-hidden="true" />
+          </Link>
         </div>
-        <nav className="cp-nav" aria-label="კომპანიის მართვა">
-          {visibleNav
-            .map(({ id, label, Icon }) => (
-              <a
-                key={id}
-                href={companyHref({ tab: id, entry: null })}
-                data-nav={id}
-                data-mobile-more={more.some((item) => item.id === id) || undefined}
-                title={navFolded ? label : undefined}
-                aria-current={tab === id ? "page" : undefined}
-                onClick={(event) => {
-                  if (!plainClick(event)) return;
-                  event.preventDefault();
-                  if (!setTab(id)) return;
-                  setSelected(null);
-                  if (id === "candidates") setCandidateFilter(undefined);
-                  setError("");
-                }}
-              >
-                <Icon size={16} />
-                {label}
-                {id === "jobs" && loaded && <span>{openJobs}</span>}
-                {id === "candidates" && unseen > 0 && (
-                  <span className="cp-nav-badge">{unseen}</span>
-                )}
-              </a>
-            ))}
+        <nav className="cs-nav" aria-label="კომპანიის მართვა">
+          {navGroups.map((group) => (
+            <div key={group.title} className="cs-group" role="group" aria-label={group.title}>
+              <p aria-hidden="true">{group.title}</p>
+              {visibleNav
+                .filter((item) => group.ids.includes(item.id))
+                .map(({ id, label, Icon }) => (
+                  <a
+                    key={id}
+                    href={companyHref({ tab: id, entry: null })}
+                    data-nav={id}
+                    data-mobile-more={more.some((item) => item.id === id) || undefined}
+                    title={navFolded ? label : undefined}
+                    aria-current={tab === id ? "page" : undefined}
+                    onClick={(event) => {
+                      if (!plainClick(event)) return;
+                      event.preventDefault();
+                      if (!setTab(id)) return;
+                      setSelected(null);
+                      if (id === "candidates") setCandidateFilter(undefined);
+                      setError("");
+                    }}
+                  >
+                    <Icon size={18} aria-hidden="true" />
+                    <b>{label}</b>
+                    {id === "jobs" && loaded && openJobs > 0 && (
+                      <span aria-label={`აქტიური: ${openJobs}`}>{openJobs}</span>
+                    )}
+                    {id === "candidates" && unseen > 0 && (
+                      <span data-fresh="" aria-label={`ახალი: ${unseen}`}>{unseen}</span>
+                    )}
+                  </a>
+                ))}
+            </div>
+          ))}
           <Dialog open={moreOpen} onOpenChange={setMoreOpen}>
             <DialogTrigger
-              className="cp-mobile-more"
+              className="cs-more"
               data-nav="more"
               aria-expanded={moreOpen}
               aria-current={more.some((item) => item.id === tab) ? "page" : undefined}
             >
-              <MoreHorizontal size={16} />მეტი
+              <MoreHorizontal size={18} aria-hidden="true" /><b>მეტი</b>
             </DialogTrigger>
             <DialogContent className="cp-dialog cp-mobile-menu">
-              <DialogTitle>მეტი</DialogTitle>
-              <DialogDescription>კომპანიის მართვა</DialogDescription>
+              <DialogTitle>კომპანია</DialogTitle>
+              <DialogDescription className="sr-only">კომპანიის გვერდი, გადახდები და ანგარიში</DialogDescription>
               <nav aria-label="კომპანიის დამატებითი მენიუ">
                 {more.map(({ id, label, Icon }) => (
                   <a key={id} href={companyHref({ tab: id, entry: null })}
@@ -845,32 +835,28 @@ export function CompanyPortal({
             </DialogContent>
           </Dialog>
         </nav>
-        <div className="cp-side-foot">
+        <div className="cs-foot">
           <button
             type="button"
-            className="cp-side-link cp-side-fold"
+            className="cs-fold"
             aria-expanded={!navFolded}
             title={navFolded ? "მენიუს გაშლა" : undefined}
             onClick={toggleNav}
           >
-            {navFolded ? <PanelLeftOpen size={15} /> : <PanelLeftClose size={15} />}
-            {navFolded ? "მენიუს გაშლა" : "მენიუს დაკეცვა"}
+            {navFolded ? <PanelLeftOpen size={18} aria-hidden="true" /> : <PanelLeftClose size={18} aria-hidden="true" />}
+            <b>{navFolded ? "მენიუს გაშლა" : "მენიუს დაკეცვა"}</b>
           </button>
-          <Link href="/" className="cp-side-link" title={navFolded ? "jobx.ge" : undefined}>
-            <ArrowUpRight size={15} />
-            jobx.ge
+          <Link href="/" title={navFolded ? "jobx.ge" : undefined}>
+            <ArrowUpRight size={18} aria-hidden="true" />
+            <b>jobx.ge</b>
           </Link>
-          <button
-            type="button"
-            className="cp-side-link"
-            title={navFolded ? "გასვლა" : undefined}
-            onClick={signOut}
-          >
-            <LogOut size={15} />
-             გასვლა </button>
+          <button type="button" title={navFolded ? "გასვლა" : undefined} onClick={signOut}>
+            <LogOut size={18} aria-hidden="true" />
+            <b>გასვლა</b>
+          </button>
         </div>
       </aside>
-      <main className="cp-main" data-wide={tab === "candidates" || undefined}>
+      <main className="cp-main" data-tab={tab}>
         {alert}
         {!approved && (
           <div className={`cp-alert${identity.approvalStatus === "rejected" ? "" : " cp-alert--info"}`} role="status">
@@ -924,7 +910,6 @@ export function CompanyPortal({
             )}
           </div>
         )}
-        {tab === "team" && identity.role === "owner" && <TeamView />}
         {tab === "jobs" && (
           <JobsView
             canEdit={canEdit}
@@ -1000,6 +985,18 @@ export function CompanyPortal({
               setClosing(job);
             }}
           />
+        )}
+        {(tab === "candidates" || tab === "talent") && !approved && (
+          <>
+            <header className="cp-head">
+              <div className="cp-head-title">
+                <h1>{tab === "candidates" ? "კანდიდატები" : "CV ბაზა"}</h1>
+              </div>
+            </header>
+            <div className="cp-empty">
+              <p>ეს გვერდი კომპანიის დადასტურების შემდეგ გაიხსნება.</p>
+            </div>
+          </>
         )}
         {tab === "candidates" && approved && (
           <CandidatesView
@@ -1088,9 +1085,6 @@ export function CompanyPortal({
             jobs={jobs}
             candidates={candidates}
             canEdit={canEdit}
-            onOpenJob={(job) =>
-              window.location.assign(`/company/jobs/${job.id}/edit`)
-            }
           />
         )}
         {tab === "profile" && (
@@ -1098,6 +1092,8 @@ export function CompanyPortal({
             <header className="cp-head">
               <div className="cp-head-title">
                 <h1>კომპანიის გვერდი</h1>
+              </div>
+              <div className="cp-head-title">
                 {profile && (typeof profile.publicPath === "string" ? (
                   <a className="cp-btn cp-btn--secondary" href={profile.publicPath} target="_blank" rel="noopener noreferrer">
                     საჯარო გვერდის ნახვა
@@ -1114,7 +1110,9 @@ export function CompanyPortal({
                   e.preventDefault();
                   if (!canEditProfile) return;
                   void action(async () => {
-                    setProfile({ ...profile, ...await request("profile", profile) });
+                    const saved = { ...profile, ...await request("profile", profile) };
+                    setProfile(saved);
+                    setSavedProfile(saved);
                     setNotice("კომპანიის მონაცემები შენახულია.");
                   });
                 }}

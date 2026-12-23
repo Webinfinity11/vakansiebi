@@ -3,19 +3,18 @@ import type { ApplicationAnswer } from './job-questions';
 export const candidateStages = [
   'new',
   'interview',
-  'offer',
   'hired',
   'rejected',
 ] as const;
 /** Legacy stages remain stored unchanged; every read and stage request uses this mapping. */
 export function normalizeCandidateStage(stage: string): CandidateStage {
-  return stage === 'review' || stage === 'shortlist' ? 'new' : stage as CandidateStage;
+  if (stage === 'review' || stage === 'shortlist') return 'new';
+  return stage === 'offer' ? 'interview' : stage as CandidateStage;
 }
 export type CandidateStage = (typeof candidateStages)[number];
 export const stageLabels: Record<CandidateStage, string> = {
   new: 'ახალი',
   interview: 'გასაუბრებაზე',
-  offer: 'შეთავაზებული',
   hired: 'აყვანილი',
   rejected: 'უარყოფილი',
 };

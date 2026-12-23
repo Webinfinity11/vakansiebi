@@ -20,7 +20,7 @@ for (const deadline of ['2026-11-25', today, '2026-11-27', '']) {
 }
 for (const [status, group, label, tone] of [
   ['pending', 'review', 'განხილვაშია', 'warning'],
-  ['rejected', 'closed', 'უარყოფილი', 'danger'],
+  ['rejected', 'fix', 'გასასწორებელია', 'danger'],
   ['archived', 'closed', 'დახურული', 'neutral'],
   ['merged', 'closed', 'გაერთიანებული', 'neutral'],
   ['unknown', null, 'unknown', 'neutral'],
@@ -36,8 +36,8 @@ for (const [status, group, label, tone] of [
 }
 test('group counts exclude expired published jobs from active and include them in closed', () => {
   const jobs = [job(), job('published', today), job('published', '2026-11-27'), job('published', ''), job('pending'), job('archived'), job('rejected'), job('merged')];
-  const count = (group: 'all' | 'active' | 'review' | 'closed') => jobs.filter(j => inGroup(j, group, today)).length;
-  assert.deepEqual(['all', 'active', 'review', 'closed'].map(g => count(g as Parameters<typeof count>[0])), [8, 3, 1, 4]);
+  const count = (group: 'all' | 'active' | 'review' | 'fix' | 'closed') => jobs.filter(j => inGroup(j, group, today)).length;
+  assert.deepEqual(['all', 'active', 'review', 'fix', 'closed'].map(g => count(g as Parameters<typeof count>[0])), [8, 3, 1, 1, 3]);
 });
 test('published edits awaiting review remain discoverable in review', () => {
   const value = job('published', '2026-11-25', true);

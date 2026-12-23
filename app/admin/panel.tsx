@@ -1536,8 +1536,14 @@ export default function AdminPanel() {
                     <tr>
                       <th scope="col">წყარო</th>
                       <th scope="col">მდგომარეობა</th>
+                      <th scope="col" className="ops-num">
+                        ახალი · 24სთ
+                      </th>
+                      <th scope="col" className="ops-num">
+                        7 დღე
+                      </th>
                       <th scope="col">ბოლო წარმატება</th>
-                      <th scope="col">შემდეგი შემოწმება</th>
+                      <th scope="col">შემდეგი</th>
                       <th scope="col" className="ops-num">
                         რიგში
                       </th>
@@ -1553,7 +1559,7 @@ export default function AdminPanel() {
                     {sources.map((s) => {
                       const health = sourceHealth(s, observedAt);
                       const next = !s.enabled
-                        ? 'წყარო გამორთულია'
+                        ? '—'
                         : s.requested_at
                           ? 'გაშვების რიგშია'
                           : !s.auto_enabled
@@ -1563,6 +1569,7 @@ export default function AdminPanel() {
                                 ? 'ლოკალური შემოწმების მოლოდინში'
                                 : 'ავტომატური გაშვების მოლოდინში'
                               : time(s.next_run_at);
+                      const waiting = next.endsWith('მოლოდინში');
                       const runLabel = s.requested_at
                         ? 'გაშვების რიგშია'
                         : github?.dispatchConfigured &&
@@ -1584,6 +1591,20 @@ export default function AdminPanel() {
                             <span className="ops-dot" data-tone={health.tone} />
                             {health.label}
                           </td>
+                          <td
+                            className="ops-num"
+                            data-label="ახალი · 24სთ"
+                            data-zero={!s.imported_24h || undefined}
+                          >
+                            {s.imported_24h ?? 0}
+                          </td>
+                          <td
+                            className="ops-num"
+                            data-label="7 დღე"
+                            data-zero={!s.imported_7d || undefined}
+                          >
+                            {s.imported_7d ?? 0}
+                          </td>
                           <td className="ops-time" data-label="ბოლო წარმატება">
                             {time(s.last_success_at)}
                           </td>
@@ -1592,7 +1613,7 @@ export default function AdminPanel() {
                             data-label="შემდეგი"
                             title={next}
                           >
-                            {next}
+                            {waiting ? 'მოლოდინში' : next}
                           </td>
                           <td
                             className="ops-num"

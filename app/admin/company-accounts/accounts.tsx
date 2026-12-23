@@ -506,7 +506,6 @@ export function CompanyAccounts() {
                         {account.baseViews > 0 && <span>CV ბაზა: {account.baseViews} კონტაქტი</span>}
                       </>
                     )}
-                    {account.role !== 'owner' && <span>გუნდის წევრი</span>}
                   </p>
                 </div>
                 <button
@@ -790,7 +789,6 @@ export function CompanyAccounts() {
                   ['განაცხადი 30 დღეში', current.recentApplications],
                   ['განაცხადი სულ', current.applications],
                   ['CV ბაზა, 30 დღე', current.baseViews],
-                  ['გუნდი', current.team],
                 ] as [string, number][]).map(([label, value]) => (
                   <div key={label}>
                     <dd>{value}</dd>
@@ -1018,7 +1016,7 @@ export function CompanyAccounts() {
                   {confirmation === 'reset-password'
                     ? 'ძველი პაროლი აღარ იმუშავებს.'
                     : confirmation === 'delete-company'
-                      ? `„${current?.name}“ წაიშლება: ანგარიშები, გუნდი და კანდიდატების სამუშაო სივრცე. ვაკანსიები საიტზე დარჩება. ამის დაბრუნება შეუძლებელია.`
+                      ? `„${current?.name}“ წაიშლება: ანგარიში და კანდიდატების სამუშაო სივრცე. ვაკანსიები საიტზე დარჩება. ამის დაბრუნება შეუძლებელია.`
                     : confirmation === 'disable'
                       ? 'კომპანია ვეღარ შევა. ვაკანსიები დარჩება.'
                       : 'კომპანია ისევ შეძლებს შესვლას.'}

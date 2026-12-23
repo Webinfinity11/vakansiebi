@@ -73,9 +73,9 @@ void test('bulk stage changes are owned, role restricted, bounded and atomic; hi
       assert.ok((await state()).every((row) => row.hired_at === null));
       // Force a later row in one batch to fail; the earlier row must roll back too.
       await move(entries.slice(0, 2), 'review');
-      await db().query(`ALTER TABLE company_candidate_states ADD CONSTRAINT ${constraint} CHECK (NOT (company_key='${key}' AND entry='${entries[1]}' AND stage='offer'))`);
+      await db().query(`ALTER TABLE company_candidate_states ADD CONSTRAINT ${constraint} CHECK (NOT (company_key='${key}' AND entry='${entries[1]}' AND stage='interview'))`);
       constraintAdded = true;
-      await assert.rejects(move(entries.slice(0, 2), 'offer'));
+      await assert.rejects(move(entries.slice(0, 2), 'interview'));
       assert.ok((await state()).every((row) => row.stage === 'new'));
       await changeCandidate({ ...owner, role: 'recruiter' }, { action: 'stage', entries: [entries[0]], stage: 'shortlist' });
       assert.ok((await state()).some((row) => row.stage === 'new'));

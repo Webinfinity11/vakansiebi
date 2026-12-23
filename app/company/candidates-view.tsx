@@ -84,6 +84,13 @@ const nextStage = (s: CandidateStage) =>
   s === 'rejected' ? null : (pipeline[pipeline.indexOf(s) + 1] ?? null);
 const prevStage = (s: CandidateStage) =>
   s === 'rejected' ? 'new' : (pipeline[pipeline.indexOf(s) - 1] ?? null);
+/** The button names what it does, not only where the candidate lands. */
+const moveLabels: Record<CandidateStage, string> = {
+  new: 'ახალში დაბრუნება',
+  interview: 'გასაუბრებაზე გადაყვანა',
+  hired: 'აყვანილად მონიშვნა',
+  rejected: 'უარი',
+};
 const typing = (target: EventTarget | null) =>
   target instanceof HTMLElement &&
   (target.isContentEditable ||
@@ -491,84 +498,62 @@ export function CandidatesView({
       data-dragging={dragging ? '' : undefined}
       onDragEnd={() => setDragging(null)}
     >
-      <header className="cp-head cc-head">
+      <header className="cp-head">
         <div className="cp-head-title">
           <h1>კანდიდატები</h1>
-          {loaded && <span>{candidates.length}</span>}
-          {fresh > 0 && <em className="cc-fresh">{fresh}  ახალი</em>}
         </div>
-        <div className="cp-head-actions">
-          {/* The empty page below carries the same buttons. */}
-          {(!loaded || candidates.length > 0) && <div className="cc-acquire-actions">
-            {cvBaseEnabled && <a className="cp-btn cp-btn--primary" href={companyHref({ tab: 'talent', entry: null })} onClick={(event) => {
-              if (!onGo || !plainClick(event)) return;
-              event.preventDefault();
-              onSelect(null);
-              onGo('talent');
-            }}><Search size={16} />ბაზიდან არჩევა</a>}
-            <button type="button" className="cp-btn cp-btn--primary" disabled={!canEdit || !onAdd} onClick={onAdd}><Upload size={16} />CV-ის ატვირთვა</button>
-          </div>}
-          {candidates.length > 0 && (<>
-          <DropdownMenu>
+        {/* The empty page below carries the same buttons. */}
+        {(!loaded || candidates.length > 0) && <div className="cp-head-actions">
+          {cvBaseEnabled && <a className="cp-btn cp-btn--ghost" href={companyHref({ tab: 'talent', entry: null })} onClick={(event) => {
+            if (!onGo || !plainClick(event)) return;
+            event.preventDefault();
+            onSelect(null);
+            onGo('talent');
+          }}><Search size={16} />ბაზიდან არჩევა</a>}
+          {canEdit && <button type="button" className="cp-btn cp-btn--primary" disabled={!onAdd} onClick={onAdd}><Upload size={16} />CV-ის ატვირთვა</button>}
+          {candidates.length > 0 && <DropdownMenu>
             <DropdownMenuTrigger className="cp-icon-btn" aria-label="მეტი მოქმედება"><MoreHorizontal size={18} /></DropdownMenuTrigger>
-            <DropdownMenuContent align="end">
+            <DropdownMenuContent align="end" className="cp-menu">
               <DropdownMenuItem disabled={!visible.length} onClick={() => exportCandidates(picked.length ? candidates.filter((c) => picked.includes(c.entry)) : visible)}>
                 <Download size={15} />ჩამოტვირთვა ცხრილად (CSV)
               </DropdownMenuItem>
             </DropdownMenuContent>
-          </DropdownMenu>
-          <label className="cp-search cc-search">
-            <Search size={15} />
-            <input
-              type="search"
-              aria-label="კანდიდატის ძიება"
-              placeholder="სახელი, პოზიცია, ელფოსტა"
-              value={query}
-              onChange={(e) => setQuery(e.target.value)}
-            />
-          </label>
-          <div className="cc-filter-controls">
-          <DropdownMenu>
-            <DropdownMenuTrigger className="cp-btn cp-btn--ghost cc-job-filter">
-              {job === 'cv_box'
-                ? 'CV ყუთი'
-                : job === 'all'
-                  ? 'ყველა ვაკანსია'
-                  : (jobs.find((j) => j.id === job)?.title ?? 'ვაკანსია')}
-              <ChevronDown size={14} aria-hidden="true" />
-            </DropdownMenuTrigger>
-            <DropdownMenuContent align="end" className="min-w-64">
-              <DropdownMenuItem onClick={() => setJob('all')}>
-                 ყველა ვაკანსია </DropdownMenuItem>
-              <DropdownMenuItem onClick={() => setJob('cv_box')}>
-                 CV ყუთი </DropdownMenuItem>
-              {jobOptions.map((j) => (
-                <DropdownMenuItem key={j.id} onClick={() => setJob(j.id)}>
-                  {j.title}
-                </DropdownMenuItem>
-              ))}
-            </DropdownMenuContent>
-          </DropdownMenu>
-          <div className="cc-switch" role="group" aria-label="ხედი">
-            <button
-              type="button"
-              aria-pressed={view === 'list'}
-              onClick={() => setView('list')}
-            >
-              <List size={15} />
-               სია </button>
-            <button
-              type="button"
-              aria-pressed={view === 'board'}
-              onClick={() => setView('board')}
-            >
-              <Columns3 size={15} />
-               დაფა </button>
-          </div>
-          </div>
-          </>)}
-        </div>
+          </DropdownMenu>}
+        </div>}
       </header>
+      {candidates.length > 0 && <div className="cl-tools">
+        <label className="cp-search">
+          <Search size={16} />
+          <input
+            type="search"
+            aria-label="კანდიდატის ძიება"
+            placeholder="სახელი, პოზიცია, ელფოსტა"
+            value={query}
+            onChange={(e) => setQuery(e.target.value)}
+          />
+        </label>
+        <DropdownMenu>
+          <DropdownMenuTrigger className="cl-select" aria-label="ვაკანსიის ფილტრი" data-on={job !== 'all' || undefined}>
+            <span>{job === 'cv_box'
+              ? 'CV ყუთი'
+              : job === 'all'
+                ? 'ყველა ვაკანსია'
+                : (jobs.find((j) => j.id === job)?.title ?? 'ვაკანსია')}</span>
+            <ChevronDown size={16} aria-hidden="true" />
+          </DropdownMenuTrigger>
+          <DropdownMenuContent align="end" className="cp-menu min-w-64">
+            <DropdownMenuItem onClick={() => setJob('all')}>ყველა ვაკანსია</DropdownMenuItem>
+            <DropdownMenuItem onClick={() => setJob('cv_box')}>CV ყუთი</DropdownMenuItem>
+            {jobOptions.map((j) => (
+              <DropdownMenuItem key={j.id} onClick={() => setJob(j.id)}>{j.title}</DropdownMenuItem>
+            ))}
+          </DropdownMenuContent>
+        </DropdownMenu>
+        <div className="cl-switch" role="group" aria-label="ხედი">
+          <button type="button" aria-pressed={view === 'list'} onClick={() => setView('list')}><List size={16} />სია</button>
+          <button type="button" aria-pressed={view === 'board'} onClick={() => setView('board')}><Columns3 size={16} />დაფა</button>
+        </div>
+      </div>}
 
       {!loaded ? (
         <div className="cc-empty">იტვირთება…</div>
@@ -601,7 +586,7 @@ export function CandidatesView({
         />
         </>
       ) : (
-        <>
+        <div className="cl">
           <StageFlow
             counts={counts}
             stage={stage}
@@ -619,7 +604,7 @@ export function CandidatesView({
                   {clearFiltersButton}
                 </div>
               ) : (
-                <ul className="cc-list" aria-label="კანდიდატების სია">
+                <ul className="cl-list" aria-label="კანდიდატების სია">
                   {visible.map((c) => (
                     <li
                       key={c.entry}
@@ -651,23 +636,14 @@ export function CandidatesView({
                           onSelect(c.entry);
                         }}
                       >
-                        <Avatar {...face(c)} />
-                        <span className="cc-item">
-                          <span className="cc-item-top">
-                            <strong>{c.name}</strong>
-                            <time dateTime={c.appliedAt}>
-                              {timeAgo(c.appliedAt)}
-                            </time>
-                          </span>
-                          <span className="cc-item-sub">
-                            {c.jobTitle || c.title}
-                          </span>
-                          <span className="cc-item-meta">
-                            <span className="cc-source">{candidateSourceLabel(c.source)}</span>
-                            <StatusMark kind={c.stage} data-stage={c.stage}>
-                              {stageLabels[c.stage]}
-                            </StatusMark>
-                          </span>
+                        <span className="cl-line">
+                          <strong>{c.name}</strong>
+                          <time dateTime={c.appliedAt}>{!c.seen && <i aria-label="ახალი" />}{timeAgo(c.appliedAt)}</time>
+                        </span>
+                        <span className="cl-line">
+                          <span className="cl-job">{c.jobTitle || c.title}</span>
+                          {c.rating ? <span className="cl-stars" aria-label={`შეფასება: ${c.rating} / 5`}><Star size={14} aria-hidden="true" />{c.rating}</span> : null}
+                          <StatusMark kind={c.stage} data-stage={c.stage}>{stageLabels[c.stage]}</StatusMark>
                         </span>
                       </a>
                     </li>
@@ -691,7 +667,7 @@ export function CandidatesView({
               </div>
             )}
           </div>
-        </>
+        </div>
       )}
 
               {canEdit && picked.length > 0 && !composer && (
@@ -761,8 +737,7 @@ export function CandidatesView({
   );
 }
 
-/* The stages as one coloured strip: a filter when clicked, a target when a candidate is
-   dragged onto it. */
+/* The stages as tabs: a filter when clicked, a target when a candidate is dragged onto one. */
 function StageFlow({
   counts,
   stage,
@@ -778,24 +753,17 @@ function StageFlow({
 }) {
   const [over, setOver] = useState<CandidateStage | null>(null);
   return (
-    <div className="cc-flow" role="group" aria-label="ეტაპები">
-      <button
-        type="button"
-        className="cc-flow-all"
-        aria-pressed={stage === 'all'}
-        onClick={() => onPick('all')}
-      >
-        <StatusMark kind="all">ყველა</StatusMark>
-        <strong>{counts.all}</strong>
+    <div className="cj-tabs cl-tabs" role="group" aria-label="ეტაპები">
+      <button type="button" aria-pressed={stage === 'all'} onClick={() => onPick('all')}>
+        ყველა<span>{counts.all}</span>
       </button>
       {candidateStages.map((s) => (
         <button
           key={s}
           type="button"
-          className="cc-flow-step"
-          data-stage={s}
           aria-pressed={stage === s}
           data-over={over === s || undefined}
+          data-target={dragging ? '' : undefined}
           onClick={() => onPick(s)}
           onDragOver={(e) => {
             if (!dragging) return;
@@ -810,8 +778,7 @@ function StageFlow({
           }}
         >
           <StatusMark kind={s}>{stageLabels[s]}</StatusMark>
-          <strong>{counts[s]}</strong>
-          {dragging && <em>ჩააგდეთ აქ</em>}
+          <span>{counts[s]}</span>
         </button>
       ))}
     </div>
@@ -851,7 +818,7 @@ function Detail({
   onReveal: (entry: string) => Promise<void>;
   onError: (message: string) => void;
 }) {
-  const [tab, setTab] = useState<'cv' | 'notes'>('cv');
+  const [tab, setTab] = useState<'cv' | 'answers' | 'facts' | 'notes'>('cv');
   // Opening a CV base person shows their CV, contacts included: it is one logged view.
   const hidden = !!c.contactHidden;
   useEffect(() => {
@@ -925,10 +892,20 @@ function Detail({
   const next = nextStage(c.stage);
   const rejected = c.stage === 'rejected';
   const years = c.profile?.years;
+  // What was read from the CV (or corrected by hand), in plain rows.
+  const facts = ([
+    ['გამოცდილება', years != null ? `${years < 1 ? '<1' : years} წელი` : ''],
+    ['ბოლო პოზიცია', c.profile?.roles[0]],
+    ['ქალაქი', c.profile?.city || c.city],
+    ['განათლება', c.profile?.educationLevel ? educationLabels[c.profile.educationLevel] : ''],
+    ['ენები', c.profile?.languages.map((l) => [l.name, levelText(l.level)].filter(Boolean).join(' ')).join(', ')],
+    ['უნარები', c.profile?.skills.join(', ')],
+  ] as [string, string | undefined][]).filter((row): row is [string, string] => !!row[1]);
   const moreItems = (
     <>
       {canEdit && prevStage(c.stage) && !rejected && <DropdownMenuItem onClick={() => onMove(prevStage(c.stage)!)}><ArrowLeft size={15} />უკან: {stageLabels[prevStage(c.stage)!]}</DropdownMenuItem>}
       {canEdit && <DropdownMenuItem onClick={() => setEditing(true)}><Pencil size={15} />მონაცემების შესწორება</DropdownMenuItem>}
+      {canEdit && !rejected && !next && <DropdownMenuItem onClick={() => onMove('rejected')}><X size={15} />უარი</DropdownMenuItem>}
       {(c.email || c.phone) && <DropdownMenuItem onClick={() => copy([c.email, c.phone].filter(Boolean).join(' · '))}><Copy size={15} />საკონტაქტო მონაცემების კოპირება</DropdownMenuItem>}
       {canEdit && ['upload', 'cv_box'].includes(c.source) && (
         <>
@@ -950,7 +927,8 @@ function Detail({
           <ArrowLeft size={16} />
            სია </button>
       )}
-      <header className="cc-person">
+      <div className="cd-head">
+      <header className="cd-person">
         <Avatar {...face} size="lg" />
         <div>
           <div className="cc-name-row">
@@ -968,26 +946,13 @@ function Detail({
               .filter(Boolean)
               .join(' · ')}
           </p>
-          <p className="cp-subtle">
-            {c.jobTitle ? `${c.jobTitle} · ` : ''}{timeAgo(c.appliedAt)}
-          </p>
-          <div className="cc-person-acts">
-            <span className="cc-source">{candidateSourceLabel(c.source)}</span>
-            {sheetOnly && <AddToCandidates candidate={c} canEdit={canEdit} onAdded={next=>onPatch([c.entry],next)}/>}
-            {!c.jobId && <AddToVacancy candidate={c} jobs={jobs} canEdit={canEdit} onAdded={next=>onPatch([c.entry],next)}/>}
-            {c.phone && (
-              <a
-                className="cp-btn cp-btn--secondary cp-btn--sm"
-                href={`tel:${candidatePhone(c.phone)}`}
-                title={c.phone}
-              >
-                <Phone size={15} />დარეკვა
-              </a>
-            )}
-          </div>
         </div>
+      </header>
+      <div className="cd-facts">
+        {c.phone && <a href={`tel:${candidatePhone(c.phone)}`}><Phone size={15} aria-hidden="true" />{c.phone}</a>}
+        {c.email && <a href={`mailto:${c.email}`}><Mail size={15} aria-hidden="true" />{c.email}</a>}
         {canEdit ? (
-          <div className="cc-rating" role="group" aria-label="შეფასება">
+          <div className="cd-rating" role="group" aria-label="შეფასება">
             {[1, 2, 3, 4, 5].map((n) => (
               <button
                 key={n}
@@ -996,60 +961,47 @@ function Detail({
                 aria-pressed={(c.rating ?? 0) >= n}
                 onClick={() => void rate(n)}
               >
-                <Star size={16} />
+                <Star size={18} />
               </button>
             ))}
           </div>
         ) : (
-          <span className="cc-mini-rating" aria-label={`შეფასება: ${c.rating ?? 0} / 5`}>
+          <span className="cl-stars" aria-label={`შეფასება: ${c.rating ?? 0} / 5`}>
             <Star size={16} /> {c.rating ?? "—"}
           </span>
         )}
-      </header>
+      </div>
+      <div className="cd-origin">
+        <span>{[c.jobTitle, candidateSourceLabel(c.source), timeAgo(c.appliedAt)].filter(Boolean).join(' · ')}</span>
+        {sheetOnly && <AddToCandidates candidate={c} canEdit={canEdit} onAdded={next=>onPatch([c.entry],next)}/>}
+        {!c.jobId && <AddToVacancy candidate={c} jobs={jobs} canEdit={canEdit} onAdded={next=>onPatch([c.entry],next)}/>}
+        <InterviewBadge candidate={c} />
+      </div>
+      {!rejected && <ol className="cd-steps" aria-label="ეტაპი">
+        {pipeline.map((s, i) => (
+          <li key={s} data-done={i <= pipeline.indexOf(c.stage) || undefined} aria-current={s === c.stage ? 'step' : undefined}><span>{stageLabels[s]}</span></li>
+        ))}
+      </ol>}
 
       <div className="cc-toolbar" role="toolbar" aria-label="მოქმედებები">
         {!canEdit ? (
-          <StatusMark kind={c.stage} data-stage={c.stage}>{stageLabels[c.stage]}</StatusMark>
+          rejected && <StatusMark kind={c.stage}>{stageLabels[c.stage]}</StatusMark>
         ) : rejected ? (
           <>
-            <StatusMark kind="rejected" data-stage="rejected">
-               უარი ეთქვა </StatusMark>
-            <button
-              type="button"
-              className="cp-btn"
-              onClick={() => onMove(restoreStage)}
-            >
+            <StatusMark kind="rejected">უარი ეთქვა</StatusMark>
+            <button type="button" className="cp-btn cp-btn--ghost" onClick={() => onMove(restoreStage)}>
               <RotateCcw size={15} />
-               აღდგენა: {stageLabels[restoreStage]} </button>
+              აღდგენა: {stageLabels[restoreStage]}
+            </button>
           </>
-        ) : (
-          <span className="cc-stagebtn" data-stage={next ?? 'hired'}>
-            {next ? (
-              <button
-                type="button"
-                className="cp-btn cp-btn--primary cc-advance"
-                data-stage={next}
-                onClick={() => onMove(next)}
-              >
-                 შემდეგი: {stageLabels[next]}
-                <ArrowRight size={15} />
-              </button>
-            ) : (
-              <StatusMark kind="hired" data-stage="hired">
-                 აყვანილია </StatusMark>
-            )}
-
-          </span>
-        )}
-        {canEdit && !rejected && (
-          <button
-            type="button"
-            className="cp-btn cp-btn--ghost cc-reject"
-            onClick={() => onMove('rejected')}
-          >
-            <X size={15} />
-             უარი </button>
-        )}
+        ) : next ? (
+          <>
+            <button type="button" className="cp-btn cp-btn--primary cc-advance" onClick={() => onMove(next)}>
+              {moveLabels[next]}
+            </button>
+            <button type="button" className="cp-btn cd-reject" onClick={() => onMove('rejected')}>უარი</button>
+          </>
+        ) : null}
         <span className="cc-toolbar-gap" />
         <DropdownMenu>
           <DropdownMenuTrigger className="cp-btn cp-btn--ghost">
@@ -1109,6 +1061,7 @@ function Detail({
             {moreItems}
           </DropdownMenuContent>
         </DropdownMenu>
+      </div>
       </div>
       {copied && (
         <p className="cc-copied" role="status">
@@ -1185,27 +1138,29 @@ function Detail({
           ))}
         </p>
       )}
-      <div className="cp-tabs cc-detail-tabs" role="tablist">
-        <button
-          type="button"
-          role="tab"
-          aria-selected={tab === 'cv'}
-          onClick={() => setTab('cv')}
-        >
-          CV
-        </button>
-        <button
-          type="button"
-          role="tab"
-          aria-selected={tab === 'notes'}
-          onClick={() => setTab('notes')}
-        >
-           შენიშვნები <span>{notes?.length ?? c.notes}</span>
-        </button>
+      <div className="cj-tabs cd-tabs" role="tablist" aria-label="კანდიდატის მონაცემები">
+        {([
+          ['cv', 'CV', null],
+          ...(c.answers?.length ? [['answers', 'პასუხები', c.answers.length]] : []),
+          ...(facts.length ? [['facts', 'მონაცემები', null]] : []),
+          ['notes', 'შენიშვნები', notes?.length ?? c.notes],
+        ] as [typeof tab, string, number | null][]).map(([id, label, count]) => (
+          <button key={id} type="button" role="tab" aria-selected={tab === id} onClick={() => setTab(id)}>
+            {label}{count ? <span>{count}</span> : null}
+          </button>
+        ))}
       </div>
-      <CandidateAnswers candidate={c} />
+      {tab === 'answers' && <CandidateAnswers candidate={c} />}
+      {tab === 'facts' && (
+        <section className="cd-data">
+          <dl>
+            {facts.map(([label, value]) => <div key={label}><dt>{label}</dt><dd>{value}</dd></div>)}
+          </dl>
+          {canEdit && <button type="button" className="cp-btn cp-btn--ghost" onClick={() => setEditing(true)}><Pencil size={15} />შესწორება</button>}
+        </section>
+      )}
       {tab === 'cv' && parseNotice(c.profile) && (
-        <p className="cp-subtle">{parseNotice(c.profile)}</p>
+        <p className="cp-subtle cd-parse">{parseNotice(c.profile)}</p>
       )}
       {tab === 'cv' ? (
         c.hasCv ? (
@@ -1217,13 +1172,13 @@ function Detail({
                CV ფაილი პანელში არ შენახულა. ის კანდიდატმა ელფოსტით გამოგიგზავნათ. </p>
           </div>
         )
-      ) : (
+      ) : tab === 'notes' && (
         <div className="cc-notes">
           {notes === null ? (
             <p className="cp-subtle">იტვირთება…</p>
           ) : !notes.length ? (
             <p className="cp-subtle">
-               შენიშვნები ჩანს მხოლოდ თქვენს გუნდს. ჩაინიშნეთ შთაბეჭდილება ან შემდეგი ნაბიჯი. </p>
+               შენიშვნებს მხოლოდ თქვენი კომპანია ხედავს. ჩაინიშნეთ შთაბეჭდილება ან შემდეგი ნაბიჯი. </p>
           ) : (
             <ol>
               {notes.map((n) => (

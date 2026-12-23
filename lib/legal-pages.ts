@@ -124,8 +124,8 @@ export const termsPage: LegalPage = {
       heading: p('4. დამსაქმებლებისთვის', '4. For employers'),
       paragraphs: [
         p(
-          'კომპანიის ანგარიშში სწორი მონაცემები მიუთითე და პაროლი არავის გაუზიარო. გუნდის წევრების მოქმედებებზე ანგარიშის მფლობელი კომპანია აგებს პასუხს.',
-          'Keep your company details accurate and your password private. The company that owns the account is responsible for what its team members do.',
+          'კომპანიის ანგარიშში სწორი მონაცემები მიუთითე და პაროლი არავის გაუზიარო. ანგარიშით შესრულებულ მოქმედებებზე პასუხს კომპანია აგებს.',
+          'Keep your company details accurate and your password private. The company is responsible for what is done through its account.',
         ),
         p(
           'ვაკანსია უნდა იყოს რეალური და ზუსტად აღწერდეს სამუშაოს, პირობებსა და დამსაქმებელს. ვაკანსია საიტზე 30 დღე ჩანს; თარიღის შეცვლა 90 დღემდე შეიძლება.',
@@ -297,8 +297,8 @@ export const privacyPage: LegalPage = {
       heading: p('6. კომპანიის ანგარიში', '6. Company accounts'),
       paragraphs: [
         p(
-          'კომპანიის ანგარიშისთვის ვინახავთ კომპანიის მონაცემებს, გუნდის წევრების სახელსა და ელფოსტას, პაროლს დაშიფრული სახით, ვაკანსიებს, კანდიდატებსა და ინვოისებს. Google-ით შესვლისას Google-ისგან ვიღებთ სახელს და დადასტურებულ ელფოსტას.',
-          'For a company account we store the company details, team members’ names and e-mails, the password in hashed form, vacancies, candidates and invoices. If you sign in with Google, we receive your name and verified e-mail from Google.',
+          'კომპანიის ანგარიშისთვის ვინახავთ კომპანიის მონაცემებს, საკონტაქტო პირის სახელსა და ელფოსტას, პაროლს დაშიფრული სახით, ვაკანსიებს, კანდიდატებსა და ინვოისებს. Google-ით შესვლისას Google-ისგან ვიღებთ სახელს და დადასტურებულ ელფოსტას.',
+          'For a company account we store the company details, the contact person’s name and e-mail, the password in hashed form, vacancies, candidates and invoices. If you sign in with Google, we receive your name and verified e-mail from Google.',
         ),
         p(
           'შესვლა 30 დღე ძალაშია; გასვლა ან პაროლის შეცვლა სესიას მაშინვე ასრულებს. ინვოისებს ბუღალტრული აღრიცხვისთვის ვინახავთ.',

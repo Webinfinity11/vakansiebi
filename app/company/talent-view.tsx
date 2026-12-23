@@ -669,6 +669,7 @@ function PersonRow({
             <span className="ct-source">{sources.join(" · ")}</span>
           </div>
           <div className="ct-card-acts">
+          {p.entries.some((e) => e.hasCv) && <button type="button" className="cp-btn cp-btn--ghost cp-btn--sm ct-cv" onClick={() => onOpen((p.entries.find((e) => e.hasCv) ?? p.latest).entry)}>CV-ის ნახვა</button>}
           <SaveCandidate candidate={p.latest} canEdit={canEdit} onChange={onChange} />
           <AddToCandidates onAdded={onChange} candidate={p.entries.find(e => e.added) ?? p.latest} canEdit={canEdit} />
           {/* One contact slot in the same place on every card: a closed CV base

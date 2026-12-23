@@ -1,5 +1,5 @@
 import { placeName } from "./places";
-import { candidateStages, educationLabels, educationLevels, languageLevels, stageLabels, personKey, type Candidate, type CandidateProfile, type CandidateStage, type EducationLevel } from "./company-candidates";
+import { candidateStages, normalizeCandidateStage, educationLabels, educationLevels, languageLevels, stageLabels, personKey, type Candidate, type CandidateProfile, type CandidateStage, type EducationLevel } from "./company-candidates";
 export type Person = {
   key: string;
   latest: Candidate;
@@ -418,7 +418,7 @@ export function normalizeFilters(value: unknown): Filters {
   const strings = (key: string) => Array.isArray(v[key]) ? [...new Set((v[key] as unknown[]).filter((s): s is string => typeof s === 'string').map(norm).filter(Boolean))] : [];
   for (const key of ['positions','skills','cities','jobs'] as const) f[key] = strings(key);
   f.years = strings('years').filter(y => yearBands.some(b=>b.key===y));
-  f.stages = strings('stages').filter((s): s is CandidateStage => candidateStages.includes(s as CandidateStage));
+  f.stages = [...new Set(strings('stages').map(normalizeCandidateStage))].filter((s): s is CandidateStage => candidateStages.includes(s as CandidateStage));
   f.languages = Array.isArray(v.languages) ? v.languages.flatMap(l => {
     if (!l || typeof l !== 'object' || typeof l.key !== 'string' || !norm(l.key)) return [];
     return [{key:norm(l.key), min: languageLevels.includes(l.min) ? l.min : ''}];

@@ -1,12 +1,12 @@
 import type { CompanyRole } from './company-portal';
 
-export const companyTabs = ['jobs', 'candidates', 'talent', 'analytics', 'profile', 'billing', 'security', 'team'] as const;
+export const companyTabs = ['jobs', 'candidates', 'talent', 'analytics', 'profile', 'billing', 'security'] as const;
 export type CompanyTab = (typeof companyTabs)[number];
 
-/** Match the portal navigation: billing and team are owner-only. */
+/** Match the portal navigation: billing is owner-only. */
 export function initialCompanyTab(value: string | null, role?: CompanyRole): CompanyTab {
   const tab = companyTabs.find(tab => tab === value) ?? 'jobs';
-  return (tab === 'billing' || tab === 'team') && role !== 'owner' ? 'jobs' : tab;
+  return tab === 'billing' && role !== 'owner' ? 'jobs' : tab;
 }
 
 /** Where the portal is: a tab, an open candidate, and the candidates filter it was

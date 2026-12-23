@@ -24,16 +24,13 @@ const entriesSql = `WITH owned AS (
 ) SELECT * FROM entries WHERE applied_at>$2 AND applied_at<=$3 ORDER BY applied_at,entry`;
 type Entry = { entry: string; job_id: string | null; title: string; name: string; email: string; applied_at: Date };
 type SettingsRow = {
+  // 'digest' is the column default left from the removed daily summary; it is sent like 'instant'.
   application_mode: 'instant' | 'digest' | 'off'; deadline_reminders: boolean;
   applications_seen_until: Date;
-  last_digest_on: string | null;
 };
 export function notificationDay(now: Date) {
   // Tbilisi has no DST: UTC+04. ISO format also sorts as a calendar date.
   return new Date(now.getTime() + 4 * 3600000).toISOString().slice(0, 10);
-}
-export function digestDue(now: Date, lastDigestOn: string | null) {
-  return new Date(now.getTime() + 4 * 3600000).getUTCHours() >= 9 && lastDigestOn !== notificationDay(now);
 }
 
 async function queueCompany(client: PoolClient, companyKey: string, now: Date, instantOnly: boolean) {
@@ -43,7 +40,7 @@ async function queueCompany(client: PoolClient, companyKey: string, now: Date, i
     SELECT p.company_key,COALESCE((SELECT min(a.created_at) FROM company_accounts a WHERE a.company_key=p.company_key),$2)
     FROM company_profiles p WHERE p.company_key=$1 ON CONFLICT DO NOTHING`, [companyKey, now]);
   const s = (await client.query<SettingsRow>(`SELECT application_mode,deadline_reminders,
-    applications_seen_until,last_digest_on::text FROM company_notification_settings
+    applications_seen_until FROM company_notification_settings
     WHERE company_key=$1 FOR UPDATE`, [companyKey])).rows[0];
   if (!s) return 0;
   const owner = (await client.query(`SELECT a.email,p.name FROM company_accounts a
@@ -57,29 +54,24 @@ async function queueCompany(client: PoolClient, companyKey: string, now: Date, i
     if (added) queued++;
     return added;
   };
-  const due = s.application_mode === 'instant' || (!instantOnly && digestDue(now, s.last_digest_on));
-  if (s.application_mode === 'off' || due) {
-    if (s.application_mode !== 'off') {
-      const entries = (await client.query<Entry>(entriesSql, [companyKey, s.applications_seen_until, now])).rows;
-      if (entries.length) {
-        const counts = new Map<string, { title: string; count: number }>();
-        for (const entry of entries) {
-          const key = entry.job_id ?? 'cv_box';
-          const summary = counts.get(key) ?? { title: entry.title, count: 0 };
-          summary.count++; counts.set(key, summary);
-        }
-        await enqueue(client, {
-          kind: 'applications',
-          dedupeKey: s.application_mode === 'digest' ? `applications:${companyKey}:${notificationDay(now)}` :
-            `applications:${companyKey}:${s.applications_seen_until.toISOString()}:${now.toISOString()}`,
-          payload: applicationsEmail([...counts.values()], owner.email, appUrl),
-        });
+  if (s.application_mode !== 'off') {
+    const entries = (await client.query<Entry>(entriesSql, [companyKey, s.applications_seen_until, now])).rows;
+    if (entries.length) {
+      const counts = new Map<string, { title: string; count: number }>();
+      for (const entry of entries) {
+        const key = entry.job_id ?? 'cv_box';
+        const summary = counts.get(key) ?? { title: entry.title, count: 0 };
+        summary.count++; counts.set(key, summary);
       }
+      await enqueue(client, {
+        kind: 'applications',
+        dedupeKey: `applications:${companyKey}:${s.applications_seen_until.toISOString()}:${now.toISOString()}`,
+        payload: applicationsEmail([...counts.values()], owner.email, appUrl),
+      });
     }
-    await client.query(`UPDATE company_notification_settings SET applications_seen_until=GREATEST(applications_seen_until,$2),
-      last_digest_on=CASE WHEN application_mode='digest' THEN $3::date ELSE last_digest_on END WHERE company_key=$1`,
-    [companyKey, now, notificationDay(now)]);
   }
+  await client.query(`UPDATE company_notification_settings
+    SET applications_seen_until=GREATEST(applications_seen_until,$2) WHERE company_key=$1`, [companyKey, now]);
   if (!instantOnly && s.deadline_reminders) {
     // Lock jobs before invoices, matching manual ordering/moderation. Recheck under
     // that lock so concurrent orders cannot race the one-pending constraint.

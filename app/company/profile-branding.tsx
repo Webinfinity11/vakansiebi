@@ -94,7 +94,7 @@ export function ProfileBranding({
             ქავერის მოცილება
           </button>
         )}
-        <label>
+        <label className="cp-half">
           რატომ ჩვენთან
           <textarea
             className="cp-input"
@@ -105,7 +105,7 @@ export function ProfileBranding({
             onChange={(e) => onChange({ ...profile, whyUs: e.target.value })}
           />
         </label>
-        <label>
+        <label className="cp-half">
           ბენეფიტები — თითო ხაზზე ერთი
           <textarea
             className="cp-input"

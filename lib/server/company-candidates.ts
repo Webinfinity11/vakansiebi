@@ -511,7 +511,7 @@ const changeSchema = z.discriminatedUnion('action', [
   z.object({
     action: z.literal('stage'),
     entries: z.array(z.string()).min(1).max(200),
-    stage: z.enum([...candidateStages, 'review', 'shortlist']).transform(normalizeCandidateStage),
+    stage: z.enum([...candidateStages, 'review', 'shortlist', 'offer']).transform(normalizeCandidateStage),
   }),
   z.object({
     action: z.literal('rate'),

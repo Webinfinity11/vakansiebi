@@ -35,10 +35,9 @@ export function SiteBadge({ publicPath }: { publicPath: string }) {
               alt="ჩვენი ვაკანსიები JOBX-ზე"
             />
           </div>
-          <div className="cp-site-badge-choice" role="group" aria-label="ბეჯის ფერი">
+          <div className="cl-switch cp-site-badge-switch" role="group" aria-label="ბეჯის ფერი">
             <button
               type="button"
-              className="cp-btn cp-btn--sm cp-btn--ghost"
               aria-pressed={!dark}
               onClick={() => setDark(false)}
             >
@@ -46,7 +45,6 @@ export function SiteBadge({ publicPath }: { publicPath: string }) {
             </button>
             <button
               type="button"
-              className="cp-btn cp-btn--sm cp-btn--ghost"
               aria-pressed={dark}
               onClick={() => setDark(true)}
             >
@@ -55,7 +53,7 @@ export function SiteBadge({ publicPath }: { publicPath: string }) {
           </div>
           <label>
             HTML კოდი
-            <textarea readOnly rows={4} value={code} onFocus={(e) => e.currentTarget.select()} />
+            <textarea className="cp-input" readOnly rows={4} value={code} onFocus={(e) => e.currentTarget.select()} />
           </label>
           <div>
             <button

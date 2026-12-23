@@ -2707,41 +2707,6 @@ textarea.cp-input {
   border-radius: 4px;
   background: color-mix(in srgb, var(--cp-accent) 70%, #fff);
 }
-.an-tips {
-  display: grid;
-  gap: 14px;
-  margin: 0;
-  padding: 0;
-  list-style: none;
-}
-.an-tips li {
-  display: flex;
-  gap: 10px;
-  font-size: 13px;
-  line-height: 1.5;
-  color: var(--cp-ink-2);
-}
-.an-tips li > svg {
-  flex: none;
-  margin-top: 2px;
-  color: var(--cp-warn);
-}
-.an-tips p {
-  margin: 0 0 4px;
-}
-.an-tips button {
-  padding: 0;
-  border: 0;
-  background: none;
-  font: inherit;
-  font-size: 13px;
-  font-weight: 500;
-  color: var(--cp-accent);
-  cursor: pointer;
-}
-.an-tips button:hover {
-  text-decoration: underline;
-}
 .an-none {
   margin: 0;
   font-size: 13px;
@@ -2845,11 +2810,6 @@ textarea.cp-input {
   --st: #8e6ac8;
   --st-soft: #f1eafa;
   --st-ink: #6940a6;
-}
-[data-stage='offer'] {
-  --st: #b47488;
-  --st-soft: #f7eff2;
-  --st-ink: #874b5f;
 }
 [data-stage='hired'] {
   --st: #4f9a6c;
@@ -4198,7 +4158,6 @@ textarea.cp-input {
 .cp-status-mark[data-kind="pending"], .cp-status-mark[data-kind="review"], .cp-status-mark[data-kind="expiring"] { --cp-st-symbol: #8a6200; }
 .cp-status-mark[data-kind="new"] { --cp-st-symbol: #2457b7; }
 .cp-status-mark[data-kind="interview"] { --cp-st-symbol: #7044a0; }
-.cp-status-mark[data-kind="offer"] { --cp-st-symbol: #175b75; }
 .cp-status-mark[data-kind="rejected"] { --cp-st-symbol: #994440; }
 .cp-status-mark > span { min-width: 0; }
 .cp-status-mark::before { content: none; }

@@ -150,6 +150,9 @@
 .ops-table td.ops-num {
   color: var(--ds-ink);
 }
+.ops-table td[data-zero] {
+  color: var(--ds-ink-3);
+}
 .ops-table td[data-bad] {
   color: var(--ds-danger);
   font-weight: var(--ds-weight-strong);
@@ -170,11 +173,11 @@
 }
 .ops-sources .ops-state,
 .ops-sources td.ops-time[title] {
-  max-width: 200px;
+  max-width: 180px;
   overflow: hidden;
   text-overflow: ellipsis;
 }
-/* Nine columns fit a 1280px screen when the cells stand a little closer. */
+/* All columns fit a 1280px screen when the cells stand a little closer. */
 .ops-sources :is(th, td) {
   padding-inline: var(--ds-space-2);
 }

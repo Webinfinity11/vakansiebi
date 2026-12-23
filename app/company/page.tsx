@@ -1,5 +1,6 @@
 import Link from 'next/link';
 import type { Metadata } from 'next';
+import { cookies } from 'next/headers';
 import { currentCompany } from '@/lib/server/company-auth';
 import { googleSignInEnabled } from '@/lib/server/company-google';
 import { CompanyPortal } from './portal';
@@ -27,6 +28,7 @@ export default async function CompanyPage() {
     <CompanyPortal
       identity={await currentCompany()}
       googleEnabled={googleSignInEnabled()}
+      navFolded={(await cookies()).get('jobx-company-nav')?.value === 'folded'}
     />
   );
 }

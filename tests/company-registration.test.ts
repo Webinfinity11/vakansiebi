@@ -2,7 +2,6 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
   registrationSchema,
-  invitationSchema,
 } from '../lib/company-registration';
 const valid = {
   name: 'ტესტ კომპანია',
@@ -35,17 +34,6 @@ test('registration needs a name, an email, a strong password and a phone; other 
       false,
       JSON.stringify(patch),
     );
-});
-test('invitation cannot grant ownership and normalizes email', () => {
-  assert.equal(
-    invitationSchema.safeParse({ email: 'test@example.com', role: 'owner' })
-      .success,
-    false,
-  );
-  assert.deepEqual(
-    invitationSchema.parse({ email: 'TEST@example.com', role: 'viewer' }),
-    { email: 'test@example.com', role: 'viewer' },
-  );
 });
 test('missing details are named for the review notice', async () => {
   const { missingCompanyDetails, companyDetailsSchema } = await import('../lib/company-registration');

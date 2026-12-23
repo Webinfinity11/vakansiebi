@@ -10,6 +10,7 @@ import { SentPlacement } from './sent-placement';
 import '../../../portal.css';
 import '../../job-wizard.css';
 import './sent.css';
+import '../../../workspace.css';
 
 export const dynamic = 'force-dynamic';
 export const metadata: Metadata = { title: 'ვაკანსია – JOBX', robots: { index: false, follow: false } };
@@ -27,9 +28,9 @@ export default async function SentJobPage({ params, searchParams }: {
   const visible = job.status === 'published' && !!job.publicPath && job.form.deadline >= submissionDate();
   const edited = (await searchParams).edit === '1';
   const reviewing = job.status === 'pending' || (edited && job.needsReview && job.status === 'published');
-  const heading = job.status === 'rejected' ? 'ვაკანსია უარყოფილია' : job.status === 'archived' ? 'ვაკანსია დახურულია' : reviewing ? (job.status === 'published' ? 'ცვლილებები გაგზავნილია შესამოწმებლად' : 'ვაკანსია გაიგზავნა') : visible ? 'ვაკანსია გამოქვეყნდა' : 'ვაკანსია';
+  const heading = job.status === 'rejected' ? 'ვაკანსია გასასწორებელია' : job.status === 'archived' ? 'ვაკანსია დახურულია' : reviewing ? (job.status === 'published' ? 'ცვლილებები გაგზავნილია შესამოწმებლად' : 'ვაკანსია გაიგზავნა') : visible ? 'ვაკანსია გამოქვეყნდა' : 'ვაკანსია';
   const message = job.status === 'rejected' ? 'გაასწორეთ და ხელახლა გაგზავნეთ.' : reviewing ? (job.status === 'published' ? 'დადასტურებამდე საიტზე მიმდინარე ვერსია დარჩება.' : 'დადასტურების შემდეგ გამოჩნდება საიტზე.') : visible ? 'ვაკანსია უკვე ჩანს საიტზე.' : 'ვაკანსიის მიმდინარე სტატუსი იხილეთ ვაკანსიების სიაში.';
-  return <div className="jw">
+  return <div className="jw cpx">
     <header className="jw-top"><Link className="jw-back" href="/company">ვაკანსიების სია</Link></header>
     <main className="jw-success-wrap"><section className="jw-success">
       <h1>{heading}</h1><p>{message}</p>

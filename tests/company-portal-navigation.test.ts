@@ -10,7 +10,7 @@ test('owner deep links accept every existing portal tab', () => {
 test('viewer and recruiter deep links cannot open owner-only tabs', () => {
   for (const role of ['viewer', 'recruiter', undefined] as const) {
     for (const tab of companyTabs) {
-      assert.equal(initialCompanyTab(tab, role), ['billing', 'team'].includes(tab) ? 'jobs' : tab);
+      assert.equal(initialCompanyTab(tab, role), tab === 'billing' ? 'jobs' : tab);
     }
   }
 });
@@ -40,10 +40,10 @@ test('the address keeps the tab, the open candidate and the candidates filter', 
 
 test('mobile navigation preserves four main destinations and role visibility', () => {
   for (const role of ['owner', 'recruiter', 'viewer'] as const) {
-    const visible = companyTabs.filter(id => role === 'owner' || !['billing', 'team'].includes(id)).map(id => ({ id }));
+    const visible = companyTabs.filter(id => role === 'owner' || id !== 'billing').map(id => ({ id }));
     const { primary, more } = mobileNav(visible);
     assert.deepEqual(primary.map(item => item.id), ['jobs', 'candidates', 'talent', 'analytics']);
-    assert.deepEqual(more.map(item => item.id), role === 'owner' ? ['profile', 'billing', 'security', 'team'] : ['profile', 'security']);
+    assert.deepEqual(more.map(item => item.id), role === 'owner' ? ['profile', 'billing', 'security'] : ['profile', 'security']);
     assert.equal(primary.length + more.length, visible.length);
   }
   assert.deepEqual(mobileNav([]), { primary: [], more: [] });

@@ -4,12 +4,13 @@ import { ApiError } from './auth';
 import { db, transaction } from './db';
 
 const inputSchema = z.object({
-  application_mode: z.enum(['instant', 'digest', 'off']),
+  // The daily summary is gone: a stored or submitted 'digest' means 'instant'.
+  application_mode: z.enum(['instant', 'digest', 'off']).transform(mode => mode === 'off' ? 'off' as const : 'instant' as const),
   deadline_reminders: z.boolean(), auto_reply: z.boolean().optional(),
   auto_reply_template: z.string().optional(),
 });
 export type NotificationSettings = Pick<z.infer<typeof inputSchema>, 'application_mode' | 'deadline_reminders'>;
-const fields = 'application_mode,deadline_reminders';
+const fields = "CASE application_mode WHEN 'digest' THEN 'instant' ELSE application_mode END application_mode,deadline_reminders";
 export async function companyNotifications(company: CompanyIdentity): Promise<NotificationSettings> {
   await db().query('INSERT INTO company_notification_settings(company_key) VALUES($1) ON CONFLICT DO NOTHING', [company.companyKey]);
   return (await db().query(`SELECT ${fields} FROM company_notification_settings WHERE company_key=$1`, [company.companyKey])).rows[0];

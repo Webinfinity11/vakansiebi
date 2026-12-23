@@ -1,6 +1,7 @@
 type StatusJob = { status: string; needsReview: boolean; form: { deadline: string } };
 
-export type JobGroup = 'all' | 'active' | 'review' | 'closed';
+/** `fix`: the review sent the vacancy back; the company corrects and resends it. */
+export type JobGroup = 'all' | 'active' | 'review' | 'fix' | 'closed';
 const closedStatuses = ['archived', 'rejected', 'merged'];
 export function isExpired(job: StatusJob, todayTbilisi: string) {
   return job.status === 'published' && !!job.form.deadline && job.form.deadline < todayTbilisi;
@@ -12,7 +13,8 @@ export function inGroup(job: StatusJob, group: JobGroup, todayTbilisi: string) {
   if (group === 'all') return true;
   if (group === 'active') return job.status === 'published' && !isExpired(job, todayTbilisi);
   if (group === 'review') return job.status === 'pending' || job.needsReview;
-  return isClosed(job, todayTbilisi);
+  if (group === 'fix') return job.status === 'rejected';
+  return job.status !== 'rejected' && isClosed(job, todayTbilisi);
 }
 
 export function jobStatus(job: StatusJob, todayTbilisi: string): {
@@ -26,7 +28,7 @@ export function jobStatus(job: StatusJob, todayTbilisi: string): {
     case 'pending':
       return { label: 'განხილვაშია', tone: 'warning' };
     case 'rejected':
-      return { label: 'უარყოფილი', tone: 'danger' };
+      return { label: 'გასასწორებელია', tone: 'danger' };
     case 'merged':
       return { label: 'გაერთიანებული', tone: 'neutral' };
     case 'archived':
@@ -37,6 +39,7 @@ export function jobStatus(job: StatusJob, todayTbilisi: string): {
 }
 
 export function jobGroupOf(job: StatusJob, todayTbilisi: string): Exclude<JobGroup, 'all'> | null {
+  if (job.status === 'rejected') return 'fix';
   if (isClosed(job, todayTbilisi)) return 'closed';
   if (inGroup(job, 'active', todayTbilisi)) return 'active';
   if (inGroup(job, 'review', todayTbilisi)) return 'review';

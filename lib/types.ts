@@ -167,6 +167,9 @@ export type Source = {
   consecutive_failures: number;
   requested_at: string | null;
   imported: number;
+  /** New vacancies brought by the runs of the last day and week. */
+  imported_24h?: number;
+  imported_7d?: number;
   queued: number;
   discovered?: number;
   published_count?: number;

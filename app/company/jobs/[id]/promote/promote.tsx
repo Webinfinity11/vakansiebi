@@ -11,6 +11,7 @@ import { PaymentDetails } from '../../../payment-details';
 import { PlacementChoice } from '../../../placement-choice';
 import '../../../portal.css';
 import './promote.css';
+import '../../../workspace.css';
 
 export function usePlacementOrder(job: Pick<CompanyJob, 'id' | 'version'>) {
   const router = useRouter();
@@ -72,7 +73,7 @@ export function Promote({ job, owner, approved }: { job: CompanyJob; owner: bool
   const closed = job.status === 'archived';
   const rejected = job.status === 'rejected';
   const reason = closed ? 'ვაკანსია დახურულია.'
-    : rejected ? 'ვაკანსია უარყოფილია — გაასწორეთ და ხელახლა გაგზავნეთ.'
+    : rejected ? 'ვაკანსია გასასწორებელია — შეცვალეთ და ხელახლა გაგზავნეთ.'
     : !owner ? 'წინ წამოწევა მხოლოდ ანგარიშის მფლობელს შეუძლია.'
     : job.imported ? 'წინ წამოწევა მხოლოდ JOBX-ზე დამატებული ვაკანსიისთვისაა ხელმისაწვდომი.'
     : placementDeadlinePassed(job, now) ? 'ვაკანსიის ვადა გასულია — ჯერ ვადა გააგრძელეთ.'
@@ -81,7 +82,7 @@ export function Promote({ job, owner, approved }: { job: CompanyJob; owner: bool
     : !canOrder ? 'ამ ვაკანსიის წინ წამოწევა მიუწვდომელია.' : '';
 
 
-  return <main className="cp-promote">
+  return <main className="cp-promote cpx">
     <header><Link href="/company">ვაკანსიების სია</Link><h1>წინ წამოწევა</h1><p>{job.title}</p></header>
     <div className="cp-promote-content">
       {closed || rejected ? <><p>{reason}</p>

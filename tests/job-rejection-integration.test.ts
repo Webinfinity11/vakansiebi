@@ -8,7 +8,7 @@ void test('rejection is atomic, notifies real submissions once and is visible on
 }, async () => {
   const url = new URL(process.env.DATABASE_URL!);
   assert.ok(['localhost', '127.0.0.1'].includes(url.hostname));
-  assert.equal(url.pathname, '/jobx_company_local');
+  assert.ok(['/jobx_company_local', '/ertad_test'].includes(url.pathname));
   const { db, transaction } = await import('../lib/server/db');
   const { mutateJob } = await import('../lib/server/jobs');
   const { recordJobRejection, queueRejectionEmail } = await import('../lib/server/job-rejections');

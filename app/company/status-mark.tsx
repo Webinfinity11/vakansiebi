@@ -11,11 +11,11 @@ const marks: Record<string, ReactNode> = {
   pending: <><circle cx="12" cy="12" r="9" /><path d="M12 3a9 9 0 0 1 0 18Z" fill="currentColor" stroke="none" /></>,
   expiring: <><path d="M12 3a9 9 0 1 1-8.5 6" strokeWidth="3" /><path d="M12 7v5l3 2" /></>,
   archived: <><circle cx="12" cy="12" r="8" /><path d="M4 20 20 4" /></>,
-  new: <path d="M12 4v16M4 12h16" />,
-  interview: <><path d="M4 4h16v12H9l-5 4Z" /><path d="M8 8h8M8 12h5" /></>,
-  offer: <path d="M3 7h18v14H3ZM8 7V3h8v4M3 12h18" />,
-  hired: <path d="m5 12 5 5 9-11" />,
-  rejected: <path d="m6 6 12 12M18 6 6 18" />,
+  /* The stages are one circle that fills up, so the order reads without colour. */
+  new: <circle cx="12" cy="12" r="8.5" strokeWidth="2.2" />,
+  interview: <><circle cx="12" cy="12" r="8.5" strokeWidth="2.2" /><path d="M12 7.5a4.5 4.5 0 0 1 0 9Z" fill="currentColor" strokeWidth="1" /></>,
+  hired: <><circle cx="12" cy="12" r="9.5" fill="currentColor" stroke="none" /><path d="m8 12.3 2.8 2.8L16 9.6" stroke="white" strokeWidth="2.2" /></>,
+  rejected: <><circle cx="12" cy="12" r="8.5" strokeWidth="2" /><path d="m9 9 6 6M15 9l-6 6" /></>,
   all: <path d="M5 5h14M5 12h14M5 19h14" />,
   update: <path d="M19 8a8 8 0 1 0 1 7M19 3v5h-5" />,
 };

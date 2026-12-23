@@ -28,7 +28,7 @@ export const englishUi: Readonly<Record<string, string>> = {
   'ჩანს ყველა ვაკანსიაზე': 'Shown on every job',
   'გამარჯობა, ნინო! გიწვევთ გასაუბრებაზე.': 'Hello, Nino! We would like to invite you to an interview.',
   'ყველა განაცხადი ერთ ადგილას': 'Every application in one place',
-  'ყოველი კანდიდატი ჩანს, რომელ ეტაპზეა: ახალი, გასაუბრება თუ შეთავაზება. აღარავინ დაიკარგება.': 'See which stage each candidate is at: new, interview or offer. Nobody gets lost.',
+  'ყოველი კანდიდატი ჩანს, რომელ ეტაპზეა: ახალი, გასაუბრება თუ აყვანილი. აღარავინ დაიკარგება.': 'See which stage each candidate is at: new, interview or hired. Nobody gets lost.',
   'სწრაფი ძიება რეზიუმეებში': 'Quick CV search',
   'ჩაწერეთ პოზიცია ან უნარი და მაშინვე ნახავთ შესაბამის კანდიდატებს.': 'Type a position or skill and see matching candidates right away.',
   'რამდენმა ნახა და გამოგზავნა': 'Who viewed and who applied',
@@ -1077,15 +1077,16 @@ export const englishUi: Readonly<Record<string, string>> = {
   'გვერდის ნაწილები': 'Page sections',
   'ანგარიშში შესვლა': 'Sign in',
   'კომპანიის ანგარიშში შესვლა': 'Sign in to your company account',
-  გუნდი: 'Team',
   კანდიდატები: 'Candidates',
   შეთავაზება: 'Offer',
   ინგლისური: 'English',
   მფლობელი: 'Owner',
   'ნახვები და განაცხადები': 'Views and applications',
   რეკომენდებული: 'Recommended',
-  'შერჩევის მთელი პროცესი ერთ სივრცეში':
-    'Your whole hiring process in one place',
+  'გამოაქვეყნეთ ვაკანსია და შეარჩიეთ კანდიდატი':
+    'Post a vacancy and choose your candidate',
+  'განაცხადები აღარ იკარგება ფოსტასა და ჩატებში. ყველა კანდიდატი, CV და თქვენი შეფასება ერთ ადგილას გაქვთ.':
+    'Applications no longer get lost in email and chats. Every candidate, CV and your rating is in one place.',
   'განაცხადებს მიიღებთ ელფოსტით ან ტელეფონით':
     'Receive applications by email or phone',
   'კანდიდატების დაფა და CV ბაზა': 'Candidate board and CV database',
@@ -1112,17 +1113,14 @@ export const englishUi: Readonly<Record<string, string>> = {
   'ყველა ვაკანსია და განაცხადი ერთ სივრცეშია. ანგარიში ადმინისტრატორის დამტკიცების შემდეგ ჩაირთვება.':
     'All your jobs and applications in one place. The account is activated after an administrator approves it.',
   'კანდიდატების დაფა': 'Candidate board',
-  'კანდიდატები ეტაპების მიხედვით: ახალი, გასაუბრება, შეთავაზება':
-    'Candidates by stage: new, interview, offer',
+  'კანდიდატები ეტაპების მიხედვით: ახალი, გასაუბრება, აყვანილი':
+    'Candidates by stage: new, interview, hired',
   'CV ბაზა': 'CV database',
   'კანდიდატების რეზიუმეები ერთ ადგილას, ძიებითა და ფილტრებით.':
     'Candidate CVs in one place, with search and filters.',
   ანალიტიკა: 'Analytics',
   'ნახვები და განაცხადები თითოეული ვაკანსიის მიხედვით.':
     'Views and applications for each job.',
-  'გუნდი და როლები': 'Team and roles',
-  'მოიწვიეთ კოლეგები და მიეცით მფლობელის, რეკრუტერის ან მნახველის წვდომა.':
-    'Invite colleagues as owner, recruiter or viewer.',
   'კომპანიის გვერდი': 'Company page',
   'ფონური ფოტო, აღწერა და ბენეფიტები თქვენს ყველა ვაკანსიასთან ერთად.':
     'Cover image, description and benefits alongside all your jobs.',
@@ -1208,8 +1206,8 @@ export const englishUi: Readonly<Record<string, string>> = {
   "ახალი არაფერი შეივსო — შევსებული ველები უცვლელია.": "Nothing new was filled in — your values were kept.",
   "შეავსეთ ხელით: {0}.": "Fill in by hand: {0}.",
   "დასახელება": "Title",
-  "ხელფასი (დან)": "Salary (from)",
-  "ხელფასი (მდე)": "Salary (to)",
+  "ანაზღაურება (დან)": "Salary (from)",
+  "ანაზღაურება (მდე)": "Salary (to)",
   "აღწერა": "Description",
   "მოვალეობები": "Responsibilities",
   "მოთხოვნები": "Requirements",

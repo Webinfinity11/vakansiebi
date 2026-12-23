@@ -9,8 +9,8 @@ const identity: JobTranslator = (text, vars) => text.replace(/\{(\d+)\}/g, (_, i
 type Key = keyof CompanyJobForm;
 const labels: Partial<Record<Key, string>> = {
   title: 'დასახელება', city: 'ქალაქი', mode: 'მუშაობის ფორმა',
-  employmentType: 'ნახევარი განაკვეთი', salaryFrom: 'ხელფასი (დან)',
-  salaryTo: 'ხელფასი (მდე)', salaryBasis: 'ანაზღაურების ტიპი', description: 'აღწერა',
+  employmentType: 'ნახევარი განაკვეთი', salaryFrom: 'ანაზღაურება (დან)',
+  salaryTo: 'ანაზღაურება (მდე)', salaryBasis: 'ანაზღაურების ტიპი', description: 'აღწერა',
 };
 type ImportState = { filled: Key[]; edited: Key[]; note: boolean; undo: CompanyJobForm | null; replacement: string; extra: string[] };
 const emptyState = (): ImportState => ({ filled: [], edited: [], note: false, undo: null, replacement: '', extra: [] });
@@ -173,7 +173,7 @@ export function ImportStatus({ controller, form, disabled, t = identity, skin = 
   const shown = [...new Set([
     ...controller.extra,
     ...controller.filled.filter(key => key !== 'description' && key !== 'salaryBasis')
-      .map(key => key === 'salaryFrom' || key === 'salaryTo' ? 'ხელფასი' : labels[key] || key),
+      .map(key => key === 'salaryFrom' || key === 'salaryTo' ? 'ანაზღაურება' : labels[key] || key),
   ])];
   const missing = (['title', 'city'] as const).filter(key => !String(form[key] ?? '').trim()).map(key => labels[key]!);
   return <div className={publicSkin ? 'post-import-status' : 'ji-status'} aria-live="polite">

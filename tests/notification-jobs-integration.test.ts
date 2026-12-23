@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { randomUUID, createHash } from 'node:crypto';
 import { db } from '../lib/server/db';
-import { runNotificationJobs, digestDue, notificationDay } from '../lib/server/notification-jobs';
+import { runNotificationJobs, notificationDay } from '../lib/server/notification-jobs';
 import { extendedDeadline, extendJobDeadline } from '../lib/server/job-deadline';
 import { companyNotifications, saveCompanyNotifications } from '../lib/server/company-notifications';
 import { deliverNotifications, queueNotification } from '../lib/server/notification-email';
@@ -14,11 +14,9 @@ const local = (() => {
   try { const u = new URL(process.env.DATABASE_URL || ''); return ['localhost', '127.0.0.1'].includes(u.hostname) && u.pathname === '/jobx_company_local'; }
   catch { return false; }
 })();
-test('digest respects 09:00 Tbilisi and the local date boundary', () => {
-  assert.equal(digestDue(new Date('2026-11-16T04:59:59Z'), null), false);
-  assert.equal(digestDue(new Date('2026-11-16T05:00:00Z'), null), true);
-  assert.equal(digestDue(new Date('2026-11-16T12:00:00Z'), '2026-11-16'), false);
-  assert.equal(notificationDay(new Date('2026-11-16T21:00:00Z')), '2026-11-17');
+test('the notification day follows the Tbilisi date boundary', () => {
+  assert.equal(notificationDay(new Date('2026-11-16T19:59:59Z')), '2026-11-16');
+  assert.equal(notificationDay(new Date('2026-11-16T20:00:00Z')), '2026-11-17');
 });
 test('extension rules enforce review, publication and a bounded date', () => {
   const now = new Date('2026-11-16T06:00:00Z');
@@ -53,19 +51,19 @@ test('notification jobs and extension are isolated to test-owned fixtures', { sk
     await query('INSERT INTO company_job_ownership(job_id,company_key) VALUES($1,$2)', [jobId, key]);
     await query(`INSERT INTO company_notification_settings(company_key,applications_seen_until,deadline_reminders)
       VALUES($1,'2026-11-16T00:00Z',false)`, [key]);
-    await t.test('digest waits until nine, includes all three sources and excludes staff uploads', async () => {
+    await t.test('a stored digest is sent at once, includes all three sources and excludes staff uploads', async () => {
       await upload('2026-11-16T04:00Z');
       await upload('2026-11-16T04:00Z', 'upload');
       await query(`INSERT INTO swipe_applications(job_id,candidate_key,candidate_name,candidate_email,client_hash,cv_kind,recipient,status,sent_at)
         VALUES($1,$2,'Private Name','candidate@example.com',$2,'upload','owner@example.com','sent','2026-11-16T04:00Z')`, [jobId, 'a'.repeat(64)]);
       await query('INSERT INTO resumes(id,delete_token_hash,cv,expires_at) VALUES($1,$2,$3,now()+interval \'1 year\')', [resumeId, 'hash', { fullName: 'Private Name', email: 'candidate@example.com' }]);
       await query("INSERT INTO resume_contacts(job_id,resume_id,kind,first_at) VALUES($1,$2,'cv','2026-11-16T04:00Z')", [jobId, resumeId]);
-      await run('2026-11-16T04:59Z'); assert.equal(await count('applications'), 0);
-      await run('2026-11-16T05:00Z'); assert.equal(await count('applications'), 1);
-      const payload = (await query("SELECT payload FROM notification_emails WHERE dedupe_key=$1", [`applications:${key}:2026-11-16`])).rows[0].payload;
+      assert.equal((await companyNotifications(company)).application_mode, 'instant');
+      await run('2026-11-16T04:59Z'); assert.equal(await count('applications'), 1);
+      const payload = (await query("SELECT payload FROM notification_emails WHERE dedupe_key LIKE $1", [`applications:${key}:%`])).rows[0].payload;
       assert.match(payload.text, /3 განაცხადი/); assert.doesNotMatch(payload.text, /Private Name|candidate@example.com|599123456/);
       await upload('2026-11-16T06:00Z');
-      await run('2026-11-16T07:00Z'); assert.equal(await count('applications'), 1);
+      await run('2026-11-16T07:00Z'); assert.equal(await count('applications'), 2);
       await run('2026-11-17T05:00Z'); assert.equal(await count('applications'), 2);
     });
     await t.test('instant processes each run once; off advances the watermark', async () => {

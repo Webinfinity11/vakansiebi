@@ -3,7 +3,7 @@ import { del } from '@vercel/blob';
 import { companyTrusted } from './trusted-companies';
 import { invoiceContact } from '../billing';
 import { randomBytes } from 'node:crypto';
-import { registrationSchema, invitationSchema, companyDetailsSchema } from '../company-registration';
+import { registrationSchema, companyDetailsSchema } from '../company-registration';
 import { companyPassword, type CompanyIdentity } from '../company-portal';
 import { forgetCompanyTalent } from './company-candidates';
 import {
@@ -42,8 +42,7 @@ export async function companyAccounts() {
          (SELECT count(*)::int FROM owned o WHERE o.company_key=a.company_key) AS "jobs",
          (SELECT count(*)::int FROM owned o WHERE o.company_key=a.company_key AND o.live) AS "liveJobs",
          (SELECT count(*)::int FROM applied x WHERE x.company_key=a.company_key) AS "applications",
-         (SELECT count(*)::int FROM applied x WHERE x.company_key=a.company_key AND x.at>now()-interval '30 days') AS "recentApplications",
-         (SELECT count(*)::int FROM company_accounts t WHERE t.company_key=a.company_key) AS "team"
+         (SELECT count(*)::int FROM applied x WHERE x.company_key=a.company_key AND x.at>now()-interval '30 days') AS "recentApplications"
        FROM company_accounts a JOIN company_profiles p USING(company_key) ORDER BY a.created_at DESC LIMIT 500`,
     )
   ).rows;
@@ -531,11 +530,7 @@ export async function updateCompanyDetails(company: CompanyIdentity, input: unkn
 }
 
 // Tokens are stored as hashes; links are logged only in development without Resend.
-export async function sendCompanyLink(
-  email: string,
-  link: string,
-  invitation = false,
-) {
+export async function sendCompanyLink(email: string, link: string) {
   if (!process.env.RESEND_API_KEY) {
     if (process.env.NODE_ENV === 'production')
       throw new ApiError('ელფოსტის გაგზავნა დროებით მიუწვდომელია.', 503);
@@ -551,8 +546,8 @@ export async function sendCompanyLink(
     body: JSON.stringify({
       from: `JOBX <${invoiceContact.email}>`,
       to: [email],
-      subject: invitation ? 'მოწვევა კომპანიის გუნდში' : 'ელფოსტის დადასტურება',
-      text: `${invitation ? 'გუნდში შესაერთებლად' : 'ელფოსტის დასადასტურებლად'} გახსენით ბმული: ${link}`,
+      subject: 'ელფოსტის დადასტურება',
+      text: `ელფოსტის დასადასტურებლად გახსენით ბმული: ${link}`,
     }),
     signal: AbortSignal.timeout(8000),
   });
@@ -683,136 +678,4 @@ export async function resendCompanyVerification(
     company.email,
     `${process.env.APP_URL || 'https://jobx.ge'}/company/verify?token=${token}`,
   );
-}
-export async function companyTeam(company: CompanyIdentity) {
-  return {
-    members: (
-      await db().query(
-        'SELECT id,email,representative_name AS name,role,enabled FROM company_accounts WHERE company_key=$1 ORDER BY created_at',
-        [company.companyKey],
-      )
-    ).rows,
-    invitations: (
-      await db().query(
-        // Every send (including a repeated invite) sets a fresh 72-hour expiry.
-        "SELECT id,email,role,expires_at,expires_at-interval '72 hours' AS sent_at FROM company_team_invitations WHERE company_key=$1 AND expires_at>now() ORDER BY expires_at DESC,id",
-        [company.companyKey],
-      )
-    ).rows,
-  };
-}
-export async function inviteCompanyMember(
-  company: CompanyIdentity,
-  input: unknown,
-  network: string,
-) {
-  await recordAttempt(network, 'invite:' + company.id, 'invitation');
-  const data = invitationSchema.parse(input),
-    token = randomBytes(32).toString('hex');
-  await transaction(async (c) => {
-    if (
-      (
-        await c.query('SELECT 1 FROM company_accounts WHERE lower(email)=$1', [
-          data.email,
-        ])
-      ).rowCount
-    )
-      throw new ApiError('ამ ელფოსტით ანგარიში უკვე არსებობს.', 409);
-    await c.query(
-      "INSERT INTO company_team_invitations(company_key,email,role,token_hash) VALUES($1,$2,$3,$4) ON CONFLICT(company_key,email) DO UPDATE SET role=excluded.role,token_hash=excluded.token_hash,expires_at=now()+interval '72 hours'",
-      [company.companyKey, data.email, data.role, digest(token)],
-    );
-  });
-  await sendCompanyLink(
-    data.email,
-    `${process.env.APP_URL || 'https://jobx.ge'}/company?invite=${token}`,
-    true,
-  );
-}
-export async function acceptCompanyInvitation(input: unknown, network: string) {
-  requireCompanyPortal();
-  const data = z
-    .object({
-      token: z.string().regex(/^[a-f0-9]{64}$/),
-      name: z.string().trim().min(2).max(120),
-      password: companyPassword,
-    })
-    .parse(input);
-  await recordAttempt(
-    network,
-    'accept-invite:' + digest(data.token),
-    'acceptance',
-  );
-  const hash = await hashCompanyPassword(data.password);
-  try {
-    const account = await transaction(async (c) => {
-      const { rows } = await c.query(
-        'DELETE FROM company_team_invitations WHERE token_hash=$1 AND expires_at>now() RETURNING *',
-        [digest(data.token)],
-      );
-      const invite = rows[0];
-      if (!invite)
-        throw new ApiError('მოწვევას ვადა გაუვიდა ან უკვე გამოყენებულია.');
-      if (
-        !(
-          await c.query(
-            "SELECT 1 FROM company_accounts WHERE company_key=$1 AND role='owner' AND enabled",
-            [invite.company_key],
-          )
-        ).rowCount
-      )
-        throw new ApiError('კომპანიის ანგარიშზე წვდომა შეზღუდულია.', 403);
-      return (
-        await c.query(
-          'INSERT INTO company_accounts(company_key,username,email,password_hash,representative_name,role,must_change_password) VALUES($1,$2,$3,$4,$5,$6,false) RETURNING id',
-          [
-            invite.company_key,
-            'u' + randomBytes(16).toString('hex'),
-            invite.email,
-            hash,
-            data.name,
-            invite.role,
-          ],
-        )
-      ).rows[0];
-    });
-    return createCompanySession(account.id);
-  } catch (error) {
-    if (
-      error &&
-      typeof error === 'object' &&
-      'code' in error &&
-      error.code === '23505'
-    )
-      throw new ApiError('ამ ელფოსტით ანგარიში უკვე არსებობს.', 409);
-    throw error;
-  }
-}
-export async function changeCompanyMember(
-  company: CompanyIdentity,
-  input: unknown,
-) {
-  const data = z
-    .object({
-      id: z.uuid(),
-      action: z.enum(['remove', 'enable', 'recruiter', 'viewer', 'cancel']),
-    })
-    .parse(input);
-  if (data.action === 'cancel') {
-    await db().query(
-      'DELETE FROM company_team_invitations WHERE id=$1 AND company_key=$2',
-      [data.id, company.companyKey],
-    );
-    return;
-  }
-  await transaction(async (c) => {
-    const result = await c.query(
-      "UPDATE company_accounts SET enabled=CASE WHEN $3='remove' THEN false WHEN $3='enable' THEN true ELSE enabled END,role=CASE WHEN $3 IN ('remove','enable') THEN role ELSE $3 END,version=version+1 WHERE id=$1 AND company_key=$2 AND role<>'owner' RETURNING id",
-      [data.id, company.companyKey, data.action],
-    );
-    if (!result.rowCount) throw new ApiError('გუნდის წევრი ვერ მოიძებნა.', 404);
-    await c.query('DELETE FROM company_sessions WHERE account_id=$1', [
-      data.id,
-    ]);
-  });
 }

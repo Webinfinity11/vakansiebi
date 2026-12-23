@@ -12,8 +12,10 @@ import { JobSteps } from './job-steps';
 import { ImportStatus, JobImport, useJobImport } from './job-import';
 import { JobPreview, type JobPreviewProfile } from './job-preview';
 import { useJobDraft, type DraftInitial } from './use-job-draft';
+import { rejectionText, rejectionGuidance } from '@/lib/job-rejection';
 import '../portal.css';
 import './job-wizard.css';
+import '../workspace.css';
 
 type Props = { identity: { role: string; name: string; companyKey: string; accountId: string }; profile: JobPreviewProfile; job?: CompanyJob; initialForm: CompanyJobForm; baseForm: CompanyJobForm; initialDraft: DraftInitial; copy?: boolean; copySource?: string; resumeLatest?: boolean };
 export function JobWizard({ identity, profile, job, initialForm, baseForm, initialDraft, copy, copySource, resumeLatest }: Props) {
@@ -96,11 +98,11 @@ export function JobWizard({ identity, profile, job, initialForm, baseForm, initi
   }
   const deadlineLabel = visibleJobDeadline(prepareCompanyJob(form, { editing: !!job, reopening }).deadline);
   const preview = <JobPreview form={prepareCompanyJob(form, { editing: !!job, reopening })} profile={profile} importedSalary={job?.imported ? job.salary : undefined} />;
-  return <div className="jw" ref={root}>
+  return <div className="jw cpx" ref={root}>
     <header className="jw-top"><Link href="/company" className="jw-back"><ArrowLeft size={18} />ვაკანსიების სია</Link><h1>{title}</h1><div className="jw-save" role="status" aria-live="polite">{draft.status === 'saving' ? 'ინახება…' : draft.status === 'saved' ? `მონახაზი შენახულია ${formatTime(draft.savedAt)}-ზე` : draft.status === 'error' ? (draft.message || 'შენახვა ვერ მოხერხდა') : 'მონახაზი ავტომატურად შეინახება'}{draft.status === 'error' && <button type="button" className="cp-btn cp-btn--ghost" onClick={() => void draft.save()}>ხელახლა ცდა</button>}</div><button type="button" className="cp-btn cp-btn--ghost jw-preview-toggle" onClick={() => setPreviewOpen(true)}><Eye size={18} />გადახედვა</button></header>
     <div className="jw-wrap">
       {draft.restored && <div className="jw-note jw-restored">{job ? 'აღდგენილია თქვენი ცვლილებები' : 'აღდგენილია თქვენი მონახაზი'} <button className="cp-btn cp-btn--ghost" type="button" disabled={busy} onClick={async () => { if (!window.confirm(job ? 'გავაუქმოთ შენახული ცვლილებები?' : 'წავშალოთ მონახაზი და დავიწყოთ თავიდან?')) return; try { await draft.discard(baseForm); clearImportNote(); setErrors({}); setTouched([]); setSubmitted(false); setError(''); } catch (e) { setError(e instanceof Error ? e.message : 'მონახაზის წაშლა ვერ მოხერხდა'); } }}>{job ? 'ცვლილებების გაუქმება' : 'ახლიდან დაწყება'}</button></div>}
-      <div className="jw-layout"><main className="jw-main">{job?.status === 'published' && <p className="jw-note">ცვლილებები გამოჩნდება JOBX-ის გუნდის დადასტურების შემდეგ. მანამდე საიტზე მიმდინარე ვერსია დარჩება.</p>}
+      <div className="jw-layout"><main className="jw-main">{job?.status === 'rejected' && job.rejection && <p className="jw-note"><b>{rejectionText(job.rejection.reason, job.rejection.note)}.</b> {rejectionGuidance[job.rejection.reason]}</p>}{job?.status === 'published' && <p className="jw-note">ცვლილებები გამოჩნდება JOBX-ის გუნდის დადასტურების შემდეგ. მანამდე საიტზე მიმდინარე ვერსია დარჩება.</p>}
         <form id="job-wizard-form" noValidate onSubmit={e => { e.preventDefault(); void submit(); }}><fieldset className="jw-form" disabled={busy || job?.status === 'merged'}>
         <JobImport controller={importer} disabled={busy || !!job?.imported || job?.status === 'merged'} />
         <JobSteps filled={importer.filled} onDescriptionPaste={importer.paste} onDescriptionBlur={importer.blurDescription} afterDescription={<ImportStatus controller={importer} form={form} disabled={busy || job?.status === 'merged'} />} disabled={busy || job?.status === 'merged'} form={form} errors={errors} job={job} set={(key, value) => { importer.edit(key); setErrors(previous => { const next = { ...previous }; delete next[key]; return next; }); draft.update({ ...form, [key]: value }); }} blur={blur} />

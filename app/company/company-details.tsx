@@ -66,10 +66,11 @@ export function CompanyDetailsForm({
         </div>
         <fieldset className="cp-fields" disabled={!canEdit || busy}>
           <label>
-            საიდენტიფიკაციო კოდი (არასავალდებულო)
+            საიდენტიფიკაციო კოდი
             <input
               className="cp-input"
               name="code"
+              placeholder="არასავალდებულო"
               inputMode="numeric"
               pattern="[0-9]{9}"
               maxLength={9}
