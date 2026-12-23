@@ -2184,6 +2184,12 @@ export default function JobBoard({
       <SiteFooter
         landing={landing}
         landingTotal={resultsPending ? undefined : total}
+        front={
+          !savedOnly &&
+          !demo &&
+          page === 1 &&
+          !searchParams(loadedResult.search).size
+        }
         onSaved={openSaved}
       />
       {saveNotice && !feedback && !filtersOpen && (

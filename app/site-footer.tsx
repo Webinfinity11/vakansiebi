@@ -3,6 +3,7 @@ import { useUi } from '@/app/ui-language';
 import Link from 'next/link';
 import { CircleHelp } from 'lucide-react';
 import type { Landing } from '@/lib/seo-landing';
+import { FrontSummary } from './front-summary';
 import { LandingSummary } from './landing-summary';
 import { Brand } from './brand';
 import { TopGeCounter } from './top-ge-counter';
@@ -15,12 +16,15 @@ import './site-footer.css';
 export function SiteFooter({
   landing,
   landingTotal,
+  front = false,
   onSaved,
   showDirectory = true,
 }: {
   landing?: Landing | null;
   /** The list's own count, so the summary and the heading agree. */
   landingTotal?: number;
+  /** The whole board, unfiltered: it has a text of its own. */
+  front?: boolean;
   onSaved?: () => void;
   showDirectory?: boolean;
 }) {
@@ -38,6 +42,7 @@ export function SiteFooter({
             a thin page, but the reader came for the list and the sentence that
             describes it has no business standing between them. */}
           {landing && <LandingSummary landing={landing} total={landingTotal} />}
+          {front && <FrontSummary />}
           <SearchDirectoryGroups landing={landing} />
         </nav>
       )}

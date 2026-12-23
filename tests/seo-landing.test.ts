@@ -274,3 +274,14 @@ void test('a subcategory page names its work in a grammatical Georgian heading',
     null,
   );
 });
+
+void test('the front page text links only lists that have pages of their own', async () => {
+  const { frontPageText } = await import('../lib/front-page-text');
+  for (const parts of Object.values(frontPageText))
+    for (const part of parts)
+      if (typeof part !== 'string')
+        assert.equal(
+          landingFor(new URLSearchParams(part.path.split('?')[1]))?.path,
+          part.path,
+        );
+});
