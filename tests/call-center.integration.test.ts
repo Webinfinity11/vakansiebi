@@ -968,6 +968,129 @@ void test(
         },
       );
       await t.test(
+        'activity counts each person for the chosen days and lists the calls behind a figure',
+        async () => {
+          const actor = actors[0].actor,
+            other = actors[1].actor,
+            today = tbilisiDateString();
+          const day = { from: today, to: today };
+          const load = (filters: object) =>
+            service.loadCallActivity({ ...day, operator: actor.id, ...filters });
+          const person = async (id: string, days: object = day) =>
+            (await service.loadCallActivity({ ...day, ...days })).people.find(
+              (item) => item.id === id,
+            );
+          const before = (await person(actor.id!))!;
+          assert.equal(before.name, actor.displayName);
+          assert.equal(
+            Object.values(before.outcomes).reduce((sum, n) => sum + n, 0),
+            (await service.loadAdminCallsOverview()).operatorStats.find(
+              (row) => row.id === actor.id,
+            )!.callsToday,
+          );
+          // The daily statistics test above saved one agreement for this company.
+          const won = await load({ outcome: 'შეკვეთა / დათანხმდა' });
+          assert.equal(won.total, before.outcomes['შეკვეთა / დათანხმდა']);
+          assert.equal(won.filters.kind, 'calls');
+          assert.ok(
+            won.events.every(
+              (event) =>
+                event.actorOperatorId === actor.id &&
+                event.eventType === 'outcome_saved' &&
+                event.outcome === 'შეკვეთა / დათანხმდა',
+            ),
+          );
+          assert.ok(won.events.some((event) => event.company === names[24]));
+          const answered = await load({ outcome: 'answered' });
+          assert.ok(answered.events.every((e) => e.outcome !== 'არ უპასუხა'));
+          // A corrected result moves the call to the new result and is not one more call.
+          const key = identities[24];
+          const item = await service.getCallLeadDetail(actor, key);
+          await service.saveCallLeadWork(actor, key, {
+            expectedVersion: item.work!.version,
+            outcome: 'უარი',
+            correction: true,
+          });
+          const after = (await person(actor.id!))!;
+          assert.equal(
+            after.outcomes['უარი'] ?? 0,
+            (before.outcomes['უარი'] ?? 0) + 1,
+          );
+          assert.equal(
+            after.outcomes['გადასარეკია'] ?? 0,
+            before.outcomes['გადასარეკია']! - 1,
+          );
+          const refused = await load({ outcome: 'უარი' });
+          const corrected = refused.events.find((e) => e.employerKey === key)!;
+          assert.equal(corrected.firstOutcome, 'გადასარეკია');
+          // Days are Tbilisi days: 23:30 and 00:30 fall on different ones.
+          await db().query(
+            "UPDATE call_lead_events SET created_at=($2::date)::timestamp AT TIME ZONE 'Asia/Tbilisi' - interval '30 minutes' WHERE id=$1",
+            [won.events[0].id, today],
+          );
+          const yesterday = offsetTbilisiDate(-1);
+          assert.equal(
+            (await load({ outcome: 'შეკვეთა / დათანხმდა' })).total,
+            won.total - 1,
+          );
+          assert.equal(
+            (await load({ from: yesterday, to: yesterday, kind: 'calls' })).total,
+            1,
+          );
+          assert.ok(
+            (await service.loadCallActivity(day)).events.every(
+              (e) => e.actorType !== 'system',
+            ),
+          );
+          assert.ok(
+            (await load({ operator: other.id })).events.every(
+              (e) => e.actorOperatorId === other.id,
+            ),
+          );
+          await assert.rejects(load({ from: today, to: yesterday }));
+          await assert.rejects(load({ operator: "x' OR 1=1" }));
+        },
+      );
+      await t.test(
+        'a changed vacancy is read again on its own; the rest comes from the kept rows',
+        async (t) => {
+          const actor = actors[0].actor;
+          await service.clearCallCenterDbSnapshotCache();
+          const now = new Date();
+          await service.loadCallQueue(actor, { now });
+          const id = jobIds.at(-1)!;
+          await db().query(
+            'UPDATE jobs SET version=version+1,updated_at=now() WHERE id=$1',
+            [id],
+          );
+          const asked: string[][] = [];
+          // Reflect.apply below deliberately preserves the pg client receiver.
+          // oxlint-disable-next-line typescript/unbound-method
+          const original = Client.prototype.query;
+          const spy = t.mock.method(
+            Client.prototype,
+            'query',
+            function (this: Client, ...args: unknown[]) {
+              const values = args[1] as unknown[];
+              if (String(args[0]).includes('regexp_matches'))
+                asked.push(values[2] as string[]);
+              return Reflect.apply(original, this, args);
+            },
+          );
+          let partial;
+          try {
+            // Another server instance: only the stored rows are left.
+            service.resetCallCenterCatalogCache();
+            partial = await service.loadCallQueue(actor, { now });
+          } finally {
+            spy.mock.restore();
+          }
+          assert.deepEqual(asked, [[id.slice(0, 2)]]);
+          await service.clearCallCenterDbSnapshotCache();
+          assert.deepEqual(await service.loadCallQueue(actor, { now }), partial);
+        },
+      );
+      await t.test(
         'projected SQL contacts preserve JS extraction order, including partial draft/published records',
         async () => {
           const actor = actors[0].actor;

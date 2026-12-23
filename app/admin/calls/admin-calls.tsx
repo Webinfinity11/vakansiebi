@@ -3,7 +3,8 @@
 import { useCallback, useEffect, useRef, useState, useSyncExternalStore, type ReactNode, type SyntheticEvent } from 'react';
 import { useUrlState } from '../url-state';
 import { adminDate, adminTime } from '@/lib/admin-format';
-import { callsHref, leadMark, entityNames, outcomeLooks } from '@/app/calls/call-format';
+import { ActivityLog, ActivityPeriod, eventNames, outcomeName, Pagination, PAGE_SIZE, useCallActivity } from './activity';
+import { callsHref, leadMark, entityNames } from '@/app/calls/call-format';
 import {
   emailRowMatchesQuery,
   CALL_OPERATOR_ROLES,
@@ -19,6 +20,9 @@ import {
   type CallDateFilter,
   isLeadWorkPending,
   type AdminCallsOverviewResponse,
+  type CallActivityFilters,
+  type CallActivityPerson,
+  countOutcomes,
   type CallLeadEvent,
   type CallLeadItem,
   type CallOperatorPublic,
@@ -27,17 +31,6 @@ import {
   type CallQueueSettings,
 } from '@/lib/call-center';
 import './admin-calls.css';
-
-const PAGE_SIZE = 100;
-function Pagination({ total, page, onPage }: { total: number; page: number; onPage: (page: number) => void }) {
-  const totalPages = Math.ceil(total / PAGE_SIZE);
-  if (total <= PAGE_SIZE) return null;
-  return <nav className="ac-pagination" aria-label="გვერდები">
-    <button type="button" disabled={page === 0} onClick={() => onPage(page - 1)}>წინა</button>
-    <span>გვერდი {page + 1} / {totalPages} ({page * PAGE_SIZE + 1}–{Math.min((page + 1) * PAGE_SIZE, total)} / {total})</span>
-    <button type="button" disabled={page >= totalPages - 1} onClick={() => onPage(page + 1)}>შემდეგი</button>
-  </nav>;
-}
 
 type Mutation = (body: Record<string, unknown>) => Promise<boolean>;
 type Tab = 'operators' | 'leads' | 'settings' | 'emails';
@@ -49,19 +42,12 @@ const emailSegmentNames: Record<CallEmailSegment, string> = {
   presentation: 'პრეზენტაცია ითხოვეს', interested: 'დაინტერესდა', no_answer: 'არ უპასუხა', new_with_email: 'ჯერ არ დაგვირეკავს',
 };
 const roleNames: Record<CallOperatorRole, string> = { operator: 'ოპერატორი', supervisor: 'ზედამხედველი' };
-const eventNames: Record<CallLeadEvent['eventType'], string> = {
-  email_outreach_marked: 'წერილი მონიშნა გაგზავნილად',
-  claimed: 'კომპანია აიღო', reassigned: 'კომპანია სხვას გადასცა', released: 'კომპანია დატოვა',
-  outcome_saved: 'ზარის შედეგი ჩაწერა', note_updated: 'შენიშვნა შეცვალა',
-  urgent_toggled: 'სასწრაფოობა შეცვალა', dnc_toggled: '„აღარ დაურეკოთ“ შეცვალა',
-};
 const dates = { all: 'ყველა', today: 'დღეს', yesterday: 'გუშინ', last7d: 'ბოლო 7 დღე' };
 const tiers = { all: 'ყველა', A: 'ცხელი', B: 'მაღალი', C: 'საშუალო', D: 'დაბალი' };
 const tierName = (tier: string) => tiers[tier.charAt(0) as keyof typeof tiers] ?? tier;
-const outcomeName = (outcome: CallOutcome | null | undefined) => outcome ? outcomeLooks[outcome]?.label ?? outcome : '';
 const statusNames = { all: 'ყველა', new: 'დასარეკი', working: 'მუშაობაში', today: 'დღეს გადასარეკი', tomorrow: 'ხვალ გადასარეკი', closed: 'დასრულებული', won: 'დათანხმდა' };
 const channelNames = { all: 'ყველა', phone: 'ტელეფონით', email_only: 'მხოლოდ ელფოსტა', none: 'კონტაქტი არ აქვს' };
-const tabNames: [Tab, string][] = [['operators', 'გუნდი'], ['leads', 'კომპანიები'], ['emails', 'წერილები'], ['settings', 'ისტორია და პარამეტრები']];
+const tabNames: [Tab, string][] = [['operators', 'გუნდი'], ['leads', 'კომპანიები'], ['emails', 'წერილები'], ['settings', 'პარამეტრები']];
 
 function Options({ values }: { values: Record<string, string> }) {
   return Object.entries(values).map(([value, label]) => <option key={value} value={value}>{label}</option>);
@@ -84,11 +70,24 @@ function Events({ events }: { events: CallLeadEvent[] }) {
   </li>)}</ol>;
 }
 
-const columns = ['ზარი დღეს', 'უპასუხა', 'დაინტერესდა', 'დათანხმდა', 'გადასარეკი დღეს', 'მასზე კომპანია', 'ბოლო აქტივობა'] as const;
+const results = [['all', 'ზარი'], ['answered', 'უპასუხა'], ['interested', 'დაინტერესდა'], ['შეკვეთა / დათანხმდა', 'დათანხმდა'], ['უარი', 'უარი']] as const;
+const columns = [...results.map(([, label]) => label), 'დღეს გადასარეკი', 'მასზე კომპანია', 'ბოლო აქტივობა'];
 
-function OperatorRow({ operator, stats, open, onToggle, onDone, onCompanies, busy, mutate }: {
+/** Calls in the chosen days; a figure opens the calls behind it. */
+function ResultCells({ outcomes, name, onResult }: { outcomes: CallActivityPerson['outcomes']; name: string; onResult?: (outcome: CallActivityFilters['outcome']) => void }) {
+  return results.map(([outcome, label]) => {
+    const value = countOutcomes(outcomes, outcome);
+    return <td key={outcome} data-label={label} className="ac-num">
+      {value > 0 && onResult ? <button type="button" className="ac-link" title={`ამ ზარების ნახვა: ${name}, ${label}`} onClick={() => onResult(outcome)}>{value}</button> : value}
+    </td>;
+  });
+}
+
+function OperatorRow({ operator, stats, outcomes, onResult, open, onToggle, onDone, onCompanies, busy, mutate }: {
   operator: CallOperatorPublic;
   stats: OperatorStats | undefined;
+  outcomes: CallActivityPerson['outcomes'];
+  onResult: (outcome: CallActivityFilters['outcome']) => void;
   open: boolean;
   onToggle: () => void;
   onDone: () => void;
@@ -99,7 +98,6 @@ function OperatorRow({ operator, stats, open, onToggle, onDone, onCompanies, bus
   const [name, setName] = useState(operator.displayName);
   const [role, setRole] = useState(operator.role);
   const panelId = `ac-op-${operator.id}`;
-  const values = [stats?.callsToday ?? 0, stats?.answeredToday ?? 0, stats?.interestedToday ?? 0, stats?.wonToday ?? 0, stats?.callbacksDue ?? 0];
   const state = !operator.enabled ? 'გათიშულია' : !operator.lastLoginAt ? 'ჯერ არ შესულა' : operator.mustChangePassword ? 'პაროლი ჯერ არ შეუცვლია' : '';
   const run = async (body: Record<string, unknown>) => { if (await mutate(body)) onDone(); };
   const save = (fields: Record<string, unknown>) => run({ action: 'update-operator', id: operator.id, displayName: operator.displayName, role: operator.role, enabled: operator.enabled, expectedVersion: operator.version, ...fields });
@@ -109,7 +107,8 @@ function OperatorRow({ operator, stats, open, onToggle, onDone, onCompanies, bus
         <strong>{operator.displayName}</strong>
         <small>{operator.username} · {roleNames[operator.role]}{state && <> · <span className={operator.enabled ? '' : 'ac-off-label'}>{state}</span></>}</small>
       </th>
-      {values.map((value, index) => <td key={columns[index]} data-label={columns[index]} className="ac-num">{value}</td>)}
+      <ResultCells outcomes={outcomes} name={operator.displayName} onResult={onResult} />
+      <td data-label="დღეს გადასარეკი" className="ac-num">{stats?.callbacksDue ?? 0}</td>
       <td data-label="მასზე კომპანია" className="ac-num">
         {(stats?.assigned ?? 0) > 0 ? <button type="button" className="ac-link" title="ამ ოპერატორის კომპანიების ნახვა" onClick={onCompanies}>{stats?.assigned}</button> : 0}
       </td>
@@ -227,7 +226,32 @@ function Settings({ settings, busy, mutate }: { settings: CallQueueSettings; bus
   </form>;
 }
 
+/* The last seen lists, so coming back to the page does not start from an empty screen. The
+   companies stay in memory only; the small summary also survives a full page load in this tab. */
+const KEPT = 'jobx-admin-calls';
+let memory: AdminCallsOverviewResponse | null = null;
+function keptOverview(): AdminCallsOverviewResponse | null {
+  if (memory) return memory;
+  try { return JSON.parse(window.sessionStorage.getItem(KEPT) ?? 'null') as AdminCallsOverviewResponse | null; } catch { return null; }
+}
+function keepOverview(overview: AdminCallsOverviewResponse) {
+  memory = overview;
+  try { window.sessionStorage.setItem(KEPT, JSON.stringify({ ...overview, leads: [] })); } catch { /* The page works without it. */ }
+}
+/** Null when the admin has been signed out: the page is already leaving. */
+async function fetchOverview(query: string) {
+  const response = await fetch(`/api/admin/calls${query}`, { cache: 'no-store' });
+  if (response.status === 401) { forget(); window.location.assign('/admin'); return null; }
+  if (!response.ok) throw new Error('მონაცემები ვერ ჩაიტვირთა.');
+  return await response.json() as AdminCallsOverviewResponse;
+}
+function forget() {
+  memory = null;
+  try { window.sessionStorage.removeItem(KEPT); } catch { /* Nothing was kept. */ }
+}
+
 export function AdminCalls() {
+  const activity = useCallActivity();
   const [data, setData] = useState<AdminCallsOverviewResponse | null>(null);
   const [tab, setTab] = useUrlState('tab', 'operators', ['operators', 'leads', 'settings', 'emails']);
   const [emailSegment, setEmailSegment] = useState<CallEmailSegment>('all_eligible');
@@ -270,26 +294,40 @@ export function AdminCalls() {
     setEmailFilters(previous => ({ ...previous, [key]: value }));
     setEmailsData(null); setEmailError(''); setCopied('');
   };
-  const refresh = useCallback(async (signal?: AbortSignal) => {
-    const response = await fetch('/api/admin/calls', { cache: 'no-store', signal });
-    if (response.status === 401) { window.location.assign('/admin'); return; }
-    if (!response.ok) throw new Error('მონაცემები ვერ ჩაიტვირთა. სცადეთ ხელახლა.');
-    setData(await response.json() as AdminCallsOverviewResponse);
+  const [leadsReady, setLeadsReady] = useState(false);
+  const [updating, setUpdating] = useState(true);
+  const latest = useRef(0);
+  const refresh = useCallback(async () => {
+    const mine = ++latest.current;
+    setUpdating(true);
+    try {
+      const overview = await fetchOverview('');
+      if (!overview || mine !== latest.current) return;
+      keepOverview(overview);
+      setData(overview); setLeadsReady(true);
+    } finally { if (mine === latest.current) setUpdating(false); }
   }, []);
+  /* What was seen last shows at once; the figures and then the companies replace it. */
   useEffect(() => {
-    const controller = new AbortController();
-    void fetch('/api/admin/calls', { cache: 'no-store', signal: controller.signal })
-      .then(async response => {
-        if (controller.signal.aborted) return;
-        if (response.status === 401) { window.location.assign('/admin'); return; }
-        if (!response.ok) throw new Error('მონაცემები ვერ ჩაიტვირთა.');
-        const overview = await response.json() as AdminCallsOverviewResponse;
-        if (!controller.signal.aborted) setData(overview);
-      })
-      .catch(() => {
-        if (!controller.signal.aborted) setError('მონაცემები ვერ ჩაიტვირთა. სცადეთ ხელახლა.');
-      });
-    return () => controller.abort();
+    const mine = ++latest.current;
+    const current = () => mine === latest.current;
+    void (async () => {
+      const kept = await Promise.resolve(keptOverview());
+      if (kept && current()) { setData(kept); setLeadsReady(kept.leads.length > 0); }
+      try {
+        const summary = await fetchOverview('?view=summary');
+        if (!summary || !current()) return;
+        setData(previous => ({ ...summary, leads: previous?.leads ?? [] }));
+        const overview = await fetchOverview('');
+        if (!overview || !current()) return;
+        keepOverview(overview);
+        setData(overview); setLeadsReady(true);
+      } catch {
+        if (current()) setError('მონაცემები ვერ ჩაიტვირთა. სცადეთ ხელახლა.');
+      } finally { if (current()) setUpdating(false); }
+    })();
+    const counter = latest;
+    return () => { counter.current++; };
   }, []);
   useEffect(() => {
     if (tab !== 'emails') return;
@@ -311,6 +349,7 @@ export function AdminCalls() {
     if (lock.current) return;
     lock.current = true; setBusy(true); setError('');
     if (tab === 'emails') { setEmailsData(null); setEmailError(''); setCopied(''); setEmailReload(value => value + 1); }
+    activity.reload();
     try { await refresh(); } catch { setError('მონაცემები ვერ განახლდა. სცადეთ ხელახლა.'); }
     finally { lock.current = false; setBusy(false); }
   };
@@ -342,6 +381,7 @@ export function AdminCalls() {
         setCredentials({ username: result.operator.username, password: result.temporaryPassword });
       }
       setMessage('შენახულია.');
+      activity.reload();
       await refresh();
       return true;
     } catch {
@@ -365,6 +405,7 @@ export function AdminCalls() {
         saved = true;
       }
       setMessage(sent ? 'მოინიშნა, რომ წერილი გაიგზავნა. სისტემა წერილს თვითონ არ აგზავნის.' : 'მონიშვნა მოიხსნა.');
+      activity.reload();
       await refresh();
     } catch {
       setError(saved ? 'ნაწილი შენახულია. განახლებული სია გადაამოწმეთ.' : 'მონიშვნა ვერ შეინახა. განაახლეთ სია და შედეგი გადაამოწმეთ.');
@@ -407,9 +448,17 @@ export function AdminCalls() {
   const emailCsvParams = new URLSearchParams(emailQuery);
   if (emailSearch.trim()) emailCsvParams.set('q', emailSearch.trim());
   emailCsvParams.set('format', 'csv');
-  const sourceOptions = Object.fromEntries(['all', ...new Set(data?.leads.flatMap(lead => lead.sourceLabels) ?? [])].map(value => [value, value === 'all' ? 'ყველა' : value]));
+  const sourceOptions = Object.fromEntries(['all', ...(data?.sourceLabels ?? [])].map(value => [value, value === 'all' ? 'ყველა' : value]));
   const unsentKeys = [...new Set(emailRows.filter(row => !row.emailOutreachSentAt).map(row => row.employerKey))];
   const stats = data?.stats;
+  const people = activity.data?.people ?? [];
+  const admin = people.find(person => person.id === 'admin');
+  const total: CallActivityPerson['outcomes'] = {};
+  for (const person of people) for (const [outcome, count] of Object.entries(person.outcomes) as [CallOutcome, number][]) total[outcome] = (total[outcome] ?? 0) + count;
+  const showCalls = (operator: string, outcome: CallActivityFilters['outcome']) => {
+    activity.change({ operator, outcome, kind: 'calls' });
+    document.getElementById('ac-log')?.scrollIntoView({ block: 'start', behavior: 'smooth' });
+  };
   const enabledCount = data?.operators.filter(operator => operator.enabled).length ?? 0;
 
   return <div className="admin-calls" aria-busy={busy}>
@@ -420,7 +469,7 @@ export function AdminCalls() {
         <button type="button" className="ac-link" onClick={() => void copy(url, 'link')}>{copied === 'link' ? 'დაკოპირდა' : 'ბმულის კოპირება'}</button>
       </p>
       <p className="ac-refresh">
-        <span className="ac-muted">{data ? `განახლდა ${adminTime(data.generatedAt)}` : 'იტვირთება…'}</span>
+        <span className="ac-muted">{!data ? (error ? '' : 'იტვირთება…') : updating ? 'ახლდება…' : `განახლდა ${adminTime(data.generatedAt)}`}</span>
         <button type="button" disabled={busy} onClick={() => void reload()}>განახლება</button>
       </p>
     </div>
@@ -428,7 +477,7 @@ export function AdminCalls() {
     <output className="ac-live">{message}</output>
     {stats && data && <>
       <section className="ac-kpis" aria-label="დღის მაჩვენებლები">
-        <button type="button" onClick={() => openTab('operators')}>
+        <button type="button" onClick={() => { activity.change({ period: 'today', operator: 'all', outcome: 'all', kind: 'calls' }); openTab('operators'); }}>
           <span>ზარი დღეს</span><strong>{stats.callsToday}</strong>
           <small>უპასუხა {stats.answeredToday} · დაინტერესდა {stats.interestedToday}</small>
         </button>
@@ -484,24 +533,39 @@ export function AdminCalls() {
               <button type="button" onClick={() => setAdding(false)}>გაუქმება</button>
             </div>
           </form>}
-          {data.operators.length
-            ? <table className="ac-table">
+          <ActivityPeriod activity={activity} />
+          {data.operators.length || admin
+            ? <table className="ac-table" aria-busy={activity.loading}>
               <thead><tr><th scope="col">ოპერატორი</th>{columns.map(column => <th scope="col" key={column}>{column}</th>)}<th scope="col"><span className="ac-sr">მოქმედება</span></th></tr></thead>
               <tbody>{data.operators.map(operator => <OperatorRow
                 key={`${operator.id}:${operator.version}`}
                 operator={operator}
                 stats={data.operatorStats.find(item => item.id === operator.id)}
+                outcomes={people.find(person => person.id === operator.id)?.outcomes ?? {}}
+                onResult={outcome => showCalls(operator.id, outcome)}
                 open={editing === operator.id}
                 onToggle={() => setEditing(editing === operator.id ? null : operator.id)}
                 onDone={() => setEditing(null)}
                 onCompanies={() => showLeads({ owner: operator.id })}
                 busy={busy}
                 mutate={mutate}
-              />)}</tbody>
+              />)}
+              {admin && <tr className="ac-op">
+                <th scope="row"><strong>{admin.name}</strong><small>ადმინის გვერდიდან</small></th>
+                <ResultCells outcomes={admin.outcomes} name={admin.name} onResult={outcome => showCalls('admin', outcome)} />
+                <td data-label="დღეს გადასარეკი" className="ac-num">—</td><td data-label="მასზე კომპანია" className="ac-num">—</td>
+                <td data-label="ბოლო აქტივობა" className="ac-when">{adminTime(admin.lastAt)}</td><td><span className="ac-sr">—</span></td>
+              </tr>}</tbody>
+              {data.operators.length + (admin ? 1 : 0) > 1 && <tfoot><tr className="ac-op">
+                <th scope="row"><strong>სულ</strong></th>
+                <ResultCells outcomes={total} name="ყველა" onResult={outcome => showCalls('all', outcome)} />
+                <td colSpan={4}><span className="ac-sr">—</span></td>
+              </tr></tfoot>}
             </table>
             : <p className="ac-muted">ოპერატორი ჯერ არ დამატებულა.</p>}
-          <p className="ac-muted ac-foot">რიცხვები ითვლის მხოლოდ იმ ზარებს, რომლებიც ოპერატორმა სისტემაში ჩაწერა.</p>
+          <p className="ac-muted ac-foot">რიცხვები ითვლის მხოლოდ იმ ზარებს, რომლებიც ოპერატორმა სისტემაში ჩაწერა. რიცხვზე დაჭერით ქვემოთ სწორედ ის ზარები გამოჩნდება.</p>
         </section>
+        <ActivityLog activity={activity} operators={data.operators} />
       </section>
 
       <section hidden={tab !== 'leads'} className="ac-stack" aria-label="კომპანიები">
@@ -521,10 +585,10 @@ export function AdminCalls() {
           </div>
         </details>
         <div className="ac-count-line">
-          <span>ნაპოვნია: <strong>{leads.length}</strong></span>
+          <span>{leadsReady ? <>ნაპოვნია: <strong>{leads.length}</strong></> : 'კომპანიები იტვირთება…'}</span>
           {activeLeadFilters > 0 && <button type="button" className="ac-link" onClick={clearLeadFilters}>ფილტრების მოხსნა ({activeLeadFilters})</button>}
         </div>
-        {!leads.length && <p className="ac-empty">ამ ფილტრებით კომპანია ვერ მოიძებნა.</p>}
+        {leadsReady && !leads.length && <p className="ac-empty">ამ ფილტრებით კომპანია ვერ მოიძებნა.</p>}
         {leads.length > 0 && <div className="ac-card ac-list">{leads.slice(safePage * PAGE_SIZE, (safePage + 1) * PAGE_SIZE).map(lead => <LeadRow key={`${lead.employerKey}:${lead.work?.version ?? 0}`} lead={lead} operators={data.operators} busy={busy} mutate={mutate} />)}</div>}
         <Pagination total={leads.length} page={safePage} onPage={setPage} />
       </section>
@@ -581,8 +645,7 @@ export function AdminCalls() {
         <Pagination total={emailRows.length} page={safeEmailPage} onPage={setEmailPage} />
       </section>}
 
-      <section hidden={tab !== 'settings'} className="ac-settings" aria-label="ისტორია და პარამეტრები">
-        <section className="ac-card ac-stack"><h2>ბოლო მოქმედებები</h2><Events events={data.recentEvents} /></section>
+      <section hidden={tab !== 'settings'} aria-label="პარამეტრები">
         <Settings key={data.settings.version} settings={data.settings} busy={busy} mutate={mutate} />
       </section>
     </>}

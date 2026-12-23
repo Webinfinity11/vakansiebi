@@ -1,5 +1,6 @@
 import type { PaidPlacement } from '../placement';
 import { gzipSync, gunzipSync } from 'node:zlib';
+import { after } from 'next/server';
 import type { PoolClient } from 'pg';
 import { db, transaction } from './db';
 import { ApiError } from './auth';
@@ -78,6 +79,13 @@ import {
   type CallQueueResponse,
   type CallQueueSettings,
   type AdminCallsOverviewResponse,
+  CALL_ACTIVITY_PAGE,
+  callActivityFiltersSchema,
+  activityOutcomes,
+  type CallActivityEvent,
+  type CallActivityKind,
+  type CallActivityResponse,
+  type CallOutcome,
   type PastEmployersResponse,
 } from '../call-center';
 
@@ -167,10 +175,94 @@ async function withCallClient<T>(
     client.release();
   }
 }
-async function fetchBaseCatalog() {
-  const [jobs, metadata] = await Promise.all([
-    withCallClient(async (client) =>
-      client.query<JobRow>(
+type JobAnalyticsRow = {
+  job_id: string;
+  views_30d: number;
+  actions_30d: number;
+  views_total: number;
+  actions_total: number;
+};
+/* Reading the text of every vacancy is by far the slowest part of building the list, and between
+   two visits only a few of them change. The rows are kept in 256 parts (by the first two
+   characters of the id) with a signature each, and only the parts that changed are read again. */
+type JobRowsCache = {
+  day: string;
+  parts: Record<string, { sig: string; rows: JobRow[] }>;
+  /** Views and clicks only order the list, so half an hour old is fresh enough. */
+  analytics: { at: number; rows: JobAnalyticsRow[] } | null;
+};
+const ANALYTICS_MAX_AGE = 30 * 60_000;
+let jobRowsCache: { key: string; cache: JobRowsCache } | null = null;
+async function readJobRowsCache(today: string): Promise<JobRowsCache> {
+  const key = `${process.env.DATABASE_URL ?? ''}|${today}`;
+  if (jobRowsCache?.key === key) return jobRowsCache.cache;
+  try {
+    const { rows } = await db().query<{ payload: Buffer }>(
+      "SELECT payload FROM call_center_catalog_cache WHERE cache_key='jobs_v1' AND tbilisi_day=$1",
+      [today],
+    );
+    if (rows[0]) {
+      const cache = JSON.parse(
+        gunzipSync(rows[0].payload).toString(),
+      ) as JobRowsCache;
+      if (cache.day === today && cache.parts) return cache;
+    }
+  } catch {
+    /* Without the kept rows everything is read from the vacancies again. */
+  }
+  // A new day starts from nothing, so no stored row can outlive a day.
+  return { day: today, parts: {}, analytics: null };
+}
+/** Packing a stored copy takes time the reader should not wait for, so it follows the answer. */
+async function afterAnswer(work: () => Promise<void>) {
+  try {
+    after(work);
+  } catch {
+    await work(); // Outside a request (tests, scripts) there is no answer to follow.
+  }
+}
+async function saveJobRowsCache(cache: JobRowsCache) {
+  jobRowsCache = {
+    key: `${process.env.DATABASE_URL ?? ''}|${cache.day}`,
+    cache,
+  };
+  await afterAnswer(async () => {
+    try {
+      await db().query(
+        `INSERT INTO call_center_catalog_cache(cache_key,watermark,tbilisi_day,payload) VALUES('jobs_v1','',$1,$2)
+        ON CONFLICT(cache_key) DO UPDATE SET tbilisi_day=excluded.tbilisi_day,payload=excluded.payload,built_at=now()`,
+        [cache.day, gzipSync(JSON.stringify(cache), { level: 3 })],
+      );
+    } catch {
+      /* Cache writes are best effort. */
+    }
+  });
+}
+async function fetchBaseCatalog(today: string) {
+  const kept = await readJobRowsCache(today);
+  const keptAnalytics =
+    kept.analytics && Date.now() - kept.analytics.at < ANALYTICS_MAX_AGE
+      ? kept.analytics
+      : null;
+  const [jobParts, metadata] = await Promise.all([
+    withCallClient(async (client) => {
+      const signatures = await client.query<{ part: string; sig: string }>(
+        `SELECT left(j.id::text,2) AS part,
+          md5(string_agg(concat_ws('|',j.id,j.status,j.version,j.updated_at,j.published_at,s.state),',' ORDER BY j.id)) AS sig
+        FROM jobs j LEFT JOIN (SELECT job_id,string_agg(DISTINCT source_id,'+' ORDER BY source_id)||bool_or(missing_since IS NULL)::text AS state
+          FROM source_items WHERE job_id IS NOT NULL GROUP BY job_id) s ON s.job_id=j.id
+        WHERE j.status IN ('published','archived') GROUP BY 1`,
+      );
+      const parts: JobRowsCache['parts'] = {};
+      const changed: string[] = [];
+      for (const { part, sig } of signatures.rows)
+        if (kept.parts[part]?.sig === sig) parts[part] = kept.parts[part];
+        else {
+          parts[part] = { sig, rows: [] };
+          changed.push(part);
+        }
+      if (!changed.length) return { parts, changed };
+      const { rows } = await client.query<JobRow>(
         `
       SELECT j.id,j.status,(j.published IS NOT NULL) AS has_published,
         COALESCE(p.company,'') AS company, COALESCE(p.title,'') AS title,
@@ -198,19 +290,15 @@ async function fetchBaseCatalog() {
       LEFT JOIN (SELECT job_id,array_agg(DISTINCT source_id) source_ids,
         bool_or(missing_since IS NULL) has_live_source FROM source_items
         WHERE job_id IS NOT NULL GROUP BY job_id) s ON s.job_id=j.id
-      WHERE j.status IN ('published','archived')`,
-        [EMAIL_PG_RE, PHONE_PG_RE],
-      ),
-    ),
+      WHERE j.status IN ('published','archived') AND left(j.id::text,2)=ANY($3::text[])`,
+        [EMAIL_PG_RE, PHONE_PG_RE, changed],
+      );
+      for (const row of rows) parts[row.id.slice(0, 2)].rows.push(row);
+      return { parts, changed };
+    }),
     withCallClient(async (client) => {
-      const analytics = await client
-        .query<{
-          job_id: string;
-          views_30d: number;
-          actions_30d: number;
-          views_total: number;
-          actions_total: number;
-        }>(
+      const analytics = keptAnalytics ?? (await client
+        .query<JobAnalyticsRow>(
           `
       WITH target_jobs AS MATERIALIZED (
         SELECT id::text AS job_id FROM jobs WHERE status IN ('published','archived')
@@ -251,7 +339,7 @@ async function fetchBaseCatalog() {
         .catch((error: { code?: string }) => {
           if (error.code === '42P01') return { rows: [] };
           throw error;
-        });
+        }));
       const decisions = await client.query<{ a: string; b: string }>(
         "SELECT a,b FROM employer_decisions WHERE decision='merge'",
       );
@@ -329,6 +417,18 @@ async function fetchBaseCatalog() {
     accounts,
     invoices,
   } = metadata;
+  if (jobParts.changed.length || !keptAnalytics || Object.keys(kept.parts).length !== Object.keys(jobParts.parts).length)
+    await saveJobRowsCache({
+      day: today,
+      parts: jobParts.parts,
+      analytics: keptAnalytics ?? { at: Date.now(), rows: analytics.rows },
+    });
+  // One fixed order: the first vacancy names the employer, whichever part was read last.
+  const jobRows = Object.values(jobParts.parts)
+    .flatMap((part) => part.rows)
+    .map((row) => ({ row, at: new Date(row.created_at).getTime() }))
+    .sort((a, b) => a.at - b.at || a.row.id.localeCompare(b.row.id))
+    .map(({ row }) => row);
   const root = mergedIdentities(decisions.rows.map((d) => [d.a, d.b] as const));
   const suppressedKeys = new Set<string>(),
     suppressedEmails = new Set<string>();
@@ -368,7 +468,7 @@ async function fetchBaseCatalog() {
     invoices.rows.map((r) => [r.job_id, r]),
   );
   const items = [];
-  for (const job of jobs.rows) {
+  for (const job of jobRows) {
     const data = job,
       company = (data.company ?? '').trim();
     const sources = [...(job.source_ids ?? [])];
@@ -785,7 +885,7 @@ const employerOrder = (a: CallLeadItem, b: CallLeadItem) =>
   (b.latestDatePosted ?? '').localeCompare(a.latestDatePosted ?? '') ||
   a.company.localeCompare(b.company, 'ka');
 async function fetchAndBuildBaseCatalog(today: string, now: Date) {
-  const raw = await fetchBaseCatalog();
+  const raw = await fetchBaseCatalog(today);
   const { items } = raw;
   const groups = new Map<string, Group>();
   for (const job of items) {
@@ -884,16 +984,20 @@ const catalogCache = new Map<
   string,
   { watermark: string; expiresAt: number; catalog: BaseCatalog }
 >();
+/* Any change to vacancies, employers or accounts changes the watermark at once; this only
+   bounds the age of what it does not cover, such as views. */
+const CATALOG_MAX_AGE = 10 * 60_000;
 const catalogInFlight = new Map<string, Promise<BaseCatalog>>();
 export function resetCallCenterCatalogCache() {
   catalogCache.clear();
   catalogInFlight.clear();
+  jobRowsCache = null;
 }
 export async function clearCallCenterDbSnapshotCache() {
   resetCallCenterCatalogCache();
   try {
     await db().query(
-      "DELETE FROM call_center_catalog_cache WHERE cache_key='base_v1'",
+      "DELETE FROM call_center_catalog_cache WHERE cache_key IN ('base_v1','jobs_v1')",
     );
   } catch (error) {
     if ((error as { code?: string }).code !== '42P01') throw error;
@@ -914,7 +1018,7 @@ async function loadBaseCatalog(today: string, now: Date): Promise<BaseCatalog> {
   const promise = (async () => {
     try {
       const snapshot = await db().query<{ payload: Buffer }>(
-        "SELECT payload FROM call_center_catalog_cache WHERE cache_key='base_v1' AND watermark=$1 AND tbilisi_day=$2 AND built_at > now() - interval '60 seconds'",
+        "SELECT payload FROM call_center_catalog_cache WHERE cache_key='base_v1' AND watermark=$1 AND tbilisi_day=$2 AND built_at > now() - interval '10 minutes'",
         [watermark, today],
       );
       if (snapshot.rows[0]) {
@@ -925,7 +1029,7 @@ async function loadBaseCatalog(today: string, now: Date): Promise<BaseCatalog> {
           throw new Error('Invalid catalog snapshot');
         catalogCache.set(key, {
           watermark,
-          expiresAt: Date.now() + 60_000,
+          expiresAt: Date.now() + CATALOG_MAX_AGE,
           catalog,
         });
         return catalog;
@@ -934,18 +1038,20 @@ async function loadBaseCatalog(today: string, now: Date): Promise<BaseCatalog> {
       /* A missing table or damaged snapshot must not prevent live reads. */
     }
     const catalog = await fetchAndBuildBaseCatalog(today, now);
-    try {
-      await db().query(
-        `INSERT INTO call_center_catalog_cache(cache_key,watermark,tbilisi_day,payload) VALUES('base_v1',$1,$2,$3)
-        ON CONFLICT(cache_key) DO UPDATE SET watermark=excluded.watermark,tbilisi_day=excluded.tbilisi_day,payload=excluded.payload,built_at=now()`,
-        [watermark, today, gzipSync(JSON.stringify(catalog))],
-      );
-    } catch {
-      /* Cache writes are best effort, including before migration 107. */
-    }
+    await afterAnswer(async () => {
+      try {
+        await db().query(
+          `INSERT INTO call_center_catalog_cache(cache_key,watermark,tbilisi_day,payload) VALUES('base_v1',$1,$2,$3)
+          ON CONFLICT(cache_key) DO UPDATE SET watermark=excluded.watermark,tbilisi_day=excluded.tbilisi_day,payload=excluded.payload,built_at=now()`,
+          [watermark, today, gzipSync(JSON.stringify(catalog), { level: 3 })],
+        );
+      } catch {
+        /* Cache writes are best effort, including before migration 107. */
+      }
+    });
     catalogCache.set(key, {
       watermark,
-      expiresAt: Date.now() + 60_000,
+      expiresAt: Date.now() + CATALOG_MAX_AGE,
       catalog,
     });
     return catalog;
@@ -1800,9 +1906,8 @@ export async function loadAdminCallsOverview(options?: {
     adminCallActor,
     { now, summaryOnly: options?.summaryOnly },
   );
-  const { eventRows, activity } = await withCallClient(async (client) => {
+  const { activity } = await withCallClient(async (client) => {
     const result = await client.query<{
-      events: Record<string, unknown>[];
       activity: {
         actor_operator_id: string | null;
         calls_today: number;
@@ -1813,8 +1918,6 @@ export async function loadAdminCallsOverview(options?: {
       }[];
     }>(
       `SELECT
-      (SELECT COALESCE(jsonb_agg(to_jsonb(e) ORDER BY e.created_at DESC,e.id DESC), '[]'::jsonb)
-        FROM (SELECT * FROM call_lead_events ORDER BY created_at DESC,id DESC LIMIT 50) e) AS events,
       (SELECT COALESCE(jsonb_agg(to_jsonb(a)), '[]'::jsonb) FROM (SELECT actor_operator_id,
         count(*) FILTER (WHERE called)::int calls_today,
         count(*) FILTER (WHERE called AND result NOT IN ('არ უპასუხა','არასწორი ნომერი'))::int answered_today,
@@ -1827,9 +1930,7 @@ export async function loadAdminCallsOverview(options?: {
         GROUP BY actor_operator_id) a) AS activity`,
       [tbilisiDateString(now)],
     );
-    const eventRows = { rows: result.rows[0].events };
-    const activity = { rows: result.rows[0].activity };
-    return { eventRows, activity };
+    return { activity: { rows: result.rows[0].activity } };
   });
   return {
     stats: {
@@ -1868,9 +1969,87 @@ export async function loadAdminCallsOverview(options?: {
     }),
     operators,
     leads: queue.leads,
-    recentEvents: eventRows.rows.map((r) => camel<CallLeadEvent>(r)),
+    sourceLabels: [
+      ...new Set(queue.leads.flatMap((lead) => lead.sourceLabels)),
+    ],
     settings: queue.settings,
     generatedAt: queue.generatedAt,
+  };
+}
+const activityEvents: Record<CallActivityKind, string> = {
+  all: "e.actor_type<>'system'",
+  calls: "e.actor_type<>'system' AND e.event_type='outcome_saved'",
+  taken: "e.actor_type<>'system' AND e.event_type IN ('claimed','reassigned','released')",
+  emails: "e.actor_type<>'system' AND e.event_type='email_outreach_marked'",
+  notes: "e.actor_type<>'system' AND e.event_type IN ('note_updated','urgent_toggled','dnc_toggled')",
+};
+const activityDays = `e.created_at >= ($1::date)::timestamp AT TIME ZONE 'Asia/Tbilisi'
+  AND e.created_at < ($2::date + 1)::timestamp AT TIME ZONE 'Asia/Tbilisi'`;
+/** Who called how many times and what they did, for any days. Reads the call history only, so
+    it does not wait for the list of companies. */
+export async function loadCallActivity(
+  input: unknown,
+): Promise<CallActivityResponse> {
+  const filters = callActivityFiltersSchema.parse(input);
+  const { from, to, operator, outcome, page } = filters;
+  // A result belongs to a call, so choosing one leaves only calls.
+  const kind = outcome === 'all' ? filters.kind : 'calls';
+  const who = `($3='all' OR ($3='admin' AND e.actor_type='admin') OR e.actor_operator_id::text=$3)`;
+  const [people, list] = await Promise.all([
+    db().query<{
+      id: string;
+      name: string;
+      outcomes: Partial<Record<CallOutcome, number>>;
+      companies: number;
+      actions: number;
+      last_at: Date;
+    }>(
+      `WITH acts AS (
+        SELECT CASE WHEN e.actor_type='admin' THEN 'admin' ELSE COALESCE(e.actor_operator_id::text,e.actor_name) END AS id,
+          e.actor_name,e.employer_key,e.created_at,
+          CASE WHEN e.event_type='outcome_saved' THEN ${finalOutcome} END AS result
+        FROM call_lead_events e WHERE ${activityEvents.all} AND ${activityDays}
+      )
+      SELECT a.id,(array_agg(a.actor_name ORDER BY a.created_at DESC))[1] AS name,
+        (SELECT COALESCE(jsonb_object_agg(o.result,o.n),'{}'::jsonb) FROM (SELECT b.result,count(*)::int AS n
+          FROM acts b WHERE b.id=a.id AND b.result IS NOT NULL GROUP BY b.result) o) AS outcomes,
+        count(DISTINCT a.employer_key) FILTER (WHERE a.result IS NOT NULL)::int AS companies,
+        count(*)::int AS actions,max(a.created_at) AS last_at
+      FROM acts a GROUP BY a.id`,
+      [from, to],
+    ),
+    db().query<Record<string, unknown> & { total: number }>(
+      `SELECT x.*,l.company_name_snapshot AS company,count(*) OVER ()::int AS total FROM (
+        SELECT e.id,e.employer_key,e.actor_type,e.actor_operator_id,e.actor_name,e.event_type,
+          CASE WHEN e.event_type='outcome_saved' THEN ${finalOutcome} ELSE e.outcome END AS outcome,
+          e.outcome AS first_outcome,e.rejection_reason,e.followup_at,e.next_step,e.note,e.meta,e.created_at
+        FROM call_lead_events e WHERE ${activityEvents[kind]} AND ${activityDays} AND ${who}
+      ) x JOIN call_leads l ON l.employer_key=x.employer_key
+      WHERE $4::text[] IS NULL OR x.outcome=ANY($4)
+      ORDER BY x.created_at DESC,x.id DESC LIMIT ${CALL_ACTIVITY_PAGE} OFFSET $5`,
+      [
+        from,
+        to,
+        operator,
+        outcome === 'all' ? null : activityOutcomes(outcome),
+        page * CALL_ACTIVITY_PAGE,
+      ],
+    ),
+  ]);
+  return {
+    filters: { ...filters, kind },
+    people: people.rows.map((row) => ({
+      id: row.id,
+      name: row.name,
+      outcomes: row.outcomes,
+      companies: row.companies,
+      actions: row.actions,
+      lastAt: row.last_at.toISOString(),
+    })),
+    total: list.rows[0]?.total ?? 0,
+    events: list.rows.map(({ total: _total, ...row }) =>
+      camel<CallActivityEvent>(row),
+    ),
   };
 }
 export async function createCallOperator(input: unknown) {

@@ -18,10 +18,16 @@ import {
 
 export const dynamic = 'force-dynamic';
 
-export async function GET() {
+export async function GET(req: Request) {
   try {
     await requireAdmin();
-    return Response.json(await loadAdminCallsOverview({ summaryOnly: true }), {
+    const overview = await loadAdminCallsOverview({ summaryOnly: true });
+    // The first screen needs only the figures; the companies follow separately.
+    const summary = new URL(req.url).searchParams.get('view') === 'summary';
+    const leads = summary
+      ? []
+      : overview.leads.map((lead) => ({ ...lead, vacancySearchText: '' }));
+    return Response.json({ ...overview, leads }, {
       headers: { 'Cache-Control': 'private, no-store' },
     });
   } catch (e) {

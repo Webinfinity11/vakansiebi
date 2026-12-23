@@ -36,10 +36,12 @@ export default function DateField({
   id,
   value,
   onChange,
+  clearable = true,
 }: {
   id?: string;
   value: string;
   onChange: (value: string) => void;
+  clearable?: boolean;
 }) {
   const [open, setOpen] = useState(false);
   const selected = toDay(value);
@@ -76,7 +78,7 @@ export default function DateField({
           />
         </PopoverContent>
       </Popover>
-      {value && (
+      {value && clearable && (
         <button
           type="button"
           className="ds-btn ds-btn--ghost ds-btn--icon ds-btn--sm admin-date-clear"

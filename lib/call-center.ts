@@ -293,7 +293,7 @@ export type AdminCallsOverviewResponse = {
   >;
   operators: CallOperatorPublic[];
   leads: CallLeadItem[];
-  recentEvents: CallLeadEvent[];
+  sourceLabels: string[];
   settings: CallQueueSettings;
   generatedAt: string;
 };
@@ -404,19 +404,84 @@ export const adminUpdateSettingsSchema = z.object({
   expectedVersion,
 });
 
+export const CALL_ACTIVITY_KINDS = [
+  'all',
+  'calls',
+  'taken',
+  'emails',
+  'notes',
+] as const;
+export type CallActivityKind = (typeof CALL_ACTIVITY_KINDS)[number];
+export const CALL_ACTIVITY_PAGE = 50;
+export const callActivityFiltersSchema = z
+  .object({
+    from: z.iso.date(),
+    to: z.iso.date(),
+    operator: z.union([z.enum(['all', 'admin']), z.uuid()]).default('all'),
+    outcome: z
+      .enum(['all', 'answered', 'interested', ...CALL_OUTCOMES])
+      .default('all'),
+    kind: z.enum(CALL_ACTIVITY_KINDS).default('all'),
+    page: z.coerce.number().int().min(0).max(10000).default(0),
+  })
+  .refine(({ from, to }) => from <= to, {
+    message: 'საწყისი თარიღი საბოლოოზე გვიანია.',
+    path: ['from'],
+  });
+/** The results a filter stands for: the same groups the team's figures count. */
+export function activityOutcomes(
+  outcome: CallActivityFilters['outcome'],
+): readonly CallOutcome[] {
+  if (outcome === 'all') return CALL_OUTCOMES;
+  if (outcome === 'answered')
+    return CALL_OUTCOMES.filter(
+      (item) => item !== 'არ უპასუხა' && item !== 'არასწორი ნომერი',
+    );
+  if (outcome === 'interested') return ['დაინტერესდა', 'პრეზენტაცია უნდა'];
+  return [outcome];
+}
+export const countOutcomes = (
+  outcomes: Partial<Record<CallOutcome, number>>,
+  outcome: CallActivityFilters['outcome'],
+) =>
+  activityOutcomes(outcome).reduce((sum, item) => sum + (outcomes[item] ?? 0), 0);
+export type CallActivityFilters = z.infer<typeof callActivityFiltersSchema>;
+/** One action in the history. A corrected call carries the corrected result. */
+export type CallActivityEvent = CallLeadEvent & {
+  company: string;
+  firstOutcome: CallOutcome | null;
+};
+export type CallActivityPerson = {
+  /** The operator's id, or "admin". */
+  id: string;
+  name: string;
+  /** Calls by their final result. */
+  outcomes: Partial<Record<CallOutcome, number>>;
+  /** Different companies called. */
+  companies: number;
+  actions: number;
+  lastAt: string;
+};
+export type CallActivityResponse = {
+  filters: CallActivityFilters;
+  people: CallActivityPerson[];
+  events: CallActivityEvent[];
+  total: number;
+};
+
+// Made once: creating a formatter is slow, and the list asks for the day thousands of times.
+const tbilisiTime = new Intl.DateTimeFormat('en-GB', {
+  timeZone: 'Asia/Tbilisi',
+  year: 'numeric',
+  month: '2-digit',
+  day: '2-digit',
+  hour: '2-digit',
+  minute: '2-digit',
+  hourCycle: 'h23',
+});
 const timeParts = (date: Date) =>
   Object.fromEntries(
-    new Intl.DateTimeFormat('en-GB', {
-      timeZone: 'Asia/Tbilisi',
-      year: 'numeric',
-      month: '2-digit',
-      day: '2-digit',
-      hour: '2-digit',
-      minute: '2-digit',
-      hourCycle: 'h23',
-    })
-      .formatToParts(date)
-      .map((p) => [p.type, p.value]),
+    tbilisiTime.formatToParts(date).map((p) => [p.type, p.value]),
   );
 export function tbilisiDateString(now = new Date()): string {
   const p = timeParts(now);
