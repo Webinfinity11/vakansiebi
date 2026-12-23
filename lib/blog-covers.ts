@@ -83,4 +83,28 @@ export const blogCovers = {
     height: 640,
     alt: 'ლურჯი სასწორი მონეტებით და ორი დიალოგის ბუშტი',
   },
+  'interview-follow-up': {
+    src: '/blog/interview-follow-up-cover.webp',
+    width: 1280,
+    height: 640,
+    alt: 'ლურჯი კონვერტი, ქვიშის საათი და საუბრის ბუშტი სამი წერტილით',
+  },
+  'email-resume': {
+    src: '/blog/email-resume-cover.webp',
+    width: 1280,
+    height: 640,
+    alt: 'ლურჯი ქაღალდის თვითმფრინავი და რეზიუმეს ფურცელი სამაგრით',
+  },
+  'career-break': {
+    src: '/blog/career-break-cover.webp',
+    width: 1280,
+    height: 640,
+    alt: 'მაგიდის კალენდარი ცარიელი მწკრივით, ლურჯი პორტფელი და პაუზის ნიშანი',
+  },
+  'first-day': {
+    src: '/blog/first-day-cover.webp',
+    width: 1280,
+    height: 640,
+    alt: 'თანამშრომლის ბეჯი მუქი ლურჯი თასმით და ოფისის გასაღები',
+  },
 } as const;

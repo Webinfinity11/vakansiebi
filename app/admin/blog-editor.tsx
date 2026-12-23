@@ -38,6 +38,10 @@ const coverNames: Record<CoverKey, string> = {
   'motivation-letter': 'სამოტივაციო წერილი',
   'part-time-students': 'სტუდენტები',
   'salary-expectation': 'ხელფასის მოლოდინი',
+  'interview-follow-up': 'გასაუბრების შემდეგ',
+  'email-resume': 'რეზიუმეს გაგზავნა',
+  'career-break': 'პაუზა კარიერაში',
+  'first-day': 'პირველი სამუშაო დღე',
 };
 const statusName: Record<Status, string> = {
   draft: 'მონახაზი',
