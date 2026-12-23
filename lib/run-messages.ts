@@ -62,6 +62,10 @@ const patterns: [RegExp, (...m: string[]) => string][] = [
     /^(\d+) invalid new snapshots? skipped$/,
     (n) => `${n} არასრული ვაკანსია გამოტოვდა`,
   ],
+  [
+    /^Removal check incomplete(?: \(\d+ listed\))?$/,
+    () => 'წაშლილი ვაკანსიების შემოწმება ბოლომდე ვერ მოესწრო, შემდეგ ჯერ გაგრძელდება',
+  ],
   [/^This operation was aborted$/, () => 'გაშვება დროის ლიმიტით შეწყდა'],
   [
     /^(\S+) vacancy listing missing$/,

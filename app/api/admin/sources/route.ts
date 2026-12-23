@@ -45,7 +45,9 @@ export async function GET() {
     ).rows;
     const runs = (
       await db().query(
-        'SELECT r.* FROM source_runs r JOIN sources s ON s.id=r.source_id WHERE NOT s.retired ORDER BY r.started_at DESC LIMIT 20',
+        `SELECT r.* FROM sources s CROSS JOIN LATERAL
+          (SELECT * FROM source_runs WHERE source_id=s.id ORDER BY started_at DESC LIMIT 10) r
+          WHERE NOT s.retired AND s.id<>'jobx' ORDER BY r.started_at DESC`,
       )
     ).rows;
     const summary = (

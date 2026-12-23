@@ -164,13 +164,6 @@
   color: var(--ds-ink-3);
   font-weight: 400;
 }
-/* Long text keeps one line; the full text is in the title. */
-.ops-runs .ops-message {
-  width: 40%;
-  max-width: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
 .ops-sources .ops-state,
 .ops-sources td.ops-time[title] {
   max-width: 180px;
@@ -435,21 +428,6 @@
     color: var(--ds-ink-3);
     font-weight: 400;
   }
-  /* Runs: name · time / status / counts / message in full. */
-  .ops-runs .ops-time {
-    order: 1;
-  }
-  .ops-runs .ops-message {
-    order: 4;
-    flex: 1 1 100%;
-    width: auto;
-    max-width: none;
-    white-space: normal;
-    color: var(--ds-warning);
-  }
-  .ops-runs .ops-message:has(.ops-muted) {
-    display: none;
-  }
   /* Sources: name · actions / status / timing / counts. */
   .ops-sources .ops-actions {
     order: 1;
@@ -472,28 +450,6 @@
   }
   .ops-table td.ops-num {
     width: auto;
-  }
-  /* Runs: name · time / status · counts / message, on a grid so lines stay put. */
-  .ops-runs tbody tr {
-    display: grid;
-    grid-template-columns: minmax(0, 1fr) auto auto auto;
-    column-gap: var(--ds-space-2);
-  }
-  .ops-runs .ops-name {
-    grid-column: 1 / 4;
-  }
-  .ops-runs .ops-state {
-    grid-column: 1;
-    min-width: 0;
-    overflow: hidden;
-    white-space: nowrap;
-    text-overflow: ellipsis;
-  }
-  .ops-runs td[data-label]::before {
-    font-size: var(--ds-text-xs);
-  }
-  .ops-runs .ops-message {
-    grid-column: 1 / -1;
   }
   .ops-params > summary {
     flex-wrap: wrap;

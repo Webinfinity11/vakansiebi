@@ -84,6 +84,7 @@ import { ReportsSection } from './reports';
 import { ResumesPanel } from './resumes';
 import { RemovalsPanel } from './removals';
 import { HistoryPanel, JobHistory } from './history';
+import { SourceChecks } from './source-checks';
 import type { githubScraperStatus } from '@/lib/server/scraper-github';
 import { runMessage } from '@/lib/run-messages';
 import { adminTime } from '@/lib/admin-format';
@@ -2083,80 +2084,12 @@ export default function AdminPanel() {
         {tab === 'runs' && (
           <section className="admin-panel">
             <SectionHeading title="სკრაპერის ისტორია">
-              ბოლო გაშვებები წყაროების მიხედვით, უახლესი პირველი.
+              მუშაობს თუ არა თითოეული საიტი და რამდენი ვაკანსია შემოვიდა.
             </SectionHeading>
-            {loading && !runs.length ? (
-              <SkeletonRows rows={8} label="გაშვებები იტვირთება" />
-            ) : runs.length ? (
-              <div className="ops-table-wrap">
-                <table className="ops-table ops-runs">
-                  <thead>
-                    <tr>
-                      <th scope="col">წყარო</th>
-                      <th scope="col">სტატუსი</th>
-                      <th scope="col">დაწყება</th>
-                      <th scope="col" className="ops-num">
-                        ახალი
-                      </th>
-                      <th scope="col" className="ops-num">
-                        შეცვლილი
-                      </th>
-                      <th scope="col" className="ops-num">
-                        შეცდომა
-                      </th>
-                      <th scope="col">შეტყობინება</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {runs.map((r) => {
-                      const message = r.error ? runMessage(r.error) : '';
-                      return (
-                        <tr key={r.id}>
-                          <th scope="row" className="ops-name">
-                            {listingSourceNames[
-                              r.source_id as keyof typeof listingSourceNames
-                            ] || r.source_id}
-                          </th>
-                          <td
-                            className="ops-state"
-                            title={names[r.status] || r.status}
-                          >
-                            <span className="ops-dot" data-tone={r.status} />
-                            {names[r.status] || r.status}
-                          </td>
-                          <td className="ops-time">
-                            <time dateTime={r.started_at}>
-                              {time(r.started_at)}
-                            </time>
-                          </td>
-                          <td className="ops-num" data-label="ახალი">
-                            {r.imported}
-                          </td>
-                          <td className="ops-num" data-label="შეცვლილი">
-                            {r.changed}
-                          </td>
-                          <td
-                            className="ops-num"
-                            data-label="შეცდომა"
-                            data-bad={r.failed > 0 || undefined}
-                          >
-                            {r.failed}
-                          </td>
-                          <td className="ops-message" title={message}>
-                            {message || <span className="ops-muted">—</span>}
-                          </td>
-                        </tr>
-                      );
-                    })}
-                  </tbody>
-                </table>
-              </div>
+            {loading && !sources.length ? (
+              <SkeletonRows rows={8} label="შემოწმებები იტვირთება" />
             ) : (
-              <div className="empty">
-                <History size={20} aria-hidden="true" />
-                <h3>გაშვება ჯერ არ ყოფილა</h3>
-                <p>წყაროს პირველი შემოწმების შემდეგ შედეგი აქ გამოჩნდება.</p>
-              </div>
+              <SourceChecks sources={sources} runs={runs} now={observedAt} />
             )}
           </section>
         )}

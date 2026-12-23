@@ -1,0 +1,33 @@
+/* One line per board. Plain text states; red only where something needs a person. */
+.source-checks { display: grid; gap: var(--ds-space-4); font-variant-numeric: tabular-nums; }
+.source-checks p { margin: 0; }
+.sc-summary { display: flex; flex-wrap: wrap; justify-content: space-between; gap: var(--ds-space-1) var(--ds-space-5); padding: var(--ds-space-4); border: 1px solid var(--ds-line); border-radius: var(--ds-radius-lg); background: var(--ds-surface); font-size: var(--ds-text-md); }
+.sc-summary[data-bad] strong, .source-checks [data-state='problem'] { color: var(--ds-danger); }
+.sc-summary > span, .sc-off { color: var(--ds-ink-2); font-size: var(--ds-text-sm); }
+.sc-table { width: 100%; border: 1px solid var(--ds-line); border-radius: var(--ds-radius-lg); border-collapse: separate; border-spacing: 0; background: var(--ds-surface); font-size: var(--ds-text-sm); }
+.sc-table :is(th, td) { padding: var(--ds-space-3) var(--ds-space-4); border-bottom: 1px solid var(--ds-line-soft); text-align: left; vertical-align: middle; }
+.sc-table tbody tr:last-child > * { border-bottom: 0; }
+.sc-table thead th { color: var(--ds-ink-3); font-size: var(--ds-text-xs); font-weight: 600; }
+.sc-table thead th:is(:nth-child(4), :nth-child(5)), .sc-table .sc-num { text-align: right; }
+.sc-table tbody th { font-size: var(--ds-text-md); font-weight: 600; }
+.sc-table .sc-num { font-size: var(--ds-text-md); font-weight: 600; }
+.sc-state > span { font-weight: 500; }
+.source-checks small { color: var(--ds-ink-3); font-size: var(--ds-text-xs); }
+.sc-state small { display: block; }
+.sc-action { width: 1%; white-space: nowrap; }
+.sc-runs > td { background: var(--ds-surface-muted); }
+.sc-runs ol { display: grid; gap: var(--ds-space-2); margin: 0; padding: 0; list-style: none; }
+.sc-runs li { display: grid; grid-template-columns: 130px 120px 150px minmax(0, 1fr); gap: var(--ds-space-1) var(--ds-space-4); align-items: baseline; }
+@media (max-width: 760px) {
+  .sc-table, .sc-table tbody { display: block; }
+  .sc-table thead { display: none; }
+  .sc-row { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--ds-space-2) var(--ds-space-3); padding: var(--ds-space-3) var(--ds-space-4); border-bottom: 1px solid var(--ds-line-soft); }
+  .sc-table .sc-row > * { padding: 0; border: 0; text-align: left; }
+  .sc-table .sc-row > th { grid-column: 1 / 3; }
+  .sc-row > .sc-action { grid-column: 3; grid-row: 1; width: auto; justify-self: end; }
+  .sc-row > .sc-state { grid-column: 1 / -1; }
+  .sc-row > td[data-label]::before { content: attr(data-label); display: block; color: var(--ds-ink-3); font-size: var(--ds-text-xs); font-weight: 400; }
+  .sc-runs, .sc-runs > td { display: block; }
+  .sc-runs li { grid-template-columns: minmax(0, 1fr) auto; }
+  .sc-runs li small { grid-column: 1 / -1; }
+}
