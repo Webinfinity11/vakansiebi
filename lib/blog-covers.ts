@@ -107,4 +107,22 @@ export const blogCovers = {
     height: 640,
     alt: 'თანამშრომლის ბეჯი მუქი ლურჯი თასმით და ოფისის გასაღები',
   },
+  'no-experience': {
+    src: '/blog/no-experience-cover.webp',
+    width: 1280,
+    height: 640,
+    alt: 'ლურჯი კიბის პირველ საფეხურზე მუქი ლურჯი ფეხსაცმელია, ზედაზე კი ცისფერი დროშა',
+  },
+  'job-search': {
+    src: '/blog/job-search-cover.webp',
+    width: 1280,
+    height: 640,
+    alt: 'გაშლილ რუკაზე ლურჯი ნიშნულია, გვერდით კი მუქი ლურჯი ბინოკლი',
+  },
+  'skills-demand': {
+    src: '/blog/skills-demand-cover.webp',
+    width: 1280,
+    height: 640,
+    alt: 'ხელსაწყოების ლურჯ ყუთში ქანჩის გასაღები და პაზლის თეთრი დეტალია, წინ კი პაზლის ცისფერი დეტალი დევს',
+  },
 } as const;

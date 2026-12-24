@@ -42,6 +42,9 @@ const coverNames: Record<CoverKey, string> = {
   'email-resume': 'რეზიუმეს გაგზავნა',
   'career-break': 'პაუზა კარიერაში',
   'first-day': 'პირველი სამუშაო დღე',
+  'no-experience': 'სამუშაო გამოცდილების გარეშე',
+  'job-search': 'სამსახურის ძიება',
+  'skills-demand': 'მოთხოვნადი უნარები',
 };
 const statusName: Record<Status, string> = {
   draft: 'მონახაზი',

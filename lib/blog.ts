@@ -44,6 +44,9 @@ export const blogCoversReady: ReadonlySet<string> = new Set<string>([
   'samotivatsio-tserili-nimushi',
   'nakhevar-ganakvetze-samushao-studentebistvis',
   'khelfasis-molodini-gasaubrebaze',
+  'samushao-gamotsdilebis-gareshe',
+  'rogor-modzebno-samsakhuri-saqartveloshi',
+  'romel-unarebs-itkhoven-damsaqmeblebi',
 ]);
 
 /** Static article content; editorial research records stay in docs/. */
