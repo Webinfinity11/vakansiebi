@@ -7,7 +7,7 @@ import { FrontSummary } from './front-summary';
 import { LandingSummary } from './landing-summary';
 import { Brand } from './brand';
 import { TopGeCounter } from './top-ge-counter';
-import { SearchDirectoryGroups } from './search-directory-groups';
+import { FooterDirectory, RelatedSearches } from './search-directory-groups';
 import { InstallAppAction } from './install-app';
 import { LocalText } from './local-text';
 import { siteName, siteSocialProfiles } from '@/lib/site-brand';
@@ -31,19 +31,16 @@ export function SiteFooter({
   const { ui, localHref } = useUi();
   return (
     <>
-      {/* Reader-facing, and the only way a crawler reaches these lists by
-          following links rather than by reading the sitemap. */}
-      {showDirectory && (
+      {/* Below the vacancies, not above them: a list with nothing to read is a thin page, but
+          the reader came for the list, so its text has no business standing before it. */}
+      {showDirectory && (landing || front) && (
         <nav
           className="search-directory"
           aria-label={ui('სწრაფი ბმულები და ვაკანსიების ძიება')}
         >
-          {/* Below the vacancies, not above them: a list with nothing to read is
-            a thin page, but the reader came for the list and the sentence that
-            describes it has no business standing between them. */}
           {landing && <LandingSummary landing={landing} total={landingTotal} />}
           {front && <FrontSummary />}
-          <SearchDirectoryGroups landing={landing} front={front} />
+          {landing && <RelatedSearches landing={landing} />}
         </nav>
       )}
       <footer className="site-footer jx-footer">
@@ -184,6 +181,8 @@ export function SiteFooter({
             .
           </p>
         </details>
+        {/* The only way a crawler reaches these lists by links rather than by the sitemap. */}
+        {showDirectory && <FooterDirectory />}
         <div className="jx-footer-bottom">
           <span>
             © {new Date().getFullYear()}{' '}

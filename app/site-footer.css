@@ -231,3 +231,14 @@
     pointer-events: auto;
   }
 }
+
+/* The lists by field, city and profession: one line under "How it works", opened on request. */
+.site-footer.jx-footer > .jx-footer-help.jx-footer-directory {
+  margin-top: 0;
+}
+.jx-footer-directory summary {
+  text-align: left;
+}
+.jx-footer-directory > .search-directory-groups {
+  padding-block: 12px 8px;
+}

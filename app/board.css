@@ -4104,11 +4104,6 @@
   border-top: 1px solid var(--jobx-color-e1e6ef-surface);
   padding-top: var(--jobx-space-24px);
 }
-.search-directory .search-directory-browse > h2 {
-  margin-bottom: var(--jobx-space-24px);
-  font-size: var(--jobx-font-size-18px);
-  color: var(--jobx-color-26334d-text);
-}
 .search-directory-groups {
   display: grid;
 }

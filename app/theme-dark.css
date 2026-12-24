@@ -1948,9 +1948,6 @@
 :root[data-theme='dark'] .search-directory-browse {
   border-top: 1px solid var(--jobx-color-e1e6ef-surface);
 }
-:root[data-theme='dark'] .search-directory .search-directory-browse > h2 {
-  color: var(--jobx-color-26334d-text);
-}
 :root[data-theme='dark'] .search-directory-group:first-child {
   border-top: 0;
 }

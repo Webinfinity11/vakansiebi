@@ -170,6 +170,13 @@
     border-color: var(--ds-accent);
     box-shadow: 0 10px 20px -16px rgba(23, 36, 59, 0.45);
   }
+  /* In the narrow layout the frame that hides the swipe action cuts whatever leaves it. */
+  @media (max-width: 1000px) {
+    :root:not(#_) .board-shell.refined-board .results .job-card:not([data-swiping]):hover {
+      transform: none;
+      box-shadow: none;
+    }
+  }
 
   .blog-card {
     transition:
