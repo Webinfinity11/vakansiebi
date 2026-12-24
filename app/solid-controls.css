@@ -1,0 +1,110 @@
+/* Solid marks and selected states for the public pages. A pale tint or half-transparent box
+   looked washed out, so a mark is either a real colour or plain text:
+     blue  — selected, current, or a paid placement
+     slate — information that should not compete with it: a count, "seen"
+   `:not(#_)` never matches anything; it only lifts these rules above the older, longer
+   selectors of the board without repeating them. */
+:root {
+  --solid-accent: #2457e6;
+  --solid-accent-hover: #1b48c8;
+  --solid-info: #4a5871;
+  --solid-off: #d9dfe9;
+  --solid-off-ink: #56627a;
+}
+:root[data-theme='dark'] {
+  --solid-accent: #3f67e6;
+  --solid-accent-hover: #3a62e3;
+  --solid-info: #4b5a78;
+  --solid-off: #2b364d;
+  --solid-off-ink: #a9b5ca;
+}
+
+/* ---------- Selected and current ---------- */
+:root:not(#_) :is(.board-shell, [data-slot='sheet-content'])
+  :is(
+    .ds-chip[aria-pressed='true'],
+    .ds-chip[data-active='true'],
+    .ds-chip.is-selected,
+    .site-nav-link[aria-current],
+    .site-action[aria-current],
+    .pagination [aria-current='page'],
+    .cv-segment button[aria-pressed='true'],
+    .salary-period button[aria-pressed='true'],
+    .category-options > .check-row:has(input:checked):not(.category-parent-context),
+    .subcategory-options .check-row:has(input:checked)
+  ) {
+  border-color: var(--solid-accent);
+  background: var(--solid-accent);
+  color: #fff;
+  box-shadow: none;
+}
+:root:not(#_) :is(.board-shell, [data-slot='sheet-content'])
+  :is(
+    .category-options > .check-row:has(input:checked):not(.category-parent-context),
+    .subcategory-options .check-row:has(input:checked)
+  )
+  :is(span, small, svg, .category-icon, .facet-count),
+:root:not(#_) .board-shell .results-map-link :is(svg, .results-map-label) {
+  background: none;
+  color: #fff;
+}
+:root:not(#_) .board-shell .results-tools .results-map-link {
+  border-color: var(--solid-accent);
+  background: var(--solid-accent) !important;
+  color: #fff;
+}
+:root:not(#_) .board-shell .results-tools .results-map-link:hover {
+  background: var(--solid-accent-hover) !important;
+}
+
+/* ---------- Paid placement, "new", counts, "seen" ---------- */
+:root:not(#_) .board-shell :is(.placement-badge, .ds-badge--accent):not(.company-count) {
+  border-color: var(--solid-accent);
+  background: var(--solid-accent);
+  color: #fff;
+}
+:root:not(#_) .board-shell
+  :is(.result-count, .recent-count, .company-count, .vacancy-status.status-seen) {
+  border-color: var(--solid-info);
+  background: var(--solid-info);
+  color: #fff;
+}
+:root:not(#_) .board-shell .vacancy-status.status-seen {
+  display: inline-flex;
+  align-items: center;
+  min-height: 24px;
+  padding: 0 8px;
+  border-radius: 6px;
+  font-size: 12px;
+  line-height: 1.2;
+}
+
+/* ---------- Buttons ---------- */
+:root:not(#_) .board-shell .save-button:not([aria-pressed='true']) {
+  background: var(--ds-surface);
+}
+:root:not(#_) .board-shell .business-btn-light {
+  border-color: #0f2f86;
+  background: #0f2f86;
+  color: #fff;
+}
+:root:not(#_) .board-shell .business-btn-light:hover {
+  border-color: #0b256d;
+  background: #0b256d;
+}
+/* Unavailable is a colour of its own, not the same button seen through. */
+:root:not(#_) .board-shell
+  :is(.ds-btn, .primary, .post-primary, .cv-primary, .secondary-button, .post-secondary, .ds-chip):is(
+    :disabled,
+    :has(input:disabled)
+  ) {
+  border-color: var(--solid-off);
+  background: var(--solid-off);
+  color: var(--solid-off-ink);
+  opacity: 1;
+}
+:root:not(#_) .board-shell .ds-btn.ds-btn--ghost:disabled:disabled,
+:root:not(#_) .board-shell .text-button:disabled:disabled {
+  border-color: transparent;
+  background: none;
+}

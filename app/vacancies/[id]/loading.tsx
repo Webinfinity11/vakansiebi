@@ -1,9 +1,11 @@
+import { PageIn } from '../../page-in';
 import { PublicHeader } from '../../public-header';
 
 /* The masthead and the page frame need no data, so they appear at once; only the vacancy
    itself waits, drawn in the shape it will take so nothing moves when it arrives. */
 export default function Loading() {
   return (
+    <PageIn>
     <div className="board-shell vacancy-page has-personal-progress has-contact">
       <PublicHeader />
       <main className="vacancy-page-main" aria-busy="true">
@@ -39,5 +41,6 @@ export default function Loading() {
         </div>
       </main>
     </div>
+    </PageIn>
   );
 }

@@ -35,7 +35,19 @@
   min-width: 0;
 }
 .alert-management {
-  padding: 32px 24px;
+  box-sizing: border-box;
+  width: 100%;
+  max-width: 1280px;
+  margin: 0 auto;
+  padding: 32px 28px 48px;
+}
+.alert-management p + :is(p, button) {
+  margin-top: var(--ds-space-4);
+}
+@media (max-width: 760px) {
+  .alert-management {
+    padding: 24px 16px 40px;
+  }
 }
 .alert-management h1 {
   white-space: normal;

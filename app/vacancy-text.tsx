@@ -44,7 +44,8 @@ export function Description({
   const lines = text
     .split(/\n+/)
     .map((line) => line.trim())
-    .filter(Boolean);
+    // A lone bullet or a row of dashes from the source carries no text.
+    .filter((line) => /[\p{L}\p{N}]/u.test(line));
   const blocks: {
     kind: 'ul' | 'ol' | 'heading' | 'p';
     lines: { text: string; value?: number }[];

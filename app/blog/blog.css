@@ -1,5 +1,5 @@
 .blog-main {
-  max-width: 1200px;
+  max-width: 1280px;
   margin: 0 auto;
   padding: 24px 28px 40px;
 }
@@ -147,7 +147,7 @@
   min-height: 44px;
 }
 .blog-article-main {
-  max-width: 1200px;
+  max-width: 1280px;
   margin: 0 auto;
   padding: 24px 28px 48px;
 }
@@ -221,7 +221,7 @@
     padding: 22px;
   }
   .blog-article-main {
-    padding: 24px 20px 40px;
+    padding: 24px 16px 40px;
   }
   .blog-article-body p {
     font-size: 15px;

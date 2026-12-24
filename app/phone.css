@@ -395,6 +395,13 @@
     text-overflow: ellipsis;
     -webkit-line-clamp: unset;
   }
+  /* A list of cities continues on the next line instead of being cut. */
+  .board-shell.editorial-board.crafted-board.refined-board .job-meta > span:has(.location-text),
+  .board-shell.editorial-board.crafted-board.refined-board .job-meta .location-text,
+  .board-shell .job-meta .location-text {
+    max-width: none;
+    white-space: normal;
+  }
   /* A source sometimes puts a whole sentence in the work-mode field; it ends in "…". */
   .board-shell.editorial-board.crafted-board.refined-board
     .job-meta
@@ -1229,7 +1236,7 @@
   }
   .cv-shell .cv-fields {
     grid-template-columns: minmax(0, 1fr);
-    gap: var(--jobx-space-4px);
+    gap: var(--ds-space-4);
   }
   .cv-shell .cv-field input,
   .cv-shell .cv-field textarea,

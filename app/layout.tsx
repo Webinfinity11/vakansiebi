@@ -19,10 +19,13 @@ import './featured-vacancies.css';
 // Last: the design system settles colours, controls and buttons for every page.
 import './design-system.css';
 import { themeScript } from '@/lib/theme';
+import { languageScript } from '@/lib/language-boot';
 import { LocaleDocument } from './locale-document';
 import { UiLanguageProvider } from './ui-language';
 import { InstallAppProvider } from './install-app';
 import './install-app.css';
+import './motion.css';
+import './solid-controls.css';
 export const viewport: Viewport = {
   width: 'device-width',
   initialScale: 1,
@@ -74,6 +77,8 @@ export default function RootLayout({
         />
         {/* Before the first paint: a themed page never flashes the other theme. */}
         <script dangerouslySetInnerHTML={{ __html: themeScript }} />
+        {/* Nor the other language. */}
+        <script dangerouslySetInnerHTML={{ __html: languageScript }} />
       </head>
       <body suppressHydrationWarning>
         <UiLanguageProvider>

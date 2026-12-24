@@ -140,6 +140,9 @@
 .pay-guide > p {
   max-width: 760px;
 }
+.pay-guide p + p {
+  margin-top: var(--ds-space-3);
+}
 .pay-guide h2 {
   margin: var(--ds-space-5) 0 var(--ds-space-2);
   font-size: var(--ds-text-xl);

@@ -16,7 +16,7 @@ export function ContentPage({
 }: {
   path: string;
   title: LocalCopy;
-  intro: LocalCopy;
+  intro?: LocalCopy;
   children: ReactNode;
 }) {
   return (
@@ -54,9 +54,11 @@ export function ContentPage({
           <h1>
             <LocalText {...title} />
           </h1>
-          <p>
-            <LocalText {...intro} />
-          </p>
+          {intro && (
+            <p>
+              <LocalText {...intro} />
+            </p>
+          )}
         </header>
         {children}
       </main>

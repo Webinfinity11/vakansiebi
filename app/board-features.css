@@ -269,18 +269,39 @@
 .board-shell .recent-head {
   justify-content: flex-end;
 }
+/* The end of the list is one row: how much is shown on the left, the pages on the right. */
 .board-shell .results-progress {
   display: flex;
   flex-wrap: wrap;
-  justify-content: center;
+  justify-content: space-between;
   align-items: center;
-  gap: var(--jobx-space-12px);
-  margin-top: var(--jobx-space-14px);
+  gap: var(--jobx-space-12px) var(--jobx-space-24px);
+  margin-top: var(--jobx-space-24px);
   font-size: var(--jobx-font-size-13px);
   color: var(--jobx-text-secondary);
 }
-.board-shell .results-progress button {
-  min-height: 44px;
+/* `.board-shell nav` spaces the header menu widely; page numbers belong together. */
+.board-shell .results-progress .pagination {
+  justify-content: flex-end;
+  gap: var(--jobx-space-8px);
+  height: auto;
+  margin: 0;
+}
+.board-shell .results-progress .pagination > [rel='prev']:first-child {
+  padding-inline: var(--jobx-space-16px);
+}
+@media (max-width: 760px) {
+  .board-shell .results-progress {
+    flex-direction: column;
+    margin-top: var(--jobx-space-20px);
+  }
+  .board-shell .results-progress .pagination {
+    justify-content: center;
+  }
+  .board-shell .results-progress .pagination > .secondary-button {
+    min-width: 44px;
+    min-height: 44px;
+  }
 }
 
 /* Keep search and its controls compact enough to reach a complete vacancy on phones. */
@@ -446,7 +467,8 @@
 }
 .board-shell .results-tools .results-feature-hint {
   position: absolute;
-  top: -8px;
+  /* Held by its foot: with a larger text size it grows upwards, off the button's label. */
+  bottom: calc(100% - 9px);
   right: 7px;
   padding: 1px 5px;
   border-radius: 5px;

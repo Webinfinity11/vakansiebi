@@ -1,6 +1,9 @@
 .salary-explorer {
   color: var(--ds-ink);
 }
+.salary-calculator-link {
+  margin: 0 0 20px;
+}
 .salary-tools {
   display: flex;
   align-items: center;
@@ -569,6 +572,9 @@
   line-height: 1.9;
   margin: 16px 0 0;
 }
+.salary-reading-note + .salary-reading-note {
+  margin-top: 0;
+}
 .salary-offer {
   display: grid;
   grid-template-columns: 1fr 160px;
@@ -1084,4 +1090,226 @@ fieldset.salary-period {
 .salary-directory-category > svg {
   flex: none;
   color: var(--ds-accent);
+}
+
+/* ---------- One row of controls, one line of facts, compact rows ---------- */
+.salary-tools:not(:has(> .salary-period:only-child)) {
+  grid-template-columns: minmax(200px, 1fr) 230px auto 190px;
+  margin-bottom: 0;
+}
+.salary-tools .salary-category-choice {
+  width: 100%;
+}
+.salary-results-meta {
+  margin: 14px 0;
+}
+.salary-results-meta .salary-found {
+  margin-right: auto;
+}
+.content-main .salary-daily-link {
+  min-height: 0;
+  color: var(--ds-accent);
+  font-weight: 600;
+}
+.salary-role-icon,
+.salary-empty:has(.salary-empty-icon) .salary-empty-icon {
+  background: none;
+  color: var(--ds-accent);
+}
+.content-main .salary-vacancies-link {
+  border-color: var(--ds-line);
+  background: var(--ds-surface);
+  color: var(--ds-ink);
+  font-weight: 600;
+}
+.content-main .salary-vacancies-link:hover {
+  border-color: var(--ds-accent);
+  background: var(--ds-accent);
+  color: #fff;
+}
+.salary-range-track {
+  border-color: transparent;
+  background: color-mix(in srgb, var(--ds-accent) 42%, var(--ds-surface));
+}
+.salary-related {
+  margin-top: 40px;
+}
+.content-main .salary-related h2 {
+  margin: 0 0 14px;
+  color: var(--ds-ink);
+  font-weight: 600;
+  font-size: 20px;
+}
+.salary-related ul {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0 40px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.content-main .salary-related a {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 2px 16px;
+  min-height: 48px;
+  padding: 8px 0;
+  border-bottom: 1px solid var(--ds-line);
+  color: var(--ds-ink);
+  font-size: 14px;
+  text-decoration: none;
+}
+.content-main .salary-related a:hover {
+  color: var(--ds-accent);
+}
+/* One neighbour takes the whole width rather than half of an empty grid. */
+.salary-related li:only-child {
+  grid-column: 1 / -1;
+}
+.salary-related b {
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+@media (min-width: 701px) {
+  .content-main .salary-row {
+    min-height: 68px;
+    padding-block: 12px;
+  }
+  .content-main .salary-role {
+    align-items: center;
+  }
+  .salary-role-copy {
+    gap: 2px;
+  }
+  .salary-sample {
+    display: flex;
+    align-items: baseline;
+    gap: 5px;
+  }
+  .salary-mini-range {
+    margin-top: 8px;
+  }
+}
+@media (min-width: 701px) and (max-width: 1000px) {
+  .salary-tools:not(:has(> .salary-period:only-child)) {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  }
+}
+/* On a phone every profession was a tall card with a full-width button: twelve of them ran to
+   five screens. One panel with a line between rows; the pay stands beside the name. */
+@media (max-width: 700px) {
+  .salary-tools:not(:has(> .salary-period:only-child)) {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    gap: 8px;
+  }
+  .salary-tools .salary-category-choice {
+    grid-column: 1 / -1;
+  }
+  .salary-table {
+    overflow: hidden;
+    border: 1px solid var(--ds-line);
+    background: var(--ds-surface);
+  }
+  .salary-table > ul {
+    gap: 0;
+  }
+  .content-main .salary-row,
+  .content-main .salary-row[data-has-pay='true'] {
+    grid-template-columns: minmax(0, 1fr) auto;
+    gap: 10px 12px;
+    padding: 14px;
+    border: 0;
+    border-radius: 0;
+  }
+  .salary-table li + li {
+    border-top: 1px solid var(--ds-line);
+  }
+  .content-main .salary-role {
+    align-items: flex-start;
+    gap: 10px;
+  }
+  .salary-role-icon {
+    flex-basis: 22px;
+    height: 24px;
+  }
+  .salary-role strong {
+    font-size: 15px;
+  }
+  .salary-role-copy {
+    gap: 2px;
+  }
+  .salary-role-copy > span:last-child {
+    display: block;
+  }
+  .salary-row .salary-range {
+    grid-column: 1;
+    grid-row: 2;
+    padding: 0 0 0 32px;
+    border: 0;
+    background: none;
+    color: var(--ds-ink);
+  }
+  .salary-row .salary-range .salary-mobile-label {
+    display: none;
+  }
+  .salary-row .salary-range strong {
+    font-size: 17px;
+  }
+  .salary-row .salary-median {
+    grid-column: 1;
+    grid-row: 3;
+    padding-left: 32px;
+  }
+  .salary-row .salary-median .salary-mobile-label {
+    font-size: 12px;
+  }
+  .salary-row .salary-median strong {
+    font-size: 13px;
+  }
+  .salary-row .salary-sample {
+    display: none;
+  }
+  .content-main .salary-vacancies-link {
+    grid-column: 2;
+    grid-row: 2 / span 2;
+    align-self: center;
+    border-color: var(--ds-line);
+    background: var(--ds-surface);
+    color: var(--ds-ink);
+    font-size: 13px;
+  }
+  .salary-vacancies-unavailable {
+    grid-row: 4;
+  }
+  .salary-related ul {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+
+/* The head and the rows are separate grids: with an "auto" last column each sized it to its own
+   word, and every heading drifted off its figures. */
+@media (min-width: 901px) {
+  .salary-table-head,
+  .content-main .salary-row {
+    grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr) 140px 150px 124px;
+  }
+}
+@media (min-width: 701px) and (max-width: 900px) {
+  .salary-table-head,
+  .content-main .salary-row {
+    grid-template-columns: minmax(0, 1.4fr) minmax(0, 1.1fr) 96px 96px 118px;
+  }
+}
+.salary-explorer .salary-period {
+  box-sizing: border-box;
+  height: 40px;
+  padding: 2px;
+}
+.salary-explorer .salary-period button {
+  min-height: 0;
+  height: 100%;
+  padding-block: 0;
 }

@@ -311,20 +311,8 @@ export type CvText = {
   pageBreak: string;
   currentJob: string;
   sectionEmpty: string;
-  hints: Record<
-    | 'fullName'
-    | 'title'
-    | 'phone'
-    | 'email'
-    | 'city'
-    | 'link'
-    | 'summary'
-    | 'experience'
-    | 'education'
-    | 'skills'
-    | 'languages',
-    string
-  >;
+  /** Only advice the label and the sample text do not already give. */
+  hints: Record<'summary' | 'experience', string>;
   contact: string;
   summary: string;
   experience: string;
@@ -383,6 +371,9 @@ export type CvText = {
   templates: Record<CvTemplate, { name: string; description: string }>;
   atsNote: string;
   languageLevels: Record<LanguageLevel, string>;
+  storageListed: string;
+  storageUnlisted: string;
+  storageMore: string;
   storageNote: string;
   listed: string;
   listedNote: string;
@@ -420,18 +411,9 @@ export const cvText: Record<CvLanguage, CvText> = {
     currentJob: 'ამჟამად ვმუშაობ',
     sectionEmpty: 'სექცია ჯერ ცარიელია',
     hints: {
-      fullName: 'ჩაწერე სახელი და გვარი ისე, როგორც დამსაქმებელს წარუდგენ.',
-      title: 'მიუთითე პროფესია ან სასურველი პოზიცია.',
-      phone: 'მიუთითე მოქმედი ნომერი ქვეყნის კოდით.',
-      email: 'გამოიყენე ელფოსტა, რომელსაც რეგულარულად ამოწმებ.',
-      city: 'მიუთითე ქალაქი, სადაც ცხოვრობ ან მუშაობას გეგმავ.',
-      link: 'დაამატე პორტფოლიოს ან პროფესიული პროფილის ბმული.',
       summary:
         'ორ-სამ წინადადებაში აღწერე შენი გამოცდილება და ძლიერი მხარეები.',
       experience: 'დაიწყე ბოლო სამსახურით და მიღწევები ცალკე ხაზებად ჩაწერე.',
-      education: 'მიუთითე სასწავლებელი, სპეციალობა და სწავლის პერიოდი.',
-      skills: 'შეარჩიე პოზიციისთვის მნიშვნელოვანი უნარები.',
-      languages: 'დაამატე ენები და თითოეულისთვის აირჩიე ცოდნის დონე.',
     },
     contact: 'საკონტაქტო ინფორმაცია',
     summary: 'ჩემ შესახებ',
@@ -516,6 +498,9 @@ export const cvText: Record<CvLanguage, CvText> = {
       c2: 'C2 — სრულყოფილი',
       native: 'მშობლიური',
     },
+    storageListed: 'PDF-ის ასლი JOBX-ზე ინახება და მას შემოწმებული კომპანიები ნახავენ.',
+    storageUnlisted: 'PDF-ის ასლი JOBX-ზე ინახება, მაგრამ CV ბაზაში არ ჩანს.',
+    storageMore: 'დაწვრილებით',
     storageNote:
       'რეზიუმე ინახება ამ ბრაუზერში, PDF-ად შენახვისას კი მისი ასლი JOBX-ზეც ინახება 12 თვემდე და „გასუფთავებით“ წაიშლება. JOBX-ზე დამატებულ ვაკანსიაზე დარეკვისას ან CV-ის გაგზავნისას ეს ასლი იმ ვაკანსიასთან აღირიცხება.',
     listed: 'რეზიუმე ჩანდეს დამსაქმებლებისთვის JOBX-ის CV ბაზაში',
@@ -550,20 +535,10 @@ export const cvText: Record<CvLanguage, CvText> = {
     currentJob: 'I currently work here',
     sectionEmpty: 'This section is empty',
     hints: {
-      fullName:
-        'Enter the name you use when introducing yourself to employers.',
-      title: 'Enter your profession or the role you are applying for.',
-      phone: 'Include an active phone number with its country code.',
-      email: 'Use an email address you check regularly.',
-      city: 'Enter the city where you live or plan to work.',
-      link: 'Add a link to your portfolio or professional profile.',
       summary:
         'Describe your experience and strengths in two or three sentences.',
       experience:
         'Start with your most recent role and put each achievement on a separate line.',
-      education: 'Include your school, field of study and attendance dates.',
-      skills: 'Choose skills relevant to the position.',
-      languages: 'Add your languages and select your proficiency in each.',
     },
     contact: 'Contact',
     summary: 'Profile',
@@ -650,6 +625,9 @@ export const cvText: Record<CvLanguage, CvText> = {
       c2: 'C2 — Proficient',
       native: 'Native',
     },
+    storageListed: 'JOBX keeps a copy of your PDF and verified companies can see it.',
+    storageUnlisted: 'JOBX keeps a copy of your PDF, but it is not in the CV base.',
+    storageMore: 'Details',
     storageNote:
       'Your resume is saved in this browser; saving a PDF also stores a copy on JOBX for up to 12 months, and Clear deletes that copy. Calling or sending your CV about a vacancy posted on JOBX links that copy to the vacancy.',
     listed: 'Show my CV to employers in the JOBX CV base',

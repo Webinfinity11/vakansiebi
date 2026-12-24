@@ -330,7 +330,7 @@
 .board-shell .company-avatar {
   width: 52px;
   height: 52px;
-  border-radius: var(--jobx-radius-circle);
+  border-radius: var(--jobx-radius-10px);
   border: 1px solid #e4e4e5;
   flex-shrink: 0;
 }
@@ -669,7 +669,7 @@
   .board-shell .company-avatar {
     width: 40px;
     height: 40px;
-    border-radius: var(--jobx-radius-circle);
+    border-radius: var(--jobx-radius-10px);
     font-size: var(--jobx-font-size-14px);
   }
   .board-shell .job-company {
@@ -2025,7 +2025,7 @@
   margin: 0;
 }
 .similar-salary {
-  color: var(--jobx-success-text);
+  color: var(--jobx-text-heading);
   font-size: var(--jobx-font-size-12px);
   font-weight: 650;
 }
@@ -2179,7 +2179,7 @@
   grid-column: 1 / -1;
 }
 .vacancy-page .detail-facts .salary-fact dd {
-  color: var(--jobx-success-text-alt);
+  color: var(--jobx-text-heading);
   font-size: var(--jobx-font-size-22px);
   font-weight: 700;
   line-height: 1.5;
@@ -3341,7 +3341,7 @@
   border: 0;
   background: var(--jobx-color-edf2fc-fixed);
   color: var(--jobx-accent-fixed);
-  border-radius: var(--jobx-radius-circle);
+  border-radius: var(--jobx-radius-10px);
 }
 .board-shell.editorial-board.crafted-board .job-card {
   border: 1px solid #e1e3e8;
@@ -3372,9 +3372,6 @@
   background: var(--jobx-page-warm);
 }
 @media (prefers-reduced-motion: no-preference) {
-  .crafted-board .hero-copy {
-    animation: jobx-arrive 420ms ease-out both;
-  }
   .crafted-board .work-collage {
     animation: jobx-arrive 620ms cubic-bezier(0.2, 0.7, 0.2, 1) both;
   }
@@ -3408,9 +3405,6 @@
   .board-shell.editorial-board.crafted-board .discovery-shortcut:hover {
     transform: translateY(-2px);
     box-shadow: 0 5px 10px #17243b09;
-  }
-  .crafted-board .discovery-shortcut:hover .category-mark {
-    transform: rotate(-5deg);
   }
   .board-shell.editorial-board.crafted-board .job-card:hover {
     border-color: var(--jobx-color-8da9f2-text);
@@ -3635,7 +3629,7 @@
   display: inline-flex;
   width: 32px;
   height: 32px;
-  border-radius: var(--jobx-radius-circle);
+  border-radius: var(--jobx-radius-10px);
 }
 .board-shell .company-identity .company-avatar img {
   width: 100%;
@@ -3887,10 +3881,10 @@
 }
 /* Employer pages share the board's calm hierarchy. */
 .board-shell.company-page {
-  background: var(--jobx-page-warm);
+  background: var(--ds-page);
 }
 .company-page .vacancy-page-main {
-  max-width: 1080px;
+  max-width: 1224px;
 }
 .company-page .company-page-head {
   padding: var(--jobx-space-28px);
@@ -4117,20 +4111,35 @@
 }
 .search-directory-groups {
   display: grid;
-  /* Five columns, or six on a list that has similar searches of its own. */
-  grid-auto-flow: column;
-  grid-auto-columns: minmax(0, 1fr);
-  gap: var(--jobx-space-28px);
+}
+/* One group to a row, its name on the left and its links across the rest. As columns, one
+   opened list ran far below the others and left the block mostly empty. */
+.search-directory-group {
+  display: grid;
+  grid-template-columns: 200px minmax(0, 1fr);
+  column-gap: 24px;
+  padding-block: 14px;
+  border-top: 1px solid var(--ds-line);
+}
+.search-directory-group:first-child {
+  padding-top: 0;
+  border-top: 0;
+}
+.search-directory-group > :not(h3) {
+  grid-column: 2;
 }
 .search-directory-group h3 {
-  margin: 0 0 var(--jobx-space-12px);
+  margin: 0;
+  padding: 7px 0;
   font-size: var(--jobx-font-size-13px);
   font-weight: 600;
-  color: var(--jobx-color-6a7588-text);
+  line-height: 1.6;
+  color: var(--ds-ink);
 }
 .search-directory-group ul {
   display: grid;
-  gap: var(--jobx-space-2px);
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 0 24px;
   margin: 0;
   padding: 0;
   list-style: none;
@@ -4155,16 +4164,29 @@
   outline-offset: 3px;
   border-radius: var(--jobx-radius-3px);
 }
-@media (max-width: 900px) {
-  .search-directory-groups {
-    grid-auto-flow: row;
-    grid-template-columns: repeat(2, minmax(0, 1fr));
+.search-directory-group .directory-short {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 24px;
+}
+@media (max-width: 1000px) {
+  .search-directory-group {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .search-directory-group > :not(h3) {
+    grid-column: 1;
+  }
+  .search-directory-group ul {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
   }
 }
-@media (max-width: 480px) {
-  .search-directory-groups {
-    grid-template-columns: 1fr;
-    gap: var(--jobx-space-24px);
+@media (max-width: 640px) {
+  .search-directory-group ul {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 0 20px;
+  }
+  .search-directory-group .directory-short {
+    gap: 0 20px;
   }
   .search-directory-group a {
     min-height: 44px;
@@ -4253,15 +4275,19 @@
 }
 
 /* Compact, expandable directory; all links remain reachable without JS. */
-.search-directory-group details {
-  margin-top: 6px;
+.search-directory-group summary::-webkit-details-marker {
+  display: none;
 }
 .search-directory-group summary {
+  display: flex;
+  align-items: center;
+  width: fit-content;
+  list-style: none;
+  font-weight: 600;
   cursor: pointer;
   color: var(--jobx-accent);
   font-size: 13px;
-  padding: 10px 0;
-  min-height: 44px;
+  min-height: 40px;
 }
 .search-directory-group summary:focus-visible {
   outline: 2px solid var(--jobx-accent);
@@ -4272,14 +4298,19 @@
   display: none;
 }
 .search-directory-group .directory-collapse {
+  display: flex;
+  align-items: center;
+  margin: 0;
   border: 0;
   background: transparent;
   color: var(--jobx-accent);
   cursor: pointer;
   font: inherit;
   font-size: 13px;
-  min-height: 44px;
-  padding: 10px 0;
+  height: auto;
+  min-height: 40px;
+  padding: 0;
+  font-weight: 600;
 }
 .search-directory-group .directory-collapse:focus-visible {
   outline: 2px solid var(--jobx-accent);

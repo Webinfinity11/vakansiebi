@@ -109,6 +109,8 @@
   grid-template-columns: minmax(0, 1fr) minmax(0, 500px);
   gap: var(--jobx-space-36px);
   align-items: start;
+  /* As tall as the screen: the guide below must not be seen and then pushed away by the form. */
+  min-height: 100vh;
   margin-top: var(--ds-space-5);
 }
 .cv-loading .cv-loading-paper {
@@ -344,8 +346,33 @@
 .cv-progress progress::-moz-progress-bar {
   background: var(--ds-accent);
 }
-.cv-storage-note {
-  margin: var(--jobx-space-12px) 0 var(--jobx-space-20px);
+.cv-progress + .cv-check {
+  margin-top: var(--ds-space-4);
+}
+/* What happens to the CV: one line in view, the full explanation a tap away. */
+.cv-storage {
+  margin: var(--ds-space-1) 0 var(--ds-space-4);
+  color: var(--ds-ink-3);
+  font-size: 13px;
+  line-height: 1.5;
+}
+.cv-storage > summary {
+  padding-block: var(--ds-space-1);
+  cursor: pointer;
+  list-style: none;
+}
+.cv-storage > summary::-webkit-details-marker {
+  display: none;
+}
+.cv-storage > summary > span {
+  color: var(--ds-accent);
+  font-weight: var(--ds-weight-strong);
+}
+.cv-storage[open] > summary > span {
+  color: var(--ds-ink-3);
+}
+.cv-storage p {
+  margin: var(--ds-space-2) 0 0;
 }
 .cv-section {
   background: var(--ds-surface);
@@ -391,7 +418,7 @@
   text-align: left;
 }
 .cv-complete {
-  color: var(--ds-success);
+  color: var(--ds-accent);
 }
 .cv-chevron-open {
   transform: rotate(180deg);
@@ -522,7 +549,7 @@
   flex-wrap: wrap;
   align-items: center;
   gap: var(--ds-space-2);
-  padding-top: var(--ds-space-2);
+  padding-top: var(--ds-space-5);
 }
 .cv-photo-controls img {
   object-fit: cover;
@@ -1272,6 +1299,16 @@
   .cv-shell > .site-footer,
   .cv-shell > .search-directory {
     display: none !important;
+  }
+}
+@media (min-width: 761px) and (max-width: 1100px) {
+  /* Beside the preview two fields in a row cut their own text. */
+  .cv-layout {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 420px);
+    gap: var(--ds-space-5);
+  }
+  .cv-fields {
+    grid-template-columns: minmax(0, 1fr);
   }
 }
 @media (max-width: 760px) {

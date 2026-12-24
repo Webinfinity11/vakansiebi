@@ -5,7 +5,8 @@
   background: var(--ds-page);
 }
 :root .board-shell.companies-page .vacancy-page-main {
-  max-width: 1080px;
+  /* The same edges as the header above and the vacancy list. */
+  max-width: 1224px;
 }
 
 :root .board-shell.companies-page .companies-head {
@@ -32,7 +33,7 @@
   flex-wrap: wrap;
   align-items: center;
   gap: var(--ds-space-2) var(--ds-space-4);
-  margin: 0 0 var(--ds-space-4);
+  margin: 0 0 var(--ds-space-5);
 }
 :root .board-shell.companies-page .companies-search {
   position: relative;
@@ -97,7 +98,7 @@
 :root .board-shell.companies-page .companies-grid {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(300px, 1fr));
-  gap: var(--ds-space-3);
+  gap: var(--ds-space-4);
   margin: 0;
   padding: 0;
   list-style: none;
@@ -142,6 +143,8 @@
   height: 64px;
   flex: 0 0 64px;
   border-color: var(--ds-line);
+  /* A circle cut the ends off wide logos. */
+  border-radius: var(--ds-radius-md);
   background: var(--ds-surface);
 }
 :root .board-shell.companies-page .companies-card-body {

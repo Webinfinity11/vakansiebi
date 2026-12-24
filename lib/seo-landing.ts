@@ -934,6 +934,38 @@ export function landingLinks(rows?: readonly LandingCount[] | null) {
   }));
 }
 
+/** Two choices at once — a field or profession in a town, a field without experience — which
+ * readers search for by name. The largest first, but no single town or field takes the list. */
+export function popularLandingLinks(
+  rows?: readonly LandingCount[] | null,
+  limit = 24,
+) {
+  if (!rows) return [];
+  const taken = new Map<string, number>();
+  return eligibleLandings(rows)
+    .filter(
+      (row) =>
+        !row.subcategory &&
+        [row.category, row.city, row.trait, row.role].filter(Boolean).length ===
+          2,
+    )
+    .sort(
+      (a, b) =>
+        b.count - a.count || landingPath(a).localeCompare(landingPath(b)),
+    )
+    .filter((row) => {
+      const parts = [row.category, row.city, row.trait, row.role].filter(
+        (part): part is NonNullable<typeof part> => Boolean(part),
+      );
+      if (parts.some((part) => (taken.get(part) ?? 0) >= limit / 4))
+        return false;
+      for (const part of parts) taken.set(part, (taken.get(part) ?? 0) + 1);
+      return true;
+    })
+    .slice(0, limit)
+    .map((row) => ({ path: landingPath(row), label: landingHeading(row) }));
+}
+
 /* A result title that says how large and how current the list is. Searchers
    add the year ("ვაკანსიები ბათუმში 2026") and look for a live list; a bare
    "ვაკანსიები ბათუმში – JOBX" answered neither. The count is rounded down so

@@ -753,11 +753,11 @@ export function CvBuilder() {
   if (!mounted)
     return (
       <main className="cv-main" aria-busy="true">
-        <div className="cv-intro">
+        <div key="intro" className="cv-intro">
           <h1>{t.heading}</h1>
           <p className="cv-note">{t.intro}</p>
         </div>
-        <div className="cv-loading">
+        <div key="loading" className="cv-loading">
           <SkeletonRows rows={3} block label={ui('რედაქტორი იტვირთება')} />
           <span className="ds-skeleton ds-skeleton--block cv-loading-paper" />
         </div>
@@ -818,7 +818,7 @@ export function CvBuilder() {
           </div>,
           document.body,
         )}
-      <div className="cv-intro">
+      <div key="intro" className="cv-intro">
         <h1>{t.heading}</h1>
         <p className="cv-note">{t.intro}</p>
       </div>
@@ -1036,7 +1036,6 @@ export function CvBuilder() {
               </div>
               <progress max={100} value={cvProgress(cv)} />
             </div>
-            <p className="cv-note cv-storage-note">{t.storageNote}</p>
             <label className="cv-check" htmlFor="cv-listed">
               <Checkbox
                 id="cv-listed"
@@ -1053,7 +1052,15 @@ export function CvBuilder() {
               />
               {t.listed}
             </label>
-            <p className="cv-note">{t.listedNote}</p>
+            <details className="cv-storage">
+              <summary>
+                {cv.listed ? t.storageListed : t.storageUnlisted} <span>{t.storageMore}</span>
+              </summary>
+              <div>
+                <p>{t.listedNote}</p>
+                <p>{t.storageNote}</p>
+              </div>
+            </details>
             <Section
               title={t.contact}
               id="contact"
@@ -1066,7 +1073,6 @@ export function CvBuilder() {
                   <Field
                     key={key}
                     label={t[key]}
-                    hint={t.hints[key]}
                     value={cv[key]}
                     onChange={(value) => update({ [key]: value })}
                     maxLength={limits[key]}
@@ -1261,7 +1267,6 @@ export function CvBuilder() {
               complete={completion.education}
               onToggle={() => toggleSection('education')}
             >
-              <p className="cv-note">{t.hints.education}</p>
               {cv.education.map((item, index) => {
                 const change = (patch: Partial<Cv['education'][number]>) =>
                   update({
@@ -1343,7 +1348,6 @@ export function CvBuilder() {
               complete={completion.skills}
               onToggle={() => toggleSection('skills')}
             >
-              <p className="cv-note">{t.hints.skills}</p>
               <div className="cv-chips">
                 {cv.skills.map((item, index) => (
                   <button
@@ -1402,7 +1406,6 @@ export function CvBuilder() {
               complete={completion.languages}
               onToggle={() => toggleSection('languages')}
             >
-              <p className="cv-note">{t.hints.languages}</p>
               {cv.languages.map((item, index) => (
                 <div className="cv-entry" key={item.id}>
                   <div className="cv-fields">

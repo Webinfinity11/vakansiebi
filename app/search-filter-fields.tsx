@@ -107,6 +107,7 @@ export function SearchFilterFields({
   prefix,
   mobile = prefix === 'mobile',
   showSubcategories = true,
+  hasShortcuts = false,
   onReset,
   activeCount = 0,
 }: {
@@ -117,6 +118,8 @@ export function SearchFilterFields({
   prefix: string;
   mobile?: boolean;
   showSubcategories?: boolean;
+  /** Remote, salary listed and no experience already have buttons in view. */
+  hasShortcuts?: boolean;
   onReset?: () => void;
   activeCount?: number;
 }) {
@@ -309,33 +312,36 @@ export function SearchFilterFields({
           </div>
         )}
       <div className="filter-divider" />
-      <div className="filter-conditions">
-        <h3>{ui('სამუშაო პირობები')}</h3>
-        <label className="check-row" htmlFor={`${prefix}-remote`}>
-          <Checkbox
-            id={`${prefix}-remote`}
-            checked={draft.remote}
-            onCheckedChange={changeRemote}
-          />
-          {ui('დისტანციური')}
-        </label>
-        <label className="check-row" htmlFor={`${prefix}-paid`}>
-          <Checkbox
-            id={`${prefix}-paid`}
-            checked={draft.paid}
-            onCheckedChange={changePaid}
-          />
-          {ui('ხელფასი მითითებულია')}
-        </label>
-        <label className="check-row" htmlFor={`${prefix}-entry-level`}>
-          <Checkbox
-            id={`${prefix}-entry-level`}
-            checked={draft.entryLevel}
-            onCheckedChange={(entryLevel) => changeAdvanced({ entryLevel })}
-          />
-          {ui('გამოცდილების გარეშე')}
-        </label>
-      </div>
+      {/* Beside the front page's shortcuts these three would be the same switches twice. */}
+      {!hasShortcuts && (
+        <div className="filter-conditions">
+          <h3>{ui('სამუშაო პირობები')}</h3>
+          <label className="check-row" htmlFor={`${prefix}-remote`}>
+            <Checkbox
+              id={`${prefix}-remote`}
+              checked={draft.remote}
+              onCheckedChange={changeRemote}
+            />
+            {ui('დისტანციური')}
+          </label>
+          <label className="check-row" htmlFor={`${prefix}-paid`}>
+            <Checkbox
+              id={`${prefix}-paid`}
+              checked={draft.paid}
+              onCheckedChange={changePaid}
+            />
+            {ui('ხელფასი მითითებულია')}
+          </label>
+          <label className="check-row" htmlFor={`${prefix}-entry-level`}>
+            <Checkbox
+              id={`${prefix}-entry-level`}
+              checked={draft.entryLevel}
+              onCheckedChange={(entryLevel) => changeAdvanced({ entryLevel })}
+            />
+            {ui('გამოცდილების გარეშე')}
+          </label>
+        </div>
+      )}
       {/* Every option in sight, one tap each, as the salary amounts are. */}
       <fieldset className="filter-chips">
         <legend>{ui('განაკვეთი')}</legend>
@@ -351,9 +357,6 @@ export function SearchFilterFields({
           </button>
         ))}
       </fieldset>
-      <p className="filter-help">
-        {ui('პირობები იფილტრება განცხადებაში მითითებული ინფორმაციით.')}
-      </p>
       <div className="source-note">
         <ShieldCheck size={20} />
         <p>{ui('იპოვე აქ. დეტალები გადაამოწმე პირველწყაროზე.')}</p>

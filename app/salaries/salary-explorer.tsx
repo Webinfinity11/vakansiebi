@@ -29,10 +29,12 @@ export function SalaryExplorer({
   roles,
   detail = false,
   initialPeriod = 'month',
+  updated,
 }: {
   roles: SalaryRole[];
   detail?: boolean;
   initialPeriod?: 'month' | 'day';
+  updated: { ka: string; en: string };
 }) {
   const { locale } = useUi();
   const t = (ka: string, en: string) => (locale === 'en' ? en : ka);
@@ -73,9 +75,6 @@ export function SalaryExplorer({
   }, [roles, query, sort, period, group, detail, showAll]);
   const selected = roles[0],
     sample = selected?.[period];
-  const available = roles.filter(
-    (role) => role.kind !== 'legacy' && role[period],
-  ).length;
   const payCount = (role: SalaryRole) =>
     period === 'day' ? role.dayCount : role.monthCount;
   // Category totals count each vacancy once; professions overlap their parent category.
@@ -91,7 +90,10 @@ export function SalaryExplorer({
       ?.href ?? '/',
     period,
   );
-  const scale = Math.max(1, ...filtered.map((role) => role[period]?.high ?? 0));
+  // The bars compare rows with one another, so they run from the lowest to the highest amount shown.
+  const shownPay = filtered.flatMap((role) => role[period] ?? []);
+  const lowest = Math.min(...shownPay.map((s) => s.low));
+  const scale = Math.max(1, Math.max(...shownPay.map((s) => s.high)) - lowest);
   const categoryOptions = [
     {
       value: '',
@@ -134,47 +136,7 @@ export function SalaryExplorer({
             )}
           </label>
         )}
-        <fieldset
-          className="salary-period"
-          aria-label={t('ანაზღაურების პერიოდი', 'Pay period')}
-        >
-          <button
-            type="button"
-            aria-pressed={period === 'month'}
-            onClick={() => setPeriod('month')}
-          >
-            {t('თვიური', 'Monthly')}
-          </button>
-          <button
-            type="button"
-            aria-pressed={period === 'day'}
-            onClick={() => setPeriod('day')}
-          >
-            {t('დღიური', 'Daily')}
-          </button>
-        </fieldset>
         {!detail && (
-          <div className="salary-sort">
-            <SelectField
-              value={sort}
-              onChange={setSort}
-              label={t('დალაგება', 'Sort by')}
-              options={[
-                {
-                  value: 'vacancies',
-                  label: t('მეტი ვაკანსია', 'Most vacancies'),
-                },
-                {
-                  value: 'salary',
-                  label: t('მაღალი ანაზღაურება', 'Highest median'),
-                },
-              ]}
-            />
-          </div>
-        )}
-      </div>
-      {!detail && (
-        <div className="salary-category-bar">
           <div className="salary-category-choice">
             <Combobox
               items={categoryOptions}
@@ -222,30 +184,46 @@ export function SalaryExplorer({
               </ComboboxContent>
             </Combobox>
           </div>
-          <span className="salary-category-summary" aria-live="polite">
-            {t(
-              `${number(statedCount)} განცხადებაში მითითებულია ${period === 'day' ? 'დღიური' : 'თვიური'} თანხა`,
-              `${number(statedCount)} ${statedCount === 1 ? 'listing with' : 'listings with'} ${period === 'day' ? 'daily' : 'monthly'} pay`,
-            )}
-            <small>
-              {t(
-                `${categories.length} კატეგორია · ${available} მიმართულებაზე საკმარისი მონაცემია`,
-                `${categories.length} categories · ${available} salary comparisons available`,
-              )}
-            </small>
-          </span>
-          {period === 'day' && (
-            <Link
-              className="ds-btn ds-btn--primary salary-daily-link"
-              href={vacanciesHref}
-              prefetch={false}
-            >
-              {t('დღიური ვაკანსიების ნახვა', 'Browse daily-pay jobs')}
-              <ArrowUpRight size={16} aria-hidden="true" />
-            </Link>
-          )}
-        </div>
-      )}
+        )}
+        <fieldset
+          className="salary-period"
+          aria-label={t('ანაზღაურების პერიოდი', 'Pay period')}
+        >
+          <button
+            type="button"
+            aria-pressed={period === 'month'}
+            onClick={() => setPeriod('month')}
+          >
+            {t('თვიური', 'Monthly')}
+          </button>
+          <button
+            type="button"
+            aria-pressed={period === 'day'}
+            onClick={() => setPeriod('day')}
+          >
+            {t('დღიური', 'Daily')}
+          </button>
+        </fieldset>
+        {!detail && (
+          <div className="salary-sort">
+            <SelectField
+              value={sort}
+              onChange={setSort}
+              label={t('დალაგება', 'Sort by')}
+              options={[
+                {
+                  value: 'vacancies',
+                  label: t('მეტი ვაკანსია', 'Most vacancies'),
+                },
+                {
+                  value: 'salary',
+                  label: t('მაღალი ანაზღაურება', 'Highest median'),
+                },
+              ]}
+            />
+          </div>
+        )}
+      </div>
       {detail ? (
         <>
           {sample ? (
@@ -322,7 +300,7 @@ export function SalaryExplorer({
                   type="number"
                   inputMode="decimal"
                   min="1"
-                  placeholder={String(sample.median)}
+                  placeholder={String(roundPay(sample.median, period))}
                   value={offer}
                   onChange={(event) => setOffer(event.target.value)}
                 />
@@ -373,8 +351,8 @@ export function SalaryExplorer({
           <div className="salary-results-meta">
             <p className="salary-found" aria-live="polite">
               {t(
-                `${filtered.length} მიმართულება · თანხები ლარში`,
-                `${filtered.length} results · Amounts in GEL`,
+                `${filtered.length} მიმართულება · ${number(statedCount)} განცხადების მიხედვით · თანხები ლარში`,
+                `${filtered.length} results · Based on ${number(statedCount)} ${statedCount === 1 ? 'listing' : 'listings'} · Amounts in GEL`,
               )}
             </p>
             <label>
@@ -388,6 +366,15 @@ export function SalaryExplorer({
                 'Include professions with limited data',
               )}
             </label>
+            {period === 'day' && (
+              <Link
+                className="salary-daily-link"
+                href={vacanciesHref}
+                prefetch={false}
+              >
+                {t('დღიური ვაკანსიების ნახვა', 'Browse daily-pay jobs')}
+              </Link>
+            )}
           </div>
           <div className="salary-table" key={period + group}>
             {filtered.length > 0 && (
@@ -432,15 +419,16 @@ export function SalaryExplorer({
                         </span>
                         <div className="salary-role-copy">
                           <strong>{translateUi(role.label, locale)}</strong>
-                          {role.kind === 'category' ? (
-                            <span>{t('კატეგორია', 'Category')}</span>
-                          ) : (
-                            !group &&
-                            role.group && (
-                              <span>{translateUi(role.group, locale)}</span>
-                            )
-                          )}
-                          <span>{jobsLabel}</span>
+                          <span>
+                            {[
+                              role.kind === 'category'
+                                ? t('კატეგორია', 'Category')
+                                : !group && translateUi(role.group, locale),
+                              jobsLabel,
+                            ]
+                              .filter(Boolean)
+                              .join(' · ')}
+                          </span>
                         </div>
                       </Link>
                       <div className="salary-range">
@@ -464,9 +452,9 @@ export function SalaryExplorer({
                               aria-hidden="true"
                               style={
                                 {
-                                  '--range-start': `${(100 * s.low) / scale}%`,
+                                  '--range-start': `${(100 * (s.low - lowest)) / scale}%`,
                                   '--range-width': `${Math.max(1, (100 * (s.high - s.low)) / scale)}%`,
-                                  '--range-middle': `${(100 * s.median) / scale}%`,
+                                  '--range-middle': `${(100 * (s.median - lowest)) / scale}%`,
                                 } as CSSProperties
                               }
                             >
@@ -514,12 +502,7 @@ export function SalaryExplorer({
                           className="salary-vacancies-link"
                           aria-label={`${translateUi(role.label, locale)} — ${jobsLabel}`}
                         >
-                          <span className="salary-vacancies-desktop">
-                            {t('ვაკანსიები', 'Jobs')}
-                          </span>
-                          <span className="salary-vacancies-mobile">
-                            {t(`ნახე ${jobsLabel}`, `Browse ${jobsLabel}`)}
-                          </span>
+                          {t('ვაკანსიები', 'Jobs')}
                           <ArrowUpRight size={16} aria-hidden="true" />
                         </Link>
                       ) : (
@@ -615,6 +598,7 @@ export function SalaryExplorer({
           )}
         </p>
       )}
+      <p className="salary-reading-note">{t(updated.ka, updated.en)}</p>
       <details className="salary-method" id="salary-method">
         <summary>
           {t(

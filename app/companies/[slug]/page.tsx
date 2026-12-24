@@ -1,3 +1,4 @@
+import { PageIn } from '../../page-in';
 import { CompanyCvBox } from "./cv-box";
 import { cvBoxCompany } from "@/lib/server/company-cv-box";
 import { UiText } from "@/app/ui-language";
@@ -19,6 +20,7 @@ import {
 } from "lucide-react";
 import { PublicHeader } from "../../public-header";
 import { CompanyLogo } from "../../company-logo";
+import { SharedImage } from "../../shared-image";
 import { ListHopLink } from "../../list-hop-link";
 import { TrackOnce } from "../../track-once";
 import { formatDate } from "../../vacancy-text";
@@ -287,6 +289,7 @@ export default async function CompanyPage(props: Props) {
   const website = profile?.website ? safeExternalUrl(profile.website) : "";
   const overview = companyOverview(profile?.description);
   return (
+    <PageIn>
     <div className="board-shell vacancy-page company-page">
       {/* The employer, and what it is hiring for. */}
       <script
@@ -340,34 +343,33 @@ export default async function CompanyPage(props: Props) {
             />
           )}
           <div className="detail-company">
-            <CompanyLogo large company={employer.name} url={logoUrl} />
+            <SharedImage kind="company-logo" id={employer.slug}>
+              <CompanyLogo large company={employer.name} url={logoUrl} />
+            </SharedImage>
             <div>
-              <span>
-                <UiText>{"კომპანია"}</UiText>
-              </span>
               <h1 id="company-title">
                 <LocalText
                   ka={companyVacancyTitle(employer.name)}
                   en={companyVacancyTitle(employer.name, "en")}
                 />
               </h1>
+              {employer.cities.length > 0 && (
+                <p className="company-page-cities">
+                  <MapPin size={14} aria-hidden="true" />
+                  <LocalText
+                    ka={employer.cities
+                      .slice(0, 8)
+                      .map((c) => c.name)
+                      .join(" · ")}
+                    en={employer.cities
+                      .slice(0, 8)
+                      .map((c) => translateUi(c.name, "en"))
+                      .join(" · ")}
+                  />
+                </p>
+              )}
             </div>
           </div>
-          {employer.cities.length > 0 && (
-            <p className="company-page-cities">
-              <MapPin size={14} aria-hidden="true" />
-              <LocalText
-                ka={employer.cities
-                  .slice(0, 8)
-                  .map((c) => c.name)
-                  .join(" · ")}
-                en={employer.cities
-                  .slice(0, 8)
-                  .map((c) => translateUi(c.name, "en"))
-                  .join(" · ")}
-              />
-            </p>
-          )}
           {(overview || website) && (
             <div className="company-about">
               {overview && (
@@ -411,7 +413,8 @@ export default async function CompanyPage(props: Props) {
           )}
         </section>
         <section className="similar-vacancies" aria-labelledby="company-jobs">
-          {activeTotal > 0 && (
+          {/* A handful of vacancies is read at a glance; filters start to help after that. */}
+          {(activeTotal > 5 || (filtered && activeTotal > 0)) && (
             <CompanyFilters
               key={here}
               path={path}
@@ -492,7 +495,7 @@ export default async function CompanyPage(props: Props) {
                         </b>
                       )}
                       {left !== null && left >= 0 && left <= 3 ? (
-                        <span className="ds-badge ds-badge--warning">
+                        <span className="company-job-mark">
                           {left === 0 ? (
                             <UiText>ბოლო დღე</UiText>
                           ) : (
@@ -504,7 +507,7 @@ export default async function CompanyPage(props: Props) {
                       ) : (
                         fresh !== null &&
                         fresh <= 2 && (
-                          <span className="ds-badge ds-badge--accent">
+                          <span className="company-job-mark company-job-mark--new">
                             <UiText>{"ახალი"}</UiText>
                           </span>
                         )
@@ -626,5 +629,6 @@ export default async function CompanyPage(props: Props) {
       </main>
       <ServerSiteFooter />
     </div>
+    </PageIn>
   );
 }

@@ -51,9 +51,13 @@ void test('unknown categories, sources and sort values cannot create misleading 
   // The default is not written into an address; every other choice is.
   assert.equal(searchParams(parsed).has('sort'), false);
   assert.equal(
-    searchParams(readSearch(new URLSearchParams('sort=relevance'))).get('sort'),
-    'relevance',
+    searchParams(readSearch(new URLSearchParams('sort=salary'))).get('sort'),
+    'salary',
   );
+  // Relevance was withdrawn from the menu: an old link opens the newest list.
+  const old = readSearch(new URLSearchParams('sort=relevance'));
+  assert.equal(old.sort, 'უახლესი');
+  assert.equal(searchParams(old).has('sort'), false);
 });
 void test('every board category is a valid filter and the shared city list keeps "other" as a mode, not a name', () => {
   assert.equal(categories.length, 15);

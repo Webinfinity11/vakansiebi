@@ -16,3 +16,6 @@ export function translateUi(
     values[Number(index)] === undefined ? match : String(values[Number(index)]),
   );
 }
+
+/** Where the reader's choice of interface language is kept. */
+export const languageStorageKey = 'jobx-ui-language';

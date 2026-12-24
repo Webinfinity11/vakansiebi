@@ -19,7 +19,7 @@
   --ds-surface-muted: #f5f7fb;
   --ds-ink: #16213a;
   --ds-ink-2: #4a5871;
-  --ds-ink-3: #6b7890;
+  --ds-ink-3: #5c6981;
   --ds-line: #e1e5ed;
   --ds-line-strong: #cfd6e2;
   --ds-line-soft: #eef1f6;
@@ -185,6 +185,19 @@
 .cv-primary:hover:not(:disabled) {
   background: var(--ds-accent-hover);
   border-color: var(--ds-accent-hover);
+}
+
+/* White on the lighter dark-theme accent is hard to read; filled buttons use a deeper blue. */
+:root[data-theme='dark'] :is(.ds-btn--primary, .primary, .post-primary, .cv-primary),
+:root[data-theme='dark'] .board-shell.board-shell.board-shell.board-shell .primary {
+  background: #3f67e6;
+  border-color: #3f67e6;
+  color: var(--ds-on-accent);
+}
+:root[data-theme='dark']
+  :is(.ds-btn--primary, .primary, .post-primary, .cv-primary):hover:not(:disabled) {
+  background: #3a62e3;
+  border-color: #3a62e3;
 }
 
 .ds-btn--secondary,
@@ -666,4 +679,40 @@ svg.lucide {
 .board-shell .jobx-footer .footer-copyright .footer-credit:hover,
 .board-shell .jobx-footer .footer-copyright .footer-credit:focus-visible {
   color: var(--ds-accent-ink);
+}
+
+/* The vacancy page's grey labels, readable in both themes. */
+:root .board-shell.board-shell.vacancy-page .detail-facts dt {
+  color: var(--ds-ink-2);
+}
+:root .board-shell.board-shell.board-shell.vacancy-page .detail-company > .vacancy-tags > .category-tag,
+:root .board-shell.board-shell .vacancy-breadcrumb > span {
+  color: var(--ds-ink-2);
+}
+
+/* The two marks beside the company on a vacancy: one height, one text size. The field is plain
+   text, a pale box around it looked half-erased; the paid placement is a solid colour. */
+:root .board-shell.board-shell.board-shell.vacancy-page .detail-company > .vacancy-tags {
+  align-items: center;
+  gap: var(--ds-space-3);
+}
+:root .board-shell.board-shell.board-shell.vacancy-page .detail-company > .vacancy-tags > .category-tag,
+:root .board-shell.board-shell.board-shell.vacancy-page .detail-company > .vacancy-tags > .placement-badge {
+  display: inline-flex;
+  align-items: center;
+  min-height: 28px;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--ds-ink);
+  font-size: 13px;
+  font-weight: var(--ds-weight-strong);
+  line-height: 1.2;
+  white-space: nowrap;
+}
+:root .board-shell.board-shell.board-shell.vacancy-page .detail-company > .vacancy-tags > .placement-badge {
+  padding: 0 10px;
+  border-radius: 6px;
+  background: #2457e6;
+  color: #fff;
 }

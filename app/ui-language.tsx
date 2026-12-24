@@ -5,13 +5,16 @@ import {
   useContext,
   useEffect,
   useState,
+  startTransition,
   useMemo,
   type ReactNode,
 } from 'react';
 import { usePathname, useRouter } from 'next/navigation';
 import { languageUrl, routeLocale } from '@/lib/locale-path';
-import { translateUi, type UiLanguage } from '@/lib/ui-language';
-import { englishLandingLink } from '@/lib/ui-landings';
+import { flushSync } from 'react-dom';
+import { languageStorageKey as storageKey, translateUi, type UiLanguage } from '@/lib/ui-language';
+import { showLanguage } from '@/lib/language-boot';
+import { englishLandingLink, shortLandingLink } from '@/lib/ui-landings';
 import {
   Select,
   SelectContent,
@@ -20,7 +23,6 @@ import {
   SelectValue,
 } from '@/components/ui/select';
 
-const storageKey = 'jobx-ui-language';
 const LanguageContext = createContext({
   locale: 'ka' as UiLanguage,
   setLocale: (_locale: UiLanguage) => {},
@@ -34,14 +36,22 @@ export function UiLanguageProvider({ children }: { children: ReactNode }) {
   const router = useRouter();
   const fixedLocale = routeLocale(pathname);
   const [preference, setLanguage] = useState<UiLanguage>('ka');
+  const [preferenceRead, setPreferenceRead] = useState(false);
   const locale = fixedLocale ?? preference;
   useEffect(() => {
     const read = () => {
+      let saved: UiLanguage = 'ka';
       try {
-        setLanguage(localStorage.getItem(storageKey) === 'en' ? 'en' : 'ka');
+        saved = localStorage.getItem(storageKey) === 'en' ? 'en' : 'ka';
       } catch {
         /* Storage is optional. */
       }
+      // A transition: parts of the page still waiting to hydrate finish in Georgian first,
+      // the language their HTML came in.
+      startTransition(() => {
+        setLanguage(saved);
+        setPreferenceRead(true);
+      });
     };
     read();
     const sync = (event: StorageEvent) => {
@@ -53,6 +63,9 @@ export function UiLanguageProvider({ children }: { children: ReactNode }) {
   useEffect(() => {
     document.documentElement.lang = locale;
   }, [locale]);
+  useEffect(() => {
+    if (preferenceRead) showLanguage(document.documentElement);
+  }, [preferenceRead]);
   const value = useMemo(
     () => ({
       locale,
@@ -61,7 +74,6 @@ export function UiLanguageProvider({ children }: { children: ReactNode }) {
           ? (languageUrl(path, 'en') ?? path)
           : path,
       setLocale(next: UiLanguage) {
-        setLanguage(next);
         try {
           localStorage.setItem(storageKey, next);
         } catch {
@@ -71,7 +83,15 @@ export function UiLanguageProvider({ children }: { children: ReactNode }) {
           pathname + window.location.search + window.location.hash,
           next,
         );
-        if (target) router.push(target);
+        if (target) {
+          setLanguage(next);
+          router.push(target);
+          return;
+        }
+        // The same page in the other language: one text fades into the other.
+        if (document.startViewTransition)
+          document.startViewTransition(() => flushSync(() => setLanguage(next)));
+        else setLanguage(next);
       },
     }),
     [locale, pathname, router],
@@ -119,6 +139,18 @@ export function UiLandingLinkLabel({
 }) {
   const { locale } = useUi();
   return locale === 'en' ? englishLandingLink(path, label) : label;
+}
+
+/** Only the city, field or profession, for a list whose heading says the rest. */
+export function UiLandingShortLabel({
+  path,
+  label,
+}: {
+  path: string;
+  label: string;
+}) {
+  const { locale } = useUi();
+  return shortLandingLink(path, label, locale);
 }
 
 export function LanguageToggle() {

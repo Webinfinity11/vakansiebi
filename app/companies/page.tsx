@@ -1,3 +1,4 @@
+import { PageIn } from '../page-in';
 import { UiText } from '@/app/ui-language';
 import type { Metadata } from 'next';
 import { siteName } from '@/lib/site-brand';
@@ -62,6 +63,7 @@ export async function generateMetadata(): Promise<Metadata> {
 export default async function CompaniesPage() {
   const companies = await read();
   return (
+    <PageIn>
     <div className="board-shell vacancy-page companies-page">
       {companies && companies.length > 0 && (
         <script
@@ -142,5 +144,6 @@ export default async function CompaniesPage() {
       </main>
       <ServerSiteFooter />
     </div>
+    </PageIn>
   );
 }

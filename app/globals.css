@@ -1615,7 +1615,7 @@ button:disabled {
   height: 54px;
   flex-shrink: 0;
   border: 1px solid #e9eaeb;
-  border-radius: var(--jobx-radius-circle);
+  border-radius: var(--jobx-radius-10px);
   background: #f0f0f1;
   color: #53565b;
   font-weight: 800;
@@ -2213,8 +2213,8 @@ button:disabled {
   border-radius: var(--jobx-radius-circle);
 }
 .board-shell .results-foot {
-  color: #9b9da2;
-  font-size: var(--jobx-font-size-10px);
+  color: var(--ds-ink-3);
+  font-size: var(--jobx-font-size-12px);
   padding: var(--jobx-space-22px) 0 var(--jobx-space-30px);
 }
 .active-filters {
@@ -2966,7 +2966,7 @@ button:disabled {
   .company-avatar {
     width: 42px;
     height: 42px;
-    border-radius: var(--jobx-radius-circle);
+    border-radius: var(--jobx-radius-10px);
     font-size: var(--jobx-font-size-14px);
   }
   .board-shell .job-info {

@@ -208,3 +208,26 @@
     transition: none;
   }
 }
+
+/* The logo has a clear ground of its own: a white plate showed as a patch on the grey page. */
+.site-footer.jx-footer.jx-footer .jx-footer-brand .jobx-brand {
+  padding: 0;
+  border-radius: 0;
+  background: none;
+}
+@media (min-width: 901px) {
+  /* Columns as wide as their longest line, the last one ending where the page does. */
+  .site-footer.jx-footer .jx-footer-columns {
+    grid-template-columns: repeat(3, auto);
+    justify-content: space-between;
+  }
+  /* The help line stands in the empty corner under the logo, level with the last links; its
+     text opens below everything, across the page. */
+  .site-footer.jx-footer > .jx-footer-help {
+    margin-top: -37px;
+    pointer-events: none;
+  }
+  .jx-footer-help > * {
+    pointer-events: auto;
+  }
+}

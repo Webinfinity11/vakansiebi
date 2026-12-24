@@ -81,7 +81,6 @@ export function CompanyFilters({
               { value: 'new', label: 'უახლესი' },
               { value: 'salary', label: 'მაღალი ხელფასი' },
               { value: 'deadline', label: 'ვადა იწურება' },
-              { value: 'relevance', label: 'შესაბამისობა' },
             ]}
           />
         </div>

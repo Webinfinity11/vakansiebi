@@ -57,6 +57,24 @@ export function englishLandingLink(path: string, fallback: string) {
   return landing ? englishLandingHeading(landing) : en(fallback);
 }
 
+/** "თბილისი" rather than "ვაკანსიები თბილისში"; anything with more parts keeps its full name. */
+export function shortLandingLink(
+  path: string,
+  fallback: string,
+  locale: 'ka' | 'en',
+) {
+  const landing = path.startsWith('/?')
+    ? landingFor(new URLSearchParams(path.slice(2)))
+    : null;
+  const parts = landing
+    ? [landing.category, landing.city, landing.trait, landing.role].filter(Boolean)
+    : [];
+  if (!landing || parts.length !== 1 || landing.trait || landing.subcategory)
+    return locale === 'en' ? englishLandingLink(path, fallback) : fallback;
+  if (locale === 'ka') return parts[0]!;
+  return en(parts[0]!);
+}
+
 export function englishSearchHeading(filters: SearchFilters) {
   const landing = landingOf(filters);
   if (landing) return englishLandingHeading(landing);

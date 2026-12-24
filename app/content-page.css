@@ -1,6 +1,7 @@
 .content-main {
   width: 100%;
-  max-width: 1080px;
+  /* With the 28px padding: the same edges as the header. */
+  max-width: 1280px;
   margin: 0 auto;
   padding: 20px 28px 32px;
   color: var(--ds-ink);
@@ -129,7 +130,7 @@
 @media (min-width: 900px) {
   .content-prose-section {
     display: grid;
-    grid-template-columns: 270px minmax(0, 1fr);
+    grid-template-columns: minmax(270px, 1fr) minmax(0, 2fr);
     gap: 0 42px;
   }
   .content-prose-section h2 {
@@ -165,4 +166,17 @@
 }
 .content-intro h1 {
   font-weight: 600;
+}
+/* The masthead's nav rules push any nav on a phone to the right edge; these are page content. */
+.board-shell .content-main > nav.content-links,
+.board-shell .content-main > nav.salary-related {
+  align-self: stretch;
+  margin-inline: 0;
+}
+.board-shell .content-main > nav.salary-related {
+  display: block;
+  color: var(--ds-ink);
+}
+.board-shell .content-main > nav.content-links a {
+  color: var(--ds-accent);
 }

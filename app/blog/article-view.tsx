@@ -1,3 +1,4 @@
+import { PageIn } from '../page-in';
 import Link from 'next/link';
 import { ArrowLeft, ArrowUpRight } from 'lucide-react';
 import { type BlogPost, blogViewsLabel } from '@/lib/blog';
@@ -5,6 +6,7 @@ import { breadcrumbs, jsonLd, siteUrl, shareImage } from '@/lib/seo';
 import { siteName } from '@/lib/site-brand';
 import { UiText } from '@/app/ui-language';
 import { BlogCover } from './blog-cover';
+import { SharedImage } from '@/app/shared-image';
 import { BlogViewTracker } from './blog-view-tracker';
 import { LocalDate } from '@/app/local-text';
 
@@ -20,6 +22,7 @@ export function BlogArticleView({
   const headings = post.sections.filter((section) => section.title);
   const viewsLabel = preview ? null : blogViewsLabel(views);
   return (
+      <PageIn>
     <main className="blog-article-main">
       {!preview && <BlogViewTracker slug={post.slug} />}
       {!preview && (
@@ -67,7 +70,9 @@ export function BlogArticleView({
       <article lang="ka" className="blog-article">
         <div className="blog-article-hero">
           <div className="blog-article-cover">
-            <BlogCover cover={post.cover} eager />
+            <SharedImage kind="blog-cover" id={post.slug}>
+              <BlogCover cover={post.cover} eager />
+            </SharedImage>
           </div>
           <header>
             <span className="blog-category">
@@ -171,5 +176,6 @@ export function BlogArticleView({
         ))}
       </nav>
     </main>
+      </PageIn>
   );
 }

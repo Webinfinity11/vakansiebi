@@ -2,8 +2,16 @@
    system, so the dark theme needs no second list. `:root .board-shell` lifts these rules over the
    generated dark-theme overrides of the older board rules. */
 :root .board-shell.company-page .company-page-head {
-  border-color: var(--ds-accent-border);
-  background: var(--ds-accent-soft);
+  margin-block: var(--ds-space-4) var(--ds-space-6);
+  padding: 0;
+  border: 0;
+  background: none;
+}
+:root .board-shell.company-page .company-page-head .detail-company {
+  align-items: center;
+  flex-wrap: nowrap;
+  gap: var(--ds-space-5);
+  margin-bottom: 0;
 }
 :root .board-shell.company-page .detail-company > div > span {
   color: var(--ds-ink-3);
@@ -13,7 +21,7 @@
 }
 :root .board-shell.company-page .company-page-cities {
   align-items: center;
-  margin-top: 0;
+  margin: var(--ds-space-2) 0 0;
   gap: var(--ds-space-2);
   color: var(--ds-ink-2);
 }
@@ -21,7 +29,7 @@
   margin-top: 0;
 }
 
-/* About and website: a quiet row under a hairline, not a grey box inside the blue one. */
+/* About and website: a quiet row under a hairline, not a box of its own. */
 :root .board-shell.company-page .company-about {
   /* The website button sits level with the "about" line, not halfway down an open text. */
   align-items: flex-start;
@@ -31,7 +39,7 @@
   margin: var(--ds-space-5) 0 0;
   padding: var(--ds-space-3) 0 0;
   border: 0;
-  border-top: 1px solid var(--ds-accent-border);
+  border-top: 1px solid var(--ds-line);
   border-radius: 0;
   background: none;
 }
@@ -186,11 +194,25 @@
   gap: var(--ds-space-1);
 }
 :root .board-shell.company-page .company-job-side b {
-  color: var(--ds-success);
+  color: var(--ds-ink);
   font-size: var(--ds-text-md);
   font-weight: var(--ds-weight-strong);
   font-variant-numeric: tabular-nums;
   white-space: nowrap;
+}
+:root .board-shell.company-page .company-job-mark {
+  color: var(--ds-ink-2);
+  font-size: var(--ds-text-sm);
+  font-weight: var(--ds-weight-strong);
+}
+:root .board-shell.company-page .company-job-mark--new {
+  color: var(--ds-accent);
+}
+@media (max-width: 760px) {
+  :root .board-shell.company-page .company-page-head .detail-company {
+    align-items: flex-start;
+    gap: var(--ds-space-4);
+  }
 }
 :root .board-shell.company-page .company-page-pages {
   margin-top: var(--ds-space-4);
@@ -264,13 +286,19 @@
     minmax(160px, 1fr) auto;
   align-items: end;
   gap: var(--ds-space-3);
-  padding: var(--ds-space-4);
-  margin-bottom: var(--ds-space-4);
-  border: 1px solid var(--ds-line);
-  border-radius: var(--ds-radius-lg);
-  background: var(--ds-surface);
+  margin-bottom: var(--ds-space-5);
+}
+/* Each field already says what it holds ("ყველა ქალაქი"); the label stays for screen readers. */
+:root .board-shell.company-page .company-filter-field > label {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
 }
 :root .board-shell.company-page .company-filter-field {
+  position: relative;
   display: grid;
   gap: var(--ds-space-2);
   min-width: 0;
@@ -353,17 +381,26 @@
 }
 @media (max-width: 540px) {
   :root .board-shell.company-page .company-filters {
-    grid-template-columns: minmax(0, 1fr);
-    padding: var(--ds-space-3);
+    gap: var(--ds-space-2);
   }
+  /* Search and field take the whole row, city and order share one. */
+  :root .board-shell.company-page .company-filter-query,
+  :root .board-shell.company-page .company-filter-field:nth-child(3),
+  :root .board-shell.company-page .company-filter-actions,
   :root .board-shell.company-page .company-filter-submit {
-    grid-column: 1;
-    grid-row: 6;
-    width: 100%;
+    grid-column: 1 / -1;
+    grid-row: auto;
+  }
+  :root .board-shell.company-page .company-filter-field:nth-child(3) {
+    order: 1;
   }
   :root .board-shell.company-page .company-filter-actions {
-    grid-row: 5;
+    order: 2;
     justify-content: space-between;
+  }
+  :root .board-shell.company-page .company-filter-submit {
+    order: 3;
+    justify-self: stretch;
   }
 }
 

@@ -684,6 +684,19 @@
   place-items: start center;
   padding: var(--ds-space-7) var(--ds-space-4) var(--ds-space-7);
 }
+.not-found-shell > .search-directory {
+  box-sizing: border-box;
+  width: 100%;
+}
+/* In a flex column auto margins shrink the footer; these keep it on the header's edges. */
+.not-found-shell > .site-footer.jx-footer {
+  margin-inline: max(28px, calc((100% - 1224px) / 2));
+}
+@media (max-width: 760px) {
+  .not-found-shell > .site-footer.jx-footer {
+    margin-inline: 16px;
+  }
+}
 .not-found-card {
   display: grid;
   justify-items: center;
@@ -763,8 +776,13 @@
 .post-preview .jw-preview-card { border-radius: var(--ds-radius-xl); padding: var(--jobx-space-24px); }
 .post-preview .jw-preview-card > .post-secondary { width: 100%; justify-content: center; opacity: 1; color: var(--ds-ink-2); background: var(--ds-surface-muted); border-color: transparent; }
 .post-preview .jw-preview-label { margin: 0 0 var(--ds-space-2); font-size: var(--ds-text-xs); color: var(--ds-ink-3); }
+@media (min-width: 761px) {
+  .post-job-shell .post-job-main { max-width: 1280px; }
+}
 @media (min-width: 1100px) {
-  .post-job-shell .post-job-main { max-width: 1240px; }
+  .post-job-shell .post-job-main { max-width: 1280px; }
+  /* As wide as the form under it. */
+  .post-job-shell .post-intro { max-width: calc(100% - 400px - var(--jobx-space-32px)); }
   .post-job-shell .post-layout { grid-template-columns: minmax(0, 1fr) minmax(0, 400px); gap: var(--jobx-space-32px); }
   .post-preview { display: block; position: sticky; top: 88px; margin-top: var(--jobx-space-24px); max-height: calc(100dvh - 104px); overflow-y: auto; }
 }

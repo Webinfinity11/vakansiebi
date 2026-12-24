@@ -337,7 +337,7 @@
   font-size: var(--ds-text-sm);
 }
 .job-map-card-text b {
-  color: var(--ds-success);
+  color: var(--ds-ink);
   font-size: var(--ds-text-sm);
   font-variant-numeric: tabular-nums;
 }
@@ -799,7 +799,7 @@
     font-size: var(--ds-text-xs);
   }
   .job-map-slide p b {
-    color: var(--ds-success);
+    color: var(--ds-ink);
     font-size: var(--ds-text-sm);
     font-variant-numeric: tabular-nums;
   }
@@ -1007,7 +1007,7 @@
 }
 .job-map-preview-card b {
   font-size: 12px;
-  color: var(--ds-success);
+  color: var(--ds-ink);
 }
 .job-map-preview-card small {
   padding-top: 4px;

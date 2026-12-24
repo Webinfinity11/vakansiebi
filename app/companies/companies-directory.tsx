@@ -11,6 +11,7 @@ import {
 } from 'react';
 import { MapPin, Search, X } from 'lucide-react';
 import { CompanyLogo } from '../company-logo';
+import { SharedImage } from '../shared-image';
 import { companyVacancyTitle } from '@/lib/company-vacancy-title';
 import { companyDisplayName } from '@/lib/company-display-name';
 import type { DirectoryEmployer } from '@/lib/server/employers';
@@ -120,12 +121,14 @@ export function CompaniesDirectory({
               href={`/companies/${encodeURIComponent(company.slug)}`}
               prefetch={false}
             >
-              <CompanyLogo
-                large
-                company={company.name}
-                url={company.logoUrl}
-                defer={index >= 18}
-              />
+              <SharedImage kind="company-logo" id={company.slug}>
+                <CompanyLogo
+                  large
+                  company={company.name}
+                  url={company.logoUrl}
+                  defer={index >= 18}
+                />
+              </SharedImage>
               <span className="companies-card-body">
                 <span
                   className="companies-card-name"

@@ -1,3 +1,4 @@
+import { PageIn } from '../page-in';
 import { publicBlogPosts } from '@/lib/server/blog';
 import type { Metadata } from 'next';
 import { siteName } from '@/lib/site-brand';
@@ -8,6 +9,7 @@ import { blogViewCounts } from '@/lib/server/blog-views';
 import { siteUrl, shareImage } from '@/lib/seo';
 import { UiText } from '../ui-language';
 import { BlogCover } from './blog-cover';
+import { SharedImage } from '@/app/shared-image';
 
 const title = `ბლოგი: სამსახურის ძიება და სამუშაო პირობები – ${siteName}`;
 const description =
@@ -32,6 +34,7 @@ export default async function BlogPage() {
   const blogPosts = await publicBlogPosts();
   const views = await blogViewCounts(blogPosts.map((post) => post.slug));
   return (
+      <PageIn>
     <main className="blog-main">
       <header className="blog-intro">
         <h1>
@@ -50,7 +53,9 @@ export default async function BlogPage() {
           return (
             <article className="blog-card" key={post.slug}>
               <div className="blog-card-cover">
-                <BlogCover cover={post.cover} decorative eager={index === 0} />
+                <SharedImage kind="blog-cover" id={post.slug}>
+                  <BlogCover cover={post.cover} decorative eager={index === 0} />
+                </SharedImage>
               </div>
               <div className="blog-card-content">
                 <div className="blog-card-top">
@@ -95,5 +100,6 @@ export default async function BlogPage() {
         </Link>
       </section>
     </main>
+      </PageIn>
   );
 }

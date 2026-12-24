@@ -43,7 +43,7 @@ export function SiteFooter({
             describes it has no business standing between them. */}
           {landing && <LandingSummary landing={landing} total={landingTotal} />}
           {front && <FrontSummary />}
-          <SearchDirectoryGroups landing={landing} />
+          <SearchDirectoryGroups landing={landing} front={front} />
         </nav>
       )}
       <footer className="site-footer jx-footer">
@@ -107,6 +107,16 @@ export function SiteFooter({
                 <li>
                   <Link href="/salaries" prefetch={false}>
                     <LocalText ka="ხელფასები" en="Salaries" />
+                  </Link>
+                </li>
+                <li>
+                  <Link href="/salaries/calculator" prefetch={false}>
+                    <LocalText ka="ხელფასის კალკულატორი" en="Salary calculator" />
+                  </Link>
+                </li>
+                <li>
+                  <Link href="/map" prefetch={false}>
+                    <LocalText ka="ვაკანსიები რუკაზე" en="Jobs on the map" />
                   </Link>
                 </li>
                 <li className="jx-footer-install">

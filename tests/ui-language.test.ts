@@ -64,3 +64,20 @@ void test('English landing labels and salary statistics retain the same meaning 
   assert.doesNotMatch(factsText(facts, 9, '', 'en').lead, /last week/);
   assert.equal(factsText(facts, 0, '', 'en').salary, '');
 });
+
+void test('short directory links name only the city, field or profession', async () => {
+  const { shortLandingLink } = await import('../lib/ui-landings');
+  const city = '/?city=tbilisi';
+  assert.equal(shortLandingLink(city, 'ვაკანსიები თბილისში', 'ka'), 'თბილისი');
+  assert.equal(shortLandingLink(city, 'ვაკანსიები თბილისში', 'en'), 'Tbilisi');
+  assert.equal(shortLandingLink('/?q=molare', 'მოლარის ვაკანსიები', 'ka'), 'მოლარე');
+  // A condition or a pair has no short name: it keeps the whole one.
+  assert.equal(
+    shortLandingLink('/?remote=true', 'დისტანციური ვაკანსიები', 'ka'),
+    'დისტანციური ვაკანსიები',
+  );
+  assert.equal(
+    shortLandingLink('/?city=tbilisi&q=molare', 'მოლარის ვაკანსიები თბილისში', 'ka'),
+    'მოლარის ვაკანსიები თბილისში',
+  );
+});

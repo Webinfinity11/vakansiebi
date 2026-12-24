@@ -5,7 +5,7 @@ import { contentMetadata } from '@/lib/content-seo';
 import { salaryPages } from '@/lib/server/salary-pages';
 import { SalaryExplorer } from './salary-explorer';
 import { SalaryDirectory } from './salary-directory';
-import { salaryIndexDescription, salaryUpdated } from '@/lib/salary-seo';
+import { salaryIndexDescription, salaryUpdatedCopy } from '@/lib/salary-seo';
 import { currentYear } from '@/lib/seo-landing';
 
 export const dynamic = 'force-dynamic';
@@ -30,10 +30,6 @@ export default async function SalariesPage({
         ka: 'ხელფასები საქართველოში',
         en: 'Salaries in Georgia',
       }}
-      intro={{
-        ka: `შეადარე აქტიურ ვაკანსიებში მითითებული ანაზღაურება. აირჩიე კატეგორია ან პროფესია და ნახე თვიური ან დღიური თანხები. მონაცემები განახლდა: ${salaryUpdated()}.`,
-        en: 'Compare pay stated in active listings. Choose a category or profession to see monthly or daily amounts.',
-      }}
     >
       <p className="salary-calculator-link">
         <Link href="/salaries/calculator">
@@ -48,6 +44,7 @@ export default async function SalariesPage({
         key={initialPeriod}
         roles={roles}
         initialPeriod={initialPeriod}
+        updated={salaryUpdatedCopy()}
       />
       <SalaryDirectory roles={roles} />
     </ContentPage>

@@ -4,7 +4,7 @@ import { groupDigits } from '../lib/landing-facts';
 import { roundPay, type SalaryRole } from '../lib/salary-pages';
 import {
   salaryDescription,
-  salaryIntro,
+  salaryUpdatedCopy,
   salaryTitle,
   salaryUpdated,
 } from '../lib/salary-seo';
@@ -58,13 +58,11 @@ void test('descriptions state the range and stay within 160 characters', () => {
   assert.ok(text.length <= 160);
 });
 
-void test('a category is never called a profession, and the date is stated', () => {
-  const intro = salaryIntro(role({}), '8 დეკემბერი 2026');
-  assert.match(intro, /^კატეგორიაში „ფინანსები“ 611 აქტიური განცხადებაა\./);
-  assert.doesNotMatch(intro, /პროფესიისთვის/);
-  assert.match(intro, /განახლდა: 8 დეკემბერი 2026\.$/);
-  assert.equal(
-    salaryUpdated(new Date('2026-12-07T21:30:00Z')),
-    '8 დეკემბერი 2026',
-  );
+void test('the date under the figures is the day in Georgia', () => {
+  const late = new Date('2026-12-07T21:30:00Z');
+  assert.equal(salaryUpdated(late), '8 დეკემბერი 2026');
+  assert.deepEqual(salaryUpdatedCopy(late), {
+    ka: 'მონაცემები განახლდა: 8 დეკემბერი 2026.',
+    en: 'Updated 8 December 2026.',
+  });
 });

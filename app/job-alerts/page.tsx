@@ -1,5 +1,6 @@
 import type { Metadata } from 'next';
 import { PublicHeader } from '../public-header';
+import { ServerSiteFooter } from '../server-site-footer';
 import { AlertConfirmation } from './confirmation';
 import { siteName } from '@/lib/site-brand';
 import '../job-alerts.css';
@@ -23,6 +24,7 @@ export default async function JobAlertPage({
           action={params.action === 'unsubscribe' ? 'unsubscribe' : 'confirm'}
         />
       </main>
+      <ServerSiteFooter />
     </div>
   );
 }

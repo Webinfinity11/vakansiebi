@@ -223,8 +223,35 @@
 @media (min-width: 761px) and (max-width: 1000px) {
   .board-shell.editorial-board.crafted-board.refined-board
     .job-card[data-featured='premium'] {
-    grid-template-columns: minmax(0, 1fr) 200px;
+    grid-template-columns: minmax(0, 1fr) auto;
+    row-gap: var(--jobx-space-14px);
     padding: var(--jobx-space-24px);
+  }
+  /* The title takes the whole card; the dates and the button share the row below it. */
+  .board-shell.editorial-board.crafted-board.refined-board
+    .results
+    .job-card[data-featured='premium']
+    .job-info {
+    grid-column: 1 / -1;
+    grid-row: 1;
+  }
+  .board-shell.editorial-board.crafted-board.refined-board
+    .results
+    .job-card[data-featured='premium']
+    .job-conditions {
+    grid-column: 1;
+    grid-row: 2;
+    align-self: center;
+    align-items: flex-start;
+    text-align: left;
+  }
+  .board-shell.editorial-board.crafted-board.refined-board
+    .results
+    .job-card[data-featured='premium']
+    .job-side {
+    grid-column: 2;
+    grid-row: 2;
+    align-self: center;
   }
   .board-shell.editorial-board.crafted-board.refined-board
     .job-card[data-featured='premium']
@@ -338,6 +365,121 @@
   }
 }
 
+/* ---------- The logo frame ---------- */
+/* Most logos are wordmarks, unreadable in a square, so a promoted card that has one shows it
+   in a wider frame, larger for SUPER VIP. A card without a logo takes the same frame around
+   the stand-in mark, so every promoted card starts its text at one line. */
+.board-shell.refined-board
+  .job-card[data-featured]
+  .company-avatar:not(.company-none)
+  img {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+}
+@media (min-width: 1001px) {
+  .board-shell.editorial-board.crafted-board.refined-board
+    .results
+    .job-card[data-featured='premium']:has(.company-avatar.company-avatar)
+    .job-company
+    .company-avatar {
+    width: 116px;
+    height: 72px;
+    flex-basis: 116px;
+    border-radius: var(--jobx-radius-10px);
+  }
+  .board-shell.editorial-board.crafted-board.refined-board
+    .results
+    .job-card[data-featured='premium']:has(.company-avatar.company-avatar)
+    .job-info {
+    padding-left: 136px;
+  }
+  .board-shell.editorial-board.crafted-board.refined-board
+    .results
+    .job-card[data-featured='vip']:has(.company-avatar.company-avatar)
+    .job-company
+    .company-avatar {
+    width: 84px;
+    height: 52px;
+    flex-basis: 84px;
+    border-radius: var(--jobx-radius-8px);
+  }
+  .board-shell.editorial-board.crafted-board.refined-board
+    .results
+    .job-card[data-featured='vip']:has(.company-avatar.company-avatar)
+    .job-info {
+    padding-left: 100px;
+  }
+  .board-shell.editorial-board.crafted-board.refined-board
+    .results
+    .job-card[data-featured='vip'][data-long-pay]:has(.company-avatar.company-avatar)
+    .job-conditions {
+    padding-left: 100px;
+  }
+}
+@media (min-width: 761px) and (max-width: 1000px) {
+  .board-shell.editorial-board.crafted-board.refined-board
+    .results
+    .job-card[data-featured='premium']:has(.company-avatar.company-avatar)
+    .job-company
+    .company-avatar {
+    width: 92px;
+    height: 58px;
+    flex-basis: 92px;
+    border-radius: var(--jobx-radius-10px);
+  }
+  .board-shell.editorial-board.crafted-board.refined-board
+    .results
+    .job-card[data-featured='premium']:has(.company-avatar.company-avatar)
+    .job-info {
+    padding-left: 112px;
+  }
+  .board-shell.editorial-board.crafted-board.refined-board
+    .results
+    .job-card[data-featured='vip']:has(.company-avatar.company-avatar)
+    .job-company
+    .company-avatar {
+    width: 84px;
+    height: 52px;
+    flex-basis: 84px;
+    border-radius: var(--jobx-radius-8px);
+  }
+  .board-shell.editorial-board.crafted-board.refined-board
+    .results
+    .job-card[data-featured='vip']:has(.company-avatar.company-avatar)
+    .job-info {
+    padding-left: 100px;
+  }
+  .board-shell.editorial-board.crafted-board.refined-board
+    .results
+    .job-card[data-featured='vip']:has(.company-avatar.company-avatar)
+    .job-conditions {
+    padding-left: 100px;
+  }
+}
+@media (max-width: 760px) {
+  .board-shell.editorial-board.crafted-board.refined-board
+    .results
+    .job-card[data-featured='premium']:has(.company-avatar.company-avatar)
+    .job-company
+    .company-avatar {
+    width: 64px;
+    height: 40px;
+    flex-basis: 64px;
+    border-radius: var(--jobx-radius-8px);
+  }
+  .board-shell.editorial-board.crafted-board.refined-board
+    .results
+    .job-card[data-featured='vip']:has(.company-avatar.company-avatar)
+    .job-company
+    .company-avatar {
+    width: 52px;
+    height: 32px;
+    flex-basis: 52px;
+    border-radius: var(--jobx-radius-6px);
+  }
+}
+
 /* ---------- Dark theme ---------- */
 :root[data-theme='dark'] .featured-label {
   color: var(--jobx-color-8eabff-fixed);
@@ -402,4 +544,155 @@
   .company-none
   .company-fallback-initial {
   color: var(--ds-ink-2);
+}
+
+/* The same wide frame wherever a company is introduced: its own page, a vacancy page and the
+   companies list. The stand-in mark takes the same frame, so names line up with or without a logo.
+   `:not(#_)` lifts the rules over each page's older square sizes. */
+:root:not(#_) .board-shell
+  :is(.company-page-head, .identity-large, .companies-card)
+  .company-avatar.company-avatar {
+  width: var(--logo-w);
+  height: var(--logo-h);
+  flex: 0 0 var(--logo-w);
+  overflow: hidden;
+  border: 1px solid var(--ds-line);
+  border-radius: 10px;
+}
+:root:not(#_) .board-shell
+  :is(.company-page-head, .identity-large, .companies-card)
+  .company-avatar:not(.company-none) {
+  background: #fff;
+}
+:root:not(#_) .board-shell
+  :is(.company-page-head, .identity-large, .companies-card)
+  .company-avatar:not(.company-none)
+  img {
+  box-sizing: border-box;
+  width: 100%;
+  height: 100%;
+  padding: 6px;
+  object-fit: contain;
+}
+.company-page-head {
+  --logo-w: 148px;
+  --logo-h: 88px;
+}
+.identity-large {
+  --logo-w: 116px;
+  --logo-h: 72px;
+}
+.companies-card {
+  --logo-w: 100px;
+  --logo-h: 64px;
+}
+@media (max-width: 760px) {
+  .company-page-head {
+    --logo-w: 104px;
+    --logo-h: 66px;
+  }
+  .identity-large {
+    --logo-w: 96px;
+    --logo-h: 60px;
+  }
+  .companies-card {
+    --logo-w: 88px;
+    --logo-h: 56px;
+  }
+}
+
+/* The dates of a card are one short range, "24 დეკ – 17 იან", at one size everywhere. */
+.board-shell .job-card .job-dates {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0 var(--jobx-space-4px);
+  color: var(--jobx-text-secondary);
+  font-size: var(--jobx-font-size-12px);
+  line-height: 1.65;
+}
+:root:not(#_) .board-shell.refined-board .job-card .job-dates .job-when {
+  position: relative;
+  display: inline;
+  font-size: inherit;
+}
+
+/* VIP and ordinary cards are one design: the same frame for the logo, the same text line, the
+   same outline and the same distance between cards. A VIP pays for its place and its tag. */
+:root:not(#_) .board-shell.refined-board
+  .results
+  .job-card:not([data-featured='premium'])
+  .job-company
+  .company-avatar {
+  flex: 0 0 84px;
+  width: 84px;
+  height: 52px;
+  overflow: hidden;
+  border: 1px solid var(--ds-line);
+  border-radius: 8px;
+}
+:root:not(#_) .board-shell.refined-board
+  .results
+  .job-card:not([data-featured='premium'])
+  .company-avatar.company-none {
+  background: var(--ds-surface-muted);
+}
+:root:not(#_) .board-shell.refined-board
+  .results
+  .job-card:not([data-featured='premium'])
+  .company-avatar:not(.company-none)
+  img {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+}
+:root:not(#_) .board-shell.refined-board
+  .results
+  .job-card:not([data-featured='premium']):not(:hover, :focus-within) {
+  border-color: var(--ds-line);
+}
+@media (min-width: 761px) {
+  :root:not(#_) .board-shell.refined-board
+    .results
+    .job-card:not([data-featured='premium'])
+    .job-info {
+    padding-left: 100px;
+  }
+}
+@media (min-width: 761px) and (max-width: 1000px) {
+  :root:not(#_) .board-shell.refined-board
+    .results
+    .job-card:not([data-featured='premium'])
+    .job-conditions {
+    padding-left: 100px;
+  }
+}
+@media (min-width: 1001px) {
+  :root:not(#_) .board-shell.refined-board
+    .results
+    .job-card[data-long-pay]:not([data-featured='premium'])
+    .job-conditions {
+    padding-left: 100px;
+  }
+}
+@media (max-width: 760px) {
+  :root:not(#_) .board-shell.refined-board
+    .results
+    .job-card:not([data-featured='premium'])
+    .job-company
+    .company-avatar {
+    flex-basis: 52px;
+    width: 52px;
+    height: 32px;
+    border-radius: 6px;
+  }
+}
+
+/* One distance between all cards, also where the promoted ones end. */
+:root:not(#_) .board-shell.refined-board .job-list,
+:root:not(#_) .board-shell.refined-board .regular-vacancies {
+  gap: var(--jobx-space-12px);
+}
+:root:not(#_) .board-shell.refined-board .featured-vacancies {
+  margin-bottom: 0;
 }

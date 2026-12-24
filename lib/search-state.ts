@@ -9,7 +9,6 @@ import { categories, listingSourceNames } from './types';
    the "showing 1–N" line can never disagree. */
 export const listPageSize = 30;
 export const sortKeys: Record<string, string> = {
-  შესაბამისობა: 'relevance',
   უახლესი: 'new',
   'მაღალი ხელფასი': 'salary',
   'ვადა იწურება': 'deadline',
@@ -67,8 +66,9 @@ export function readSearch(params: URLSearchParams): SearchFilters {
       ? Number(params.get('postedWithin'))
       : 0) as SearchFilters['postedWithin'],
     /* Newest first, unless the reader asks otherwise. A job board's value is
-       what arrived today; relevance only ever applied to a typed search, and
-       even there the newest matching vacancy is usually the one wanted. */
+       what arrived today. Relevance is no longer offered: it did nothing without
+       a typed search, and a typed one already lists title matches first. An old
+       link that asks for it opens the newest list. */
     sort:
       Object.keys(sortKeys).find(
         (key) => sortKeys[key] === params.get('sort'),

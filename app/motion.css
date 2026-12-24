@@ -1,0 +1,293 @@
+/* Quiet motion for the public pages. Every effect answers something the reader did, runs once
+   for under a third of a second and moves only what the browser can draw without layout work,
+   apart from the disclosures. Without support, or with motion switched off, nothing moves. */
+
+@media (prefers-reduced-motion: no-preference) {
+  /* ---------- Page to page: the old page gives way to the new one ---------- */
+  ::view-transition-old(root) {
+    animation: 120ms var(--ds-ease-exit) both motion-fade-out;
+  }
+  ::view-transition-new(root) {
+    animation: 220ms var(--ds-ease) both motion-fade-in;
+  }
+  /* The same header on both pages: it stays put while the page changes under it. */
+  .public-header {
+    view-transition-name: site-header;
+  }
+  ::view-transition-group(site-header) {
+    z-index: 1;
+  }
+  ::view-transition-group(site-header),
+  ::view-transition-old(site-header),
+  ::view-transition-new(site-header) {
+    animation-duration: 0s;
+  }
+  ::view-transition-group(.page-in) {
+    animation: none;
+  }
+  ::view-transition-new(.page-in) {
+    animation: 260ms var(--ds-ease) both motion-page-in;
+  }
+
+  /* The picture of a card travels to its place on the page it opens. */
+  ::view-transition-group(.shared-image) {
+    z-index: 2;
+    animation-duration: 320ms;
+    animation-timing-function: var(--ds-ease);
+  }
+  ::view-transition-old(.shared-image),
+  ::view-transition-new(.shared-image) {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    animation-duration: 260ms;
+  }
+
+  /* ---------- Cards and sections rise as they scroll into view ---------- */
+  @supports (animation-timeline: view()) {
+    .blog-card,
+    .companies-card,
+    .cv-guide > *,
+    .business-main > section:not(:first-child) {
+      animation: motion-rise linear both;
+      animation-timeline: view();
+      animation-range: entry 0 entry 80px;
+    }
+  }
+
+  /* ---------- English chosen: no flash of the Georgian text ---------- */
+  html[data-language-ready] body {
+    animation: motion-fade-in 220ms ease-out;
+  }
+
+  /* ---------- Questions and "show more" lists unfold ---------- */
+  :is(
+      .search-directory-group,
+      .cv-guide-questions,
+      .business-faq,
+      .company-overview
+    )
+    details,
+  details:is(
+      .cv-storage,
+      .help-item,
+      .jx-footer-help,
+      .salary-method,
+      .salary-directory,
+      .recent-strip,
+      .post-plan-note
+    ) {
+    interpolate-size: allow-keywords;
+  }
+  :is(.search-directory-group, .cv-guide-questions, .business-faq, .company-overview)
+    details::details-content,
+  details:is(
+      .cv-storage,
+      .help-item,
+      .jx-footer-help,
+      .salary-method,
+      .salary-directory,
+      .recent-strip,
+      .post-plan-note
+    )::details-content {
+    block-size: 0;
+    overflow-y: clip;
+    opacity: 0;
+    transition:
+      block-size 260ms var(--ds-ease),
+      opacity 200ms ease-out,
+      content-visibility 260ms allow-discrete;
+  }
+  :is(.search-directory-group, .cv-guide-questions, .business-faq, .company-overview)
+    details[open]::details-content,
+  details[open]:is(
+      .cv-storage,
+      .help-item,
+      .jx-footer-help,
+      .salary-method,
+      .salary-directory,
+      .recent-strip,
+      .post-plan-note
+    )::details-content {
+    block-size: auto;
+    opacity: 1;
+  }
+
+  /* Safari, so every iPhone, cannot grow a box to its natural height: there the opened part
+     slides in from under its heading instead. */
+  @supports not (interpolate-size: allow-keywords) {
+    :is(.search-directory-group, .cv-guide-questions, .business-faq, .company-overview)
+      details[open]
+      > :not(summary),
+    details[open]:is(
+        .cv-storage,
+      .help-item,
+        .jx-footer-help,
+        .salary-method,
+        .salary-directory,
+        .recent-strip,
+        .post-plan-note
+      )
+      > :not(summary) {
+      animation: 240ms var(--ds-ease) both motion-unfold;
+    }
+  }
+
+  /* ---------- CV builder: the sample answers a new template or colour ---------- */
+  .cv-preview-paper .cv-page[data-template='classic'] {
+    animation: motion-sheet-classic 260ms var(--ds-ease);
+  }
+  .cv-preview-paper .cv-page[data-template='modern'] {
+    animation: motion-sheet-modern 260ms var(--ds-ease);
+  }
+  .cv-preview-paper .cv-page[data-template='compact'] {
+    animation: motion-sheet-compact 260ms var(--ds-ease);
+  }
+  .cv-preview-paper .cv-page[data-template='bold'] {
+    animation: motion-sheet-bold 260ms var(--ds-ease);
+  }
+  .cv-preview-paper .cv-page,
+  .cv-preview-paper .cv-page::before,
+  .cv-preview-paper .cv-page :is(header, h2, h3, p, span, a, svg) {
+    transition:
+      color 200ms ease-out,
+      background-color 200ms ease-out,
+      border-color 200ms ease-out;
+  }
+}
+
+/* ---------- Pointer only: a phone has no hover to answer ---------- */
+@media (hover: hover) and (pointer: fine) and (prefers-reduced-motion: no-preference) {
+  /* Every vacancy card answers the pointer in the same quiet way. */
+  :root:not(#_) .board-shell.refined-board .results .job-card:not([data-swiping]) {
+    transition:
+      transform var(--ds-duration) var(--ds-ease),
+      border-color var(--ds-duration-fast) ease-out,
+      box-shadow var(--ds-duration) var(--ds-ease);
+  }
+  :root:not(#_) .board-shell.refined-board .results .job-card:not([data-swiping]):hover {
+    transform: translateY(-2px);
+    border-color: var(--ds-accent);
+    box-shadow: 0 10px 20px -16px rgba(23, 36, 59, 0.45);
+  }
+
+  .blog-card {
+    transition:
+      transform var(--ds-duration) var(--ds-ease),
+      border-color var(--ds-duration-fast) ease-out,
+      box-shadow var(--ds-duration) var(--ds-ease);
+  }
+  .blog-card:hover {
+    transform: translateY(-2px);
+    border-color: var(--ds-accent-border);
+    box-shadow: 0 14px 28px -22px rgba(23, 36, 59, 0.5);
+  }
+  .blog-card-cover {
+    overflow: hidden;
+  }
+  .blog-card-cover .blog-cover-image {
+    transition: transform 320ms var(--ds-ease);
+  }
+  .blog-card:hover .blog-card-cover .blog-cover-image {
+    transform: scale(1.025);
+  }
+  .blog-read > svg {
+    transition: transform var(--ds-duration) var(--ds-ease);
+  }
+  .blog-card:hover .blog-read > svg {
+    transform: translate(2px, -2px);
+  }
+}
+
+/* ---------- Touch: the card under the finger gives a little ---------- */
+@media (hover: none) and (prefers-reduced-motion: no-preference) {
+  .board-shell .results .job-card:not([data-swiping]),
+  .blog-card,
+  .discovery-shortcut {
+    /* `scale`, not `transform`: the swipe on a vacancy card moves it with transform, and the
+       card still glides back when it is let go. */
+    transition-property: scale, transform, border-color, background-color;
+    transition-duration: 180ms;
+    transition-timing-function: var(--ds-ease);
+  }
+  .board-shell .results .job-card:not([data-swiping]):active,
+  .blog-card:active,
+  .discovery-shortcut:active {
+    scale: 0.985;
+    /* A finger that only scrolls past does not press the card. */
+    transition-delay: 60ms;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  ::view-transition-group(*),
+  ::view-transition-old(*),
+  ::view-transition-new(*) {
+    animation: none !important;
+  }
+}
+
+@keyframes motion-fade-out {
+  to {
+    opacity: 0;
+  }
+}
+@keyframes motion-fade-in {
+  from {
+    opacity: 0;
+  }
+}
+@keyframes motion-page-in {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+}
+/* `translate`, so a card can still lift under the pointer with `transform`. */
+@keyframes motion-rise {
+  from {
+    opacity: 0;
+    translate: 0 10px;
+  }
+}
+/* If the script never gets to it, the page shows itself all the same. */
+@keyframes motion-language-wait {
+  to {
+    opacity: 1;
+  }
+}
+html[data-language-pending] body {
+  opacity: 0;
+  animation: motion-language-wait 1ms 1500ms forwards;
+}
+@keyframes motion-unfold {
+  from {
+    opacity: 0;
+    transform: translateY(-6px);
+  }
+}
+/* Four names for one movement: a changed name is what starts it again. */
+@keyframes motion-sheet-classic {
+  from {
+    opacity: 0.4;
+    transform: translateY(6px);
+  }
+}
+@keyframes motion-sheet-modern {
+  from {
+    opacity: 0.4;
+    transform: translateY(6px);
+  }
+}
+@keyframes motion-sheet-compact {
+  from {
+    opacity: 0.4;
+    transform: translateY(6px);
+  }
+}
+@keyframes motion-sheet-bold {
+  from {
+    opacity: 0.4;
+    transform: translateY(6px);
+  }
+}

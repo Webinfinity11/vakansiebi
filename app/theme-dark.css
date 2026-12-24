@@ -635,9 +635,6 @@
   background: var(--jobx-color-f0f1f2-surface);
   color: #969ca6;
 }
-:root[data-theme='dark'] .board-shell .results-foot {
-  color: #969ca6;
-}
 :root[data-theme='dark'] .active-filters button {
   background: #292e38;
   border: 1px solid #333946;
@@ -1489,7 +1486,7 @@
   color: #c0cbdd;
 }
 :root[data-theme='dark'] .similar-salary {
-  color: var(--jobx-success-text);
+  color: var(--jobx-text-heading);
 }
 :root[data-theme='dark'] .similar-card p {
   color: var(--jobx-color-66768d-text);
@@ -1531,7 +1528,7 @@
   background: transparent;
 }
 :root[data-theme='dark'] .vacancy-page .detail-facts .salary-fact dd {
-  color: var(--jobx-success-text-alt);
+  color: var(--jobx-text-heading);
 }
 :root[data-theme='dark'] .vacancy-page .detail-facts .schedule-fact dd {
   color: var(--jobx-color-223554-text);
@@ -1903,9 +1900,6 @@
   background: var(--jobx-accent);
   border-color: var(--jobx-accent);
 }
-:root[data-theme='dark'] .board-shell.company-page {
-  background: var(--jobx-page-warm);
-}
 :root[data-theme='dark'] .company-page .company-page-head {
   border: 1px solid var(--jobx-color-d6e4fa-surface);
   background: var(--jobx-color-edf4ff-surface);
@@ -1957,8 +1951,8 @@
 :root[data-theme='dark'] .search-directory .search-directory-browse > h2 {
   color: var(--jobx-color-26334d-text);
 }
-:root[data-theme='dark'] .search-directory-group h3 {
-  color: var(--jobx-color-6a7588-text);
+:root[data-theme='dark'] .search-directory-group:first-child {
+  border-top: 0;
 }
 :root[data-theme='dark'] .search-directory-group a {
   color: var(--jobx-color-26334d-text);
@@ -2456,9 +2450,6 @@
 }
 :root[data-theme='dark'] .unavailable-saved li {
   border-top: 1px solid var(--jobx-color-dce2ec-surface);
-}
-:root[data-theme='dark'] .refined-board .hero-brand-trail {
-  background: linear-gradient(to bottom, #5da1f466, #1c2c4522 75%, transparent);
 }
 :root[data-theme='dark'] .salary-filter {
   border: 0;

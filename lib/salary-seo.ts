@@ -70,16 +70,12 @@ export function salaryDescription(role: SalaryRole) {
   return (text + tail).length <= 160 ? text + tail : text;
 }
 
-/* A category is not a profession: "კატეგორიაში „ფინანსები“", never "ამ პროფესიისთვის". */
-export function salaryIntro(role: SalaryRole, updated = salaryUpdated()) {
-  const count = groupDigits(role.total);
-  const where =
-    role.kind === 'legacy'
-      ? `${role.genitive} ${count} აქტიური ვაკანსიაა.`
-      : role.kind === 'category'
-        ? `კატეგორიაში „${role.label}“ ${count} აქტიური განცხადებაა.`
-        : `მიმართულებაში „${role.label}“ ${count} აქტიური განცხადებაა.`;
-  return `${where} ქვემოთ მოცემულია მხოლოდ განცხადებებში მითითებული საწყისი თანხები. მონაცემები განახლდა: ${updated}.`;
+/** When the figures were read, for the line under them. */
+export function salaryUpdatedCopy(now = new Date()) {
+  return {
+    ka: `მონაცემები განახლდა: ${salaryUpdated(now)}.`,
+    en: `Updated ${now.toLocaleDateString('en-GB', { timeZone: 'Asia/Tbilisi', day: 'numeric', month: 'long', year: 'numeric' })}.`,
+  };
 }
 
 /** The index: how much is behind it, in one sentence a result can show. */

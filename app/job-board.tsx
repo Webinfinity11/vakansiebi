@@ -167,6 +167,7 @@ function DeckInvite({ href, onClose }: { href: string; onClose: () => void }) {
 const JobCard = memo(function JobCard({
   job: j,
   index,
+  arrives,
   demo,
   saved,
   seen,
@@ -176,6 +177,7 @@ const JobCard = memo(function JobCard({
 }: {
   job: Job;
   index: number;
+  arrives: boolean;
   demo: boolean;
   saved: boolean;
   seen: boolean;
@@ -184,6 +186,8 @@ const JobCard = memo(function JobCard({
   onOpen: (job: Job) => void;
 }) {
   const { ui, locale } = useUi();
+  // Fixed when the card appears: the list the page came with stands still, later cards arrive.
+  const [arriving] = useState(arrives);
   const swipe = useSwipe({
     onRight: () => onToggleSave(j.id),
   });
@@ -213,6 +217,7 @@ const JobCard = memo(function JobCard({
       <article
         className={`job-card swipe-card${j.placement ? ` placement-${j.placement.tier}` : ""}`}
         data-featured={featured}
+        data-arriving={arriving || undefined}
         data-long-pay={salary.length > 80 || undefined}
         data-has-pay={Boolean(salary) || undefined}
         style={style}
@@ -229,7 +234,9 @@ const JobCard = memo(function JobCard({
             <Link
               className="job-title"
               lang={/[ა-ჰ]/.test(j.title) ? "ka" : undefined}
-              title={j.title}
+              // The full name only when the card shortens it: otherwise the tooltip repeated the
+              // title and covered the company beneath it.
+              title={cardTitle === j.title ? undefined : j.title}
               data-vacancy-id={j.id}
               href={openHref}
               prefetch={false}
@@ -310,22 +317,40 @@ const JobCard = memo(function JobCard({
               {salary}
             </span>
           )}
-          {j.datePosted && (
-            <time className="job-when" dateTime={j.datePosted}>
-              {/* On a phone "ახალი" sits here instead of on a line of its own. */}
-              {isNew(j) && <b className="job-when-new">{ui("ახალი")} · </b>}
-              {ui("გამოქვეყნდა: ")}
-              {formatDate(j.datePosted, locale)}
-            </time>
-          )}
-          {j.deadline && (
-            <time
-              className={`job-when${urgent ? " is-urgent" : ""}`}
-              dateTime={j.deadline}
-            >
-              {ui("ბოლო ვადა: ")}
-              {formatDate(j.deadline, locale)}
-            </time>
+          {/* Both dates read as one range. A date standing alone keeps its label, since nothing
+              else would say which of the two it is; screen readers always hear the labels. */}
+          {(j.datePosted || j.deadline) && (
+            <span className="job-dates">
+              {j.datePosted && (
+                <time
+                  className="job-when"
+                  dateTime={j.datePosted}
+                  title={ui("გამოქვეყნდა: ") + formatDate(j.datePosted, locale)}
+                >
+                  {/* On a phone "ახალი" sits here instead of on a line of its own. */}
+                  {isNew(j) && (
+                    <b className="job-when-new">{ui("ახალი")} · </b>
+                  )}
+                  <span className={j.deadline ? "sr-only" : undefined}>
+                    {ui("გამოქვეყნდა: ")}
+                  </span>
+                  {formatDate(j.datePosted, locale)}
+                </time>
+              )}
+              {j.datePosted && j.deadline && <span aria-hidden="true">–</span>}
+              {j.deadline && (
+                <time
+                  className={`job-when${urgent ? " is-urgent" : ""}`}
+                  dateTime={j.deadline}
+                  title={ui("ბოლო ვადა: ") + formatDate(j.deadline, locale)}
+                >
+                  <span className={j.datePosted ? "sr-only" : undefined}>
+                    {ui("ბოლო ვადა: ")}
+                  </span>
+                  {formatDate(j.deadline, locale)}
+                </time>
+              )}
+            </span>
           )}
         </div>
         <div className="job-side">
@@ -432,6 +457,8 @@ export default function JobBoard({
   );
   const [restoreReady, setRestoreReady] = useState(false);
   const [restoredSnapshot, setRestoredSnapshot] = useState(false);
+  // The vacancies in the page's own HTML stand still; only later ones arrive with a movement.
+  const [firstIds] = useState(() => new Set(seed?.jobs.map(({ id }) => id)));
   const visibleJobs = jobs;
   /* One invitation into the quick-choice deck, after the fourth vacancy,
      until the reader closes it. */
@@ -1284,6 +1311,7 @@ export default function JobBoard({
       prefix={prefix}
       facets={prefix === "desktop" && !resultsPending ? searchMeta : null}
       orderingFacets={searchMeta}
+      hasShortcuts={prefix === "desktop"}
       showSubcategories={
         !resultsPending ||
         loadedResult.search.category === currentSearch.category
@@ -1345,7 +1373,6 @@ export default function JobBoard({
               preload
             />
           </div>
-          <div className="hero-brand-trail" aria-hidden="true" />
           <div className="hero-inner">
             <div className="hero-copy">
               {/* The pending shell and the streamed board are both in the
@@ -1690,7 +1717,6 @@ export default function JobBoard({
                       value={sort}
                       onChange={(v) => setSort(v || "უახლესი")}
                       options={[
-                        "შესაბამისობა",
                         "უახლესი",
                         "მაღალი ხელფასი",
                         "ვადა იწურება",
@@ -1910,6 +1936,7 @@ export default function JobBoard({
                           <JobCard
                             key={`${loadedResult.key}:${loadedResult.page}:${j.id}`}
                             index={index}
+                            arrives={!firstIds.has(j.id)}
                             job={j}
                             demo={demo}
                             saved={savedSet.has(j.id)}
@@ -2076,50 +2103,6 @@ export default function JobBoard({
                   )}
                 </div>
               )}
-              {!pendingInitial &&
-                !savedOnly &&
-                !demo &&
-                !error &&
-                !resultsPending &&
-                pages > 1 && (
-                  <nav className="pagination" aria-label={ui("გვერდები")}>
-                    {paginationPages(page, pages).map((item, index) =>
-                      item === "gap" ? (
-                        <span key={`gap-${index}`} aria-hidden="true">
-                          …
-                        </span>
-                      ) : item === page ? (
-                        <span
-                          key={item}
-                          className="secondary-button"
-                          aria-current="page"
-                        >
-                          {item}
-                        </span>
-                      ) : (
-                        <a
-                          key={item}
-                          className="secondary-button"
-                          href={searchReturnPath(
-                            currentSearch,
-                            item,
-                            savedOnly,
-                            demo,
-                          )}
-                          rel={
-                            item === page - 1
-                              ? "prev"
-                              : item === page + 1
-                                ? "next"
-                                : undefined
-                          }
-                        >
-                          {item}
-                        </a>
-                      ),
-                    )}
-                  </nav>
-                )}
               {!error && !resultsPending && total > 0 && (
                 <div className="results-progress">
                   <output>
@@ -2132,6 +2115,8 @@ export default function JobBoard({
                     / {total}
                     {ui(" ვაკანსია")}
                   </output>
+                  {(page > 1 || (!pendingInitial && !savedOnly && !demo && pages > 1)) && (
+                    <nav className="pagination" aria-label={ui("გვერდები")}>
                   {page > 1 && (
                     <a
                       href={searchReturnPath(
@@ -2158,16 +2143,42 @@ export default function JobBoard({
                       {ui("წინა გვერდი")}
                     </a>
                   )}
-                  {page > 2 && (
-                    <button
-                      className="secondary-button"
-                      onClick={() => {
-                        act("page_first");
-                        paginate(1);
-                      }}
-                    >
-                      {ui("სიის დასაწყისში დაბრუნება")}
-                    </button>
+                    {!pendingInitial && !savedOnly && !demo && paginationPages(loadedThrough, pages).map((item, index) =>
+                      item === "gap" ? (
+                        <span key={`gap-${index}`} aria-hidden="true">
+                          …
+                        </span>
+                      ) : item === loadedThrough ? (
+                        <span
+                          key={item}
+                          className="secondary-button"
+                          aria-current="page"
+                        >
+                          {item}
+                        </span>
+                      ) : (
+                        <a
+                          key={item}
+                          className="secondary-button"
+                          href={searchReturnPath(
+                            currentSearch,
+                            item,
+                            savedOnly,
+                            demo,
+                          )}
+                          rel={
+                            item === loadedThrough - 1
+                              ? "prev"
+                              : item === loadedThrough + 1
+                                ? "next"
+                                : undefined
+                          }
+                        >
+                          {item}
+                        </a>
+                      ),
+                    )}
+                    </nav>
                   )}
                 </div>
               )}
