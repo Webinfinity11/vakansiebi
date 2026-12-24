@@ -1268,6 +1268,7 @@
 }
 
 @media print {
+  .cv-shell > .cv-guide,
   .cv-shell > .site-footer,
   .cv-shell > .search-directory {
     display: none !important;
@@ -1276,5 +1277,175 @@
 @media (max-width: 760px) {
   .cv-toolbar + #cv-print-hint {
     text-align: start;
+  }
+}
+
+/* The builder is followed by the guide, so its bottom padding is one card gap. */
+.cv-shell:has(.cv-guide) .cv-main {
+  padding-bottom: var(--jobx-space-40px);
+}
+/* The text under the builder, in the builder's own cards: three steps across, then what a
+   CV holds beside the common questions. */
+.cv-guide {
+  display: grid;
+  gap: var(--ds-space-5);
+  max-width: 1280px;
+  margin: 0 auto;
+  padding: 0 var(--jobx-space-28px) var(--jobx-space-64px);
+  color: var(--ds-ink-2);
+  font-size: var(--ds-text-md);
+  line-height: 1.7;
+}
+.cv-guide :is(h2, h3, p, ol, dl, dd) {
+  margin: 0;
+}
+.cv-guide-card {
+  min-width: 0;
+  padding: var(--ds-space-5);
+  border: 1px solid var(--ds-line);
+  border-radius: var(--ds-radius-lg);
+  background: var(--ds-surface);
+}
+.cv-guide h2 {
+  color: var(--ds-ink);
+  font-size: var(--jobx-font-size-20px);
+  font-weight: 700;
+  letter-spacing: normal;
+  line-height: 1.4;
+}
+.cv-guide :is(h3, dt) {
+  color: var(--ds-ink);
+  font-size: var(--ds-text-section);
+  font-weight: 600;
+  line-height: 1.5;
+}
+.cv-guide .cv-guide-steps {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  margin-top: var(--ds-space-5);
+  padding: 0;
+  list-style: none;
+}
+.cv-guide-steps li {
+  display: grid;
+  grid-template-columns: 24px minmax(0, 1fr);
+  align-content: start;
+  gap: var(--ds-space-1) var(--ds-space-4);
+  padding-inline: var(--ds-space-5);
+  border-left: 1px solid var(--ds-line);
+}
+.cv-guide-steps li:first-child {
+  padding-left: 0;
+  border-left: 0;
+}
+.cv-guide-steps li:last-child {
+  padding-right: 0;
+}
+.cv-guide-number {
+  grid-row: span 2;
+  color: var(--ds-accent);
+  font-size: var(--jobx-font-size-40px);
+  font-weight: 700;
+  line-height: 1;
+}
+.cv-guide-columns {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--ds-space-5);
+}
+.cv-guide :is(dl, .cv-guide-questions) {
+  margin-top: var(--ds-space-3);
+}
+.cv-guide dl > div {
+  display: grid;
+  grid-template-columns: minmax(0, 2fr) minmax(0, 3fr);
+  gap: var(--ds-space-1) var(--ds-space-4);
+  padding: var(--ds-space-3) 0;
+  border-top: 1px solid var(--ds-line);
+}
+.cv-guide dl > div:first-child,
+.cv-guide details:first-child {
+  border-top: 0;
+}
+.cv-guide dl > div:last-child {
+  padding-bottom: 0;
+}
+.cv-guide details {
+  border-top: 1px solid var(--ds-line);
+}
+.cv-guide summary {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--ds-space-4);
+  padding: var(--jobx-space-14px) 0;
+  cursor: pointer;
+  list-style: none;
+}
+.cv-guide summary::-webkit-details-marker {
+  display: none;
+}
+.cv-guide summary > svg {
+  flex: none;
+  color: var(--ds-ink-3);
+  transition: transform 160ms ease;
+}
+.cv-guide details[open] summary > svg {
+  transform: rotate(180deg);
+}
+.cv-guide summary:focus-visible {
+  border-radius: var(--ds-radius-sm);
+  outline: 2px solid var(--ds-accent);
+  outline-offset: 2px;
+}
+.cv-guide details p {
+  padding-bottom: var(--ds-space-4);
+}
+.cv-guide .cv-guide-more {
+  padding-top: var(--ds-space-4);
+  border-top: 1px solid var(--ds-line);
+}
+.cv-guide a {
+  color: var(--ds-accent);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+@media (max-width: 900px) {
+  .cv-guide-columns,
+  .cv-guide .cv-guide-steps {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .cv-guide-steps li,
+  .cv-guide-steps li:last-child {
+    padding: var(--ds-space-4) 0;
+    border-top: 1px solid var(--ds-line);
+    border-left: 0;
+  }
+  .cv-guide-steps li:first-child {
+    padding-top: 0;
+    border-top: 0;
+  }
+  .cv-guide-steps li:last-child {
+    padding-bottom: 0;
+  }
+}
+@media (max-width: 760px) {
+  .cv-guide {
+    gap: var(--ds-space-3);
+    padding: 0 var(--jobx-space-14px) var(--jobx-space-40px);
+  }
+  .cv-guide-columns {
+    gap: var(--ds-space-3);
+  }
+  .cv-guide-card {
+    padding: var(--ds-space-4);
+  }
+  .cv-guide dl > div {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .cv-guide summary > svg {
+    transition: none;
   }
 }

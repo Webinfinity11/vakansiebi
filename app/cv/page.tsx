@@ -4,6 +4,7 @@ import { shareImage } from '../../lib/seo';
 import { siteName } from '@/lib/site-brand';
 import { PublicHeader } from '../public-header';
 import { CvBuilder } from './cv-builder';
+import { CvGuide } from './cv-guide';
 import '../cv.css';
 
 /* Searchers write the word as they say it: "სივის შექმნა", "სივის გაკეთება
@@ -39,6 +40,7 @@ export default function CvPage() {
     <div className="board-shell cv-shell">
       <PublicHeader />
       <CvBuilder />
+      <CvGuide />
       <ServerSiteFooter />
     </div>
   );
