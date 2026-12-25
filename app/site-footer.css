@@ -242,3 +242,40 @@
 .jx-footer-directory > .search-directory-groups {
   padding-block: 12px 8px;
 }
+
+/* On a phone the footer is two even columns: the reader's links on the left, the employers' and
+   the site's own under each other on the right. The logo and the networks share one line. */
+@media (max-width: 760px) {
+  .site-footer.jx-footer > .jx-footer-top {
+    gap: 20px;
+  }
+  .site-footer.jx-footer .jx-footer-brand {
+    grid-template-columns: auto auto;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+  }
+  .jx-footer-brand > p {
+    display: none;
+  }
+  .site-footer.jx-footer .jx-footer-columns {
+    grid-template-rows: auto 1fr;
+    gap: 16px;
+  }
+  .jx-footer-columns > div:first-child {
+    grid-row: 1 / span 2;
+  }
+  .jx-footer-columns ul {
+    gap: 0;
+  }
+  .jx-footer-title {
+    margin-bottom: 4px !important;
+  }
+  .site-footer.jx-footer > .jx-footer-help {
+    margin-top: 12px;
+  }
+  .site-footer.jx-footer > .jx-footer-bottom {
+    margin-top: 12px;
+    padding-top: 16px;
+  }
+}

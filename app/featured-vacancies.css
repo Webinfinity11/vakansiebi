@@ -838,3 +838,27 @@
     background: none !important;
   }
 }
+/* Without a VIP tag the company has its line to itself, or a short detail would slip in beside
+   it; and a detail is as wide as its words, never cut while there is room. */
+@media (max-width: 760px) {
+  :root:not(#_) .board-shell.refined-board
+    .results
+    .job-card:not([data-featured='premium'], :has(.placement-badge))
+    .job-company {
+    flex-basis: 100%;
+  }
+  :root:not(#_) .board-shell.refined-board
+    .results
+    .job-card:not([data-featured='premium'])
+    .job-meta
+    > span {
+    max-width: 100%;
+  }
+  :root:not(#_) .board-shell.refined-board
+    .results
+    .job-card:not([data-featured='premium'])
+    .job-meta
+    :is(.meta-text, .location-text) {
+    max-width: none;
+  }
+}

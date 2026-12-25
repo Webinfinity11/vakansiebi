@@ -150,7 +150,7 @@ export function SiteFooter({
                   ['/help', 'დახმარება', 'Help'],
                   ['/contact', 'კონტაქტი', 'Contact'],
                   ['/terms', 'წესები და პირობები', 'Terms of use'],
-                  ['/privacy', 'კონფიდენციალურობის პოლიტიკა', 'Privacy policy'],
+                  ['/privacy', 'კონფიდენციალურობა', 'Privacy'],
                 ].map(([href, ka, en]) => (
                   <li key={href}>
                     <Link href={href} prefetch={false}>

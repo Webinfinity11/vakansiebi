@@ -1,7 +1,7 @@
 export const installDismissKey = 'jobx-install-dismissed-at';
 export const installSeenKey = 'jobx-install-seen';
 export const installAcceptedKey = 'jobx-install-accepted';
-export const installQuietDays = 7;
+export const installQuietDays = 30;
 export const installDelayMs = 30_000;
 export type InstallPlatform = 'ios' | 'android' | 'desktop';
 

@@ -48,9 +48,10 @@ type InstallEvent = Event & {
 };
 const InstallContext = createContext<{
   available: boolean;
+  direct: boolean;
   busy: boolean;
   install: () => void;
-}>({ available: false, busy: false, install: () => {} });
+}>({ available: false, direct: false, busy: false, install: () => {} });
 
 export function InstallAppProvider({ children }: { children: ReactNode }) {
   const { locale } = useUi();
@@ -232,6 +233,9 @@ export function InstallAppProvider({ children }: { children: ReactNode }) {
     !installed &&
     (available || chromium || platform !== 'desktop');
 
+  // The browser can install by itself; an iPhone or an app's own browser only shows the steps.
+  const direct = !embedded && (available || chromium);
+
   const visible =
     canInstall &&
     !instructions &&
@@ -239,63 +243,46 @@ export function InstallAppProvider({ children }: { children: ReactNode }) {
     (eligibleVisit || platform !== 'desktop') &&
     !dismissed &&
     !!pathname &&
-    installPage(pathname);
+    installPage(pathname) &&
+    // On a phone a vacancy keeps its apply button at the bottom, where this would cover it.
+    (platform === 'desktop' || !pathname.startsWith('/vacancies/'));
   return (
-    <InstallContext.Provider value={{ available: canInstall, busy, install }}>
+    <InstallContext.Provider value={{ available: canInstall, direct, busy, install }}>
       {children}
       {visible && (
         <aside className="install-app" aria-labelledby="install-app-title">
+          <img
+            src="/icons/icon-192.png"
+            alt=""
+            width={36}
+            height={36}
+            className="install-app-mark"
+          />
+          <div className="install-app-text">
+            <h2 id="install-app-title">
+              {locale === 'en' ? 'JOBX app' : 'JOBX აპი'}
+            </h2>
+            <p>{locale === 'en' ? 'Jobs in one tap' : 'ვაკანსიები ერთი შეხებით'}</p>
+          </div>
+          <button
+            type="button"
+            className="ds-btn ds-btn--primary install-app-action"
+            disabled={busy}
+            onClick={install}
+          >
+            <InstallLabel busy={busy} direct={direct} />
+          </button>
           <button
             type="button"
             className="install-app-close ds-btn ds-btn--ghost ds-btn--icon"
             aria-label={
               locale === 'en'
                 ? 'Dismiss installation suggestion'
-                : 'დაყენების შეთავაზების დახურვა'
+                : 'შეთავაზების დახურვა'
             }
             onClick={dismiss}
           >
             <X size={18} aria-hidden="true" />
-          </button>
-          <Download size={24} aria-hidden="true" />
-          <h2 id="install-app-title">
-            {platform === 'desktop'
-              ? locale === 'en'
-                ? 'JOBX on your desktop'
-                : 'JOBX სამუშაო მაგიდაზე'
-              : locale === 'en'
-                ? 'JOBX on your home screen'
-                : 'JOBX მთავარ ეკრანზე'}
-          </h2>
-          <p>
-            {platform !== 'desktop'
-              ? locale === 'en'
-                ? 'Add JOBX to your home screen and open jobs with one tap.'
-                : 'დაამატე JOBX მთავარ ეკრანზე და ვაკანსიები ერთი შეხებით გახსენი.'
-              : locale === 'en'
-                ? 'Open jobs in their own window, straight from your desktop.'
-                : 'გახსენი ვაკანსიები ცალკე ფანჯარაში, პირდაპირ სამუშაო მაგიდიდან.'}
-          </p>
-          <button
-            type="button"
-            className="ds-btn ds-btn--primary"
-            disabled={busy}
-            onClick={install}
-          >
-            {busy
-              ? locale === 'en'
-                ? 'Preparing…'
-                : 'მზადდება…'
-              : locale === 'en'
-                ? 'Install JOBX'
-                : 'დააყენე JOBX'}
-          </button>
-          <button
-            type="button"
-            className="ds-btn ds-btn--ghost"
-            onClick={dismiss}
-          >
-            {locale === 'en' ? 'Not now' : 'ახლა არა'}
           </button>
         </aside>
       )}
@@ -384,7 +371,7 @@ export function InstallAppProvider({ children }: { children: ReactNode }) {
               onClick={install}
               disabled={busy}
             >
-              {locale === 'en' ? 'Install JOBX' : 'დააყენე JOBX'}
+              {locale === 'en' ? 'Download' : 'გადმოწერე'}
             </button>
           ) : (
             <>
@@ -496,20 +483,34 @@ export function InstallAppProvider({ children }: { children: ReactNode }) {
   );
 }
 
+/** "Download" only where the browser really installs; elsewhere the button opens the steps. */
+function InstallLabel({
+  busy,
+  direct,
+  full = false,
+}: {
+  busy: boolean;
+  direct: boolean;
+  /** In a list of links the action also names what it is about. */
+  full?: boolean;
+}) {
+  const { locale } = useUi();
+  if (busy) return locale === 'en' ? 'Preparing…' : 'მზადდება…';
+  if (full && direct)
+    return locale === 'en' ? 'Download the app' : 'აპის გადმოწერა';
+  if (full) return locale === 'en' ? 'Add the app' : 'აპის დამატება';
+  if (direct) return locale === 'en' ? 'Download' : 'გადმოწერე';
+  return locale === 'en' ? 'Add' : 'დაამატე';
+}
+
 export function InstallAppAction() {
-  const { available, busy, install } = useContext(InstallContext);
+  const { available, direct, busy, install } = useContext(InstallContext);
   const { locale } = useUi();
   if (!available) return null;
   return (
     <button type="button" onClick={install} disabled={busy} aria-busy={busy}>
       <Download size={16} aria-hidden="true" />
-      {busy
-        ? locale === 'en'
-          ? 'Preparing…'
-          : 'მზადდება…'
-        : locale === 'en'
-          ? 'Install JOBX'
-          : 'დააყენე JOBX'}
+      <InstallLabel busy={busy} direct={direct} full />
     </button>
   );
 }

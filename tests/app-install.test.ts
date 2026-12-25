@@ -37,12 +37,12 @@ void test('installation guidance recognizes iPhones, desktop-mode iPads and Andr
   );
 });
 
-void test('installation declines stay quiet for exactly seven days and malformed storage does not break the visit', () => {
+void test('installation declines stay quiet for exactly thirty days and malformed storage does not break the visit', () => {
   const now = Date.parse('2026-10-25T12:00:00Z');
-  const week = 7 * 86_400_000;
+  const quiet = 30 * 86_400_000;
   assert.equal(installDismissed(String(now), now), true);
-  assert.equal(installDismissed(String(now - week + 1), now), true);
-  assert.equal(installDismissed(String(now - week), now), false);
+  assert.equal(installDismissed(String(now - quiet + 1), now), true);
+  assert.equal(installDismissed(String(now - quiet), now), false);
   for (const value of [null, '', 'NaN', '0'])
     assert.equal(installDismissed(value, now), false);
 });
