@@ -100,3 +100,30 @@ void test('a source whose automatic collecting was paused by hand is not reporte
     'stopped',
   );
 });
+
+void test('a source that answers but brings almost nothing is named, except after a weekend', () => {
+  // A Wednesday noon in Tbilisi and the Monday morning after a weekend.
+  const midweek = Date.parse('2026-12-23T08:00:00Z');
+  const monday = Date.parse('2026-12-21T04:00:00Z');
+  const at = (when: number, over: Partial<Source>) =>
+    attentionList(
+      [
+        source({
+          name: 'jobs.ge',
+          last_success_at: new Date(when - 3600000).toISOString(),
+          ...over,
+        }),
+      ],
+      when,
+    );
+  const [slow] = at(midweek, { imported_24h: 2, imported_7d: 182 });
+  assert.equal(slow.severity, 'slow');
+  assert.match(slow.detail, /2 ახალი/);
+  assert.match(slow.detail, /დაახლოებით 30/);
+  assert.equal(at(monday, { imported_24h: 2, imported_7d: 182 }).length, 0);
+  // An ordinary day, and a source too small to tell a drop from a quiet day.
+  assert.equal(at(midweek, { imported_24h: 20, imported_7d: 182 }).length, 0);
+  assert.equal(at(midweek, { imported_24h: 0, imported_7d: 12 }).length, 0);
+  // Without the counts nothing is concluded.
+  assert.equal(at(midweek, {}).length, 0);
+});

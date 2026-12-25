@@ -555,6 +555,11 @@
   .home-subs .admin-quick-moderation {
     padding: 0 var(--ds-space-4) var(--ds-space-3) 64px;
   }
+  /* A phone shows what waits for a decision; the rest is one press away under "ყველას ნახვა".
+     With nothing waiting the latest ones stay, so the card is never empty. */
+  .home-subs ul:has(> li[data-waits]) > li:not([data-waits]) {
+    display: none;
+  }
   /* The heading and its count stack on the left; the button stays beside them, not under. */
   .home-subs > header {
     display: grid;

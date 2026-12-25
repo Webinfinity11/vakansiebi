@@ -12,6 +12,7 @@ import {
   ArrowDownRight,
   ArrowUpRight,
   Ban,
+  TrendingDown,
   Check,
   ChevronRight,
   CircleAlert,
@@ -176,6 +177,23 @@ export function attentionItems({
           });
         },
       },
+    });
+  /* Several quiet sources are one thing to look at, not a row each. */
+  const slow = found.filter((a) => a.severity === 'slow');
+  if (slow.length)
+    items.push({
+      id: 'slow',
+      tone: 'warn',
+      icon: TrendingDown,
+      title:
+        slow.length === 1
+          ? slow[0].title
+          : `${slow.length} წყაროდან ვაკანსიები შემცირდა`,
+      detail:
+        slow.length === 1
+          ? slow[0].detail
+          : `${slow.map(name).join(', ')}: ბოლო 24 საათში ჩვეულებრივზე ბევრად ნაკლები შემოვიდა.`,
+      action: { label: 'წყაროების ნახვა', run: () => go('sources') },
     });
   if (reports)
     items.push({

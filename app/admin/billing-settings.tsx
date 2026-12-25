@@ -1,5 +1,5 @@
 'use client';
-import { adminUntil } from '@/lib/admin-format';
+import { adminDate, adminUntil } from '@/lib/admin-format';
 import { adminFetch } from '@/lib/admin-request';
 import { useUnsaved } from './unsaved';
 import { useUrlPage, useUrlState } from './url-state';
@@ -323,7 +323,13 @@ export function BillingSettings({
                         className="records-cell records-num"
                         data-soon={left <= 3 || undefined}
                       >
-                        დარჩა {left} დღე · {adminUntil(p.expires_at)}
+                        <span className="records-long">
+                          დარჩა {left} დღე · {adminUntil(p.expires_at)}
+                        </span>
+                        {/* A phone has no room for the sentence; the same two facts, short. */}
+                        <span className="records-short" aria-hidden="true">
+                          {left} დღე · {adminDate(p.expires_at)}
+                        </span>
                       </span>
                       <span className="records-actions">
                         <button

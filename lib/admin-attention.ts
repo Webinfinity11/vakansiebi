@@ -8,7 +8,7 @@ import type { Source } from './types';
    those tables. */
 export type Attention = {
   id: string;
-  severity: 'stopped' | 'stuck' | 'tired' | 'note';
+  severity: 'stopped' | 'stuck' | 'tired' | 'slow' | 'note';
   title: string;
   detail: string;
   advice: string;
@@ -29,6 +29,11 @@ export const locallyCollected = ['vacancy.hr.gov.ge', 'worknet.moh.gov.ge'];
 const hours = (ms: number) => ms / 3600000;
 const since = (value: string | null, now: number) =>
   value ? hours(now - Date.parse(value)) : Infinity;
+/** The last 24 hours fall mostly on Saturday or Sunday, by the Tbilisi calendar (UTC+4). */
+function weekendBehind(now: number) {
+  const day = new Date(now + 4 * 3600000).getUTCDay();
+  return day === 0 || day === 1;
+}
 export function whenText(h: number) {
   if (!Number.isFinite(h)) return 'არასდროს';
   if (h < 1) return `${Math.max(1, Math.round(h * 60))} წუთის წინ`;
@@ -118,6 +123,24 @@ export function attentionList(
       });
       continue;
     }
+    /* Collected on time, yet almost nothing came: the source answers, but its listing page
+       has likely changed and our reader finds no vacancies on it. Measured against the six
+       days before, and only for a source that usually brings enough to tell a drop from a
+       quiet day. Boards publish little at a weekend, so a day made of one is not judged. */
+    const day = source.imported_24h;
+    const week = source.imported_7d;
+    if (day !== undefined && week !== undefined && !weekendBehind(now)) {
+      const usual = (week - day) / 6;
+      if (usual >= 5 && day <= usual * 0.2)
+        found.push({
+          id: `${source.id}:slow`,
+          severity: 'slow',
+          title: `${source.name} — ვაკანსიები შემცირდა`,
+          detail: `ბოლო 24 საათში ${day} ახალი შემოვიდა; ჩვეულებრივ დღეში დაახლოებით ${Math.round(usual)} შემოდის.`,
+          advice:
+            'წყარო პასუხობს, მაგრამ ვაკანსიებს თითქმის ვერ ვპოულობთ. გახსენი წყაროს საიტი: თუ იქ ახალი ვაკანსიები დევს, გვერდის აგებულება შეიცვალა და სკრაპერი გასასწორებელია.',
+        });
+    }
     if ((source.quality_held ?? 0) > 0)
       found.push({
         id: `${source.id}:quality`,
@@ -142,6 +165,6 @@ export function attentionList(
           'თუ ვაკანსიები ნელა ჩნდება, გაზარდე პარტიის ზომა ან შეამცირე ინტერვალი.',
       });
   }
-  const order = { stopped: 0, stuck: 1, tired: 2, note: 3 };
+  const order = { stopped: 0, stuck: 1, tired: 2, slow: 3, note: 4 };
   return found.sort((a, b) => order[a.severity] - order[b.severity]);
 }
