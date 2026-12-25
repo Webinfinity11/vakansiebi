@@ -786,3 +786,17 @@
   .post-job-shell .post-layout { grid-template-columns: minmax(0, 1fr) minmax(0, 400px); gap: var(--jobx-space-32px); }
   .post-preview { display: block; position: sticky; top: 88px; margin-top: var(--jobx-space-24px); max-height: calc(100dvh - 104px); overflow-y: auto; }
 }
+
+/* Phone: the text box starts low and grows with what is pasted; the two ends of the pay share a
+   row. */
+@media (max-width: 760px) {
+  .post-job-shell textarea.post-description {
+    height: auto;
+    min-height: 136px;
+    max-height: 340px;
+    field-sizing: content;
+  }
+  .post-job-shell .post-grid:has(> .post-field > #post-salaryFrom) {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}

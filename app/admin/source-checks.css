@@ -31,3 +31,12 @@
   .sc-runs li { grid-template-columns: minmax(0, 1fr) auto; }
   .sc-runs li small { grid-column: 1 / -1; }
 }
+/* Phone: the name, its state, then the figures in plain words that wrap when they must. */
+@media (max-width: 760px) {
+  .sc-row { display: flex; flex-wrap: wrap; align-items: center; gap: 2px var(--ds-space-4); }
+  .sc-table .sc-row > th { flex: 1 1 0; min-width: 0; }
+  .sc-row > .sc-state { order: 1; flex: 1 1 100%; }
+  .sc-row > td[data-label] { order: 2; }
+  .sc-row > td[data-label], .sc-table .sc-num { font-size: var(--ds-text-xs); font-weight: 600; }
+  .sc-row > td[data-label]::before { content: attr(data-label) ' '; display: inline; }
+}

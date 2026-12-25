@@ -699,6 +699,8 @@ export default function AdminPanel() {
     now: observedAt,
     waiting: counts.submissions ?? 0,
     reports: counts.reports ?? 0,
+    removals: counts.removals ?? 0,
+    review: counts.review ?? 0,
     go: noop,
     onAct: noop,
     onReview: noop,
@@ -747,20 +749,49 @@ export default function AdminPanel() {
   const leaveEditor = (next: () => void) =>
     dirty ? setLeaving(() => next) : next();
   /* Each record is read from its beginning, not from where the last one was left. */
+  /* On a phone the report tabs slide sideways: the open one is brought into sight. */
+  const reportTabs = useRef<HTMLElement>(null);
+  useEffect(() => {
+    const nav = reportTabs.current;
+    const open = nav?.querySelector<HTMLElement>('[aria-current]');
+    if (nav && open)
+      nav.scrollLeft +=
+        open.getBoundingClientRect().right -
+        nav.getBoundingClientRect().right +
+        24;
+  }, [tab]);
   const editor = useRef<HTMLDivElement>(null);
   const selectedId = selected?.id;
   useEffect(() => {
     editor.current?.scrollTo({ top: 0 });
   }, [selectedId]);
   /* Opens the editor over whichever section is showing; closing it leaves the admin there. */
+  const jobById = async (id: string) => {
+    const data = await request(
+      `/api/admin/jobs?status=all&id=${encodeURIComponent(id)}`,
+    );
+    const job = data.jobs[0] as AdminJob | undefined;
+    if (!job) throw Error('ვაკანსია ვერ მოიძებნა');
+    return job;
+  };
   const openJobById = async (id: string) => {
     try {
-      const data = await request(
-        `/api/admin/jobs?status=all&id=${encodeURIComponent(id)}`,
-      );
-      const job = data.jobs[0] as AdminJob | undefined;
-      if (!job) throw Error('ვაკანსია ვერ მოიძებნა');
-      openJob(job);
+      openJob(await jobById(id));
+    } catch (e) {
+      setError(e instanceof Error ? e.message : 'ჩატვირთვა ვერ მოხერხდა');
+    }
+  };
+  /* Deciding from the home page reads the vacancy afresh first: its version may have moved,
+     and a paid package that is not settled is opened instead, where the payment is confirmed. */
+  const publishJobById = async (id: string) => {
+    try {
+      const job = await jobById(id);
+      if (
+        job.status !== 'pending' ||
+        !placementIsReady(job, defaultPlacement(job))
+      )
+        openJob(job);
+      else setApproving(job);
     } catch (e) {
       setError(e instanceof Error ? e.message : 'ჩატვირთვა ვერ მოხერხდა');
     }
@@ -1198,7 +1229,7 @@ export default function AdminPanel() {
         {tab === 'control' && (
           <section className="admin-panel">
             <SectionHeading title="მიმოხილვა">
-              რა გაჩერდა და რა გასაკეთებელია; დეტალები დანარჩენ განყოფილებებშია.
+              რა გელოდება და როგორ მიდის საქმე.
             </SectionHeading>
             <OverviewPanel
               sources={sources}
@@ -1206,6 +1237,11 @@ export default function AdminPanel() {
               busy={busy}
               counts={counts}
               go={setTab}
+              onOpenJob={(id) => void openJobById(id)}
+              onPublishJob={(id) => void publishJobById(id)}
+              onRejectJob={async (id, value) =>
+                rejectRow(await jobById(id), value)
+              }
               onReview={(source) => {
                 setStatus('review');
                 setSourceFilter(source);
@@ -2031,6 +2067,7 @@ export default function AdminPanel() {
               ნახვები, კონტაქტები, ძებნა და JOBX-ზე განთავსებული ვაკანსიები.
             </SectionHeading>
             <nav
+              ref={reportTabs}
               className="admin-section-tabs"
               aria-label="ანალიტიკის ანგარიშები"
             >
@@ -2956,9 +2993,10 @@ export default function AdminPanel() {
           <DialogHeader>
             <DialogTitle>ვაკანსია საიტიდან წავშალოთ?</DialogTitle>
             <DialogDescription>
-              „{removing?.draft.title}“{removing?.draft.company ? ` (${removing.draft.company})` : ''} საიტზე
-              აღარ გამოჩნდება და წყაროდან ხელახლა აღარ შემოვა. ჩანაწერი არქივში
-              გადავა, საიდანაც საჭიროების შემთხვევაში აღდგება.
+              „{removing?.draft.title}“
+              {removing?.draft.company ? ` (${removing.draft.company})` : ''}{' '}
+              საიტზე აღარ გამოჩნდება და წყაროდან ხელახლა აღარ შემოვა. ჩანაწერი
+              არქივში გადავა, საიდანაც საჭიროების შემთხვევაში აღდგება.
             </DialogDescription>
           </DialogHeader>
           <div className="confirm-actions">

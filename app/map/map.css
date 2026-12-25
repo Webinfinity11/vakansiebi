@@ -700,21 +700,16 @@
     display: none;
   }
   .job-map .maplibregl-ctrl-bottom-right {
-    bottom: 196px;
+    bottom: 168px;
   }
-  .job-map .maplibregl-ctrl-bottom-left,
-  .job-map .maplibregl-ctrl-attrib {
-    bottom: 188px;
+  .job-map .maplibregl-ctrl-bottom-left {
+    bottom: 168px;
   }
   .job-map-listbtn {
-    position: absolute;
-    z-index: 5;
-    top: var(--ds-space-3);
-    left: 50%;
     display: inline-flex;
-    transform: translateX(-50%);
-    border-radius: var(--ds-radius-md);
-    box-shadow: var(--ds-shadow-md);
+    flex: none;
+    height: var(--ds-control-touch);
+    padding-inline: var(--ds-space-3);
   }
   .job-map-rail {
     position: absolute;
@@ -1184,8 +1179,7 @@
   .job-map[data-detail='true'] .job-map-list {
     visibility: hidden;
   }
-  .job-map[data-detail='true'] .job-map-rail,
-  .job-map[data-detail='true'] .job-map-listbtn {
+  .job-map[data-detail='true'] .job-map-rail {
     display: none;
   }
 }
@@ -1228,5 +1222,113 @@
   .job-map-filters,
   .job-map-filters-backdrop {
     animation: none;
+  }
+}
+
+/* Phone: the card in the rail is one tap wide, with an arrow in place of a full-width button, so
+   the map keeps the height the button took. A card is only as tall as its text, and the address
+   and the metro each have a whole line. The filter button is its icon. */
+@media (max-width: 900px) {
+  .job-map-search {
+    flex: 1 1 0;
+    min-width: 0;
+  }
+  .job-map-filter-toggle {
+    position: relative;
+    flex: none;
+    justify-content: center;
+    min-width: var(--ds-control-touch);
+    padding-inline: var(--ds-space-2);
+  }
+  .job-map-filter-toggle > span,
+  .job-map-slide .ds-btn > span {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+  .job-map .maplibregl-ctrl-group:has(.maplibregl-ctrl-zoom-in) {
+    display: none;
+  }
+  .job-map-slide {
+    position: relative;
+    grid-template-columns: minmax(0, 1fr) auto;
+    gap: var(--ds-space-1) var(--ds-space-2);
+  }
+  .job-map-slide > * {
+    grid-column: 1 / -1;
+    min-width: 0;
+  }
+  .job-map-slide > .job-map-slide-head {
+    grid-row: 1;
+    grid-column: 1;
+  }
+  /* Pay and company share a line; the company gives way when both are long. */
+  .job-map-slide-head > div {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    gap: 2px var(--ds-space-2);
+  }
+  .job-map-slide-head strong {
+    flex: 1 0 100%;
+  }
+  .job-map-slide-head .placement-badge {
+    margin-right: 50%;
+  }
+  .job-map-slide[data-premium='true'] strong {
+    -webkit-line-clamp: 1;
+  }
+  .job-map-slide-head span:not(.placement-badge) {
+    flex: 1 1 0;
+    min-width: 40%;
+  }
+  .job-map-slide-head b {
+    font-size: var(--ds-text-sm);
+    font-variant-numeric: tabular-nums;
+  }
+  .job-map-slide > :is(p, .job-map-walk-time) {
+    display: grid;
+    grid-template-columns: 14px minmax(0, 1fr);
+    gap: var(--ds-space-1);
+    align-items: center;
+  }
+  .job-map-slide > :is(p, .job-map-walk-time) > svg {
+    margin: 0;
+  }
+  .job-map-slide > p > span {
+    display: block;
+    overflow: hidden;
+    white-space: nowrap;
+    text-overflow: ellipsis;
+  }
+  .job-map-slide > .ds-btn {
+    grid-row: 1;
+    grid-column: 2;
+    align-self: center;
+    width: 36px;
+    height: 36px;
+    min-height: 0;
+    padding: 0;
+  }
+  /* A pressed button's transform would shrink the tap area below to the button itself, and the
+     tap would then land on the card instead of the link. */
+  .job-map-shell .job-map-slide .ds-btn {
+    transform: none !important;
+    transition-property: background-color, border-color, color;
+  }
+  .job-map-slide .ds-btn::after {
+    position: absolute;
+    inset: 0;
+    border-radius: var(--ds-radius-lg);
+    content: '';
+  }
+}
+
+/* The phone sheet's handle already says how many vacancies the area holds. */
+@media (max-width: 900px) {
+  .job-map-list-heading {
+    display: none;
   }
 }

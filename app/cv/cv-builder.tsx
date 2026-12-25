@@ -420,6 +420,9 @@ export function CvSheet({
   );
 }
 
+/** The phone's tabs; a wide screen shows all three at once. */
+type CvView = 'form' | 'template' | 'preview';
+
 function Preview({
   cv,
   samplePhoto,
@@ -519,7 +522,9 @@ export function CvBuilder() {
   const [printing, setPrinting] = useState(false);
   const [cv, setCv] = useState<Cv>(() => emptyCv());
   const [mounted, setMounted] = useState(false);
-  const [view, setView] = useState<'form' | 'preview'>('form');
+  const [view, setView] = useState<CvView>('form');
+  const layout = useRef<HTMLDivElement>(null);
+  const toolbar = useRef<HTMLDivElement>(null);
   const [status, setStatus] = useState('');
   const [error, setError] = useState('');
   const [skill, setSkill] = useState('');
@@ -638,6 +643,15 @@ export function CvBuilder() {
       window.removeEventListener('afterprint', afterPrint);
     };
   }, []);
+
+  /** Another tab starts at its top, not where the last one was scrolled to. */
+  function showView(next: CvView) {
+    flushSync(() => setView(next));
+    // The language or the save buttons stand above the layout, unless the tab has neither.
+    const top = toolbar.current?.offsetHeight ? toolbar.current : layout.current;
+    if (top && top.getBoundingClientRect().top < 128)
+      top.scrollIntoView({ block: 'start' });
+  }
 
   function printCv() {
     void resumeSync.current?.save(cv);
@@ -822,7 +836,25 @@ export function CvBuilder() {
         <h1>{t.heading}</h1>
         <p className="cv-note">{t.intro}</p>
       </div>
-      <div className="cv-toolbar">
+      <div className="cv-mobile-tabs cv-segment">
+        {(
+          [
+            ['form', ui('ფორმა')],
+            ['template', t.template],
+            ['preview', t.preview],
+          ] as const
+        ).map(([name, label]) => (
+          <button
+            key={name}
+            type="button"
+            aria-pressed={view === name}
+            onClick={() => showView(name)}
+          >
+            {label}
+          </button>
+        ))}
+      </div>
+      <div ref={toolbar} className="cv-toolbar" data-view={view}>
         <div className="cv-segment" aria-label={ui('რეზიუმეს ენა')}>
           <span>{ui('რეზიუმეს ენა:')}</span>
           {cvLanguages.map((language) => (
@@ -868,23 +900,7 @@ export function CvBuilder() {
         </p>
       )}
       <output className="cv-message">{ui(error || status)}</output>
-      <div className="cv-mobile-tabs cv-segment">
-        <button
-          type="button"
-          aria-pressed={view === 'form'}
-          onClick={() => setView('form')}
-        >
-          {ui('ფორმა')}
-        </button>
-        <button
-          type="button"
-          aria-pressed={view === 'preview'}
-          onClick={() => setView('preview')}
-        >
-          {t.preview}
-        </button>
-      </div>
-      <div className="cv-layout" data-view={view}>
+      <div ref={layout} className="cv-layout" data-view={view}>
         <div className="cv-editor-column">
           <section className="cv-gallery" aria-label={t.gallery}>
             <div className="cv-gallery-heading">
@@ -906,9 +922,6 @@ export function CvBuilder() {
                     onClick={() => {
                       track('resume', `template_${template}`);
                       update({ template });
-                      if (window.matchMedia('(max-width: 760px)').matches) {
-                        setView('preview');
-                      }
                     }}
                     style={
                       { '--cv-selected-accent': cv.accent } as CSSProperties
@@ -1463,6 +1476,13 @@ export function CvBuilder() {
                 {t.add}
               </button>
             </Section>
+            <button
+              type="button"
+              className="ds-btn ds-btn--primary cv-to-preview"
+              onClick={() => showView('preview')}
+            >
+              {t.preview}
+            </button>
           </form>
         </div>
         <Preview

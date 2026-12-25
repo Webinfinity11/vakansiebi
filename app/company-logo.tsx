@@ -10,7 +10,12 @@ export function companyInitials(company: string) {
   const words = company
     .replace(/["'«»„“”()]/g, ' ')
     .split(/\s+/)
-    .filter((word) => word && !legalForms.test(word.replace(/[.,]/g, '')));
+    /* A word must hold a letter or a digit: a lone slash or dash between two names is not one. */
+    .filter(
+      (word) =>
+        /[\p{L}\p{N}]/u.test(word) &&
+        !legalForms.test(word.replace(/[.,]/g, '')),
+    );
   const letters = words
     .slice(0, 2)
     .map((word) => Array.from(word)[0]?.toLocaleUpperCase() || '');

@@ -60,7 +60,7 @@ export function VerifyCompanyEmail({ token }: { token: string }) {
       )}
       {!done && (
         <p>
-          <Link href="/company">კომპანიის სივრცე</Link>
+          <Link className="ds-btn ds-btn--secondary" href="/company">კომპანიის სივრცე</Link>
         </p>
       )}
     </>

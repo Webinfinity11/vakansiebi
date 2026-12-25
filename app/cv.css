@@ -1486,3 +1486,91 @@
     transition: none;
   }
 }
+
+/* On a phone the builder is three tabs. The form opens first with its first field in sight; the
+   language, templates, colours and font have a tab of their own, and saving stands beside the preview. */
+.cv-to-preview {
+  display: none;
+}
+@media (max-width: 760px) {
+  .cv-shell .cv-intro {
+    margin-bottom: var(--ds-space-4);
+  }
+  .cv-shell .cv-intro .cv-note {
+    line-height: 1.6;
+  }
+  .cv-shell .cv-mobile-tabs {
+    margin-bottom: var(--ds-space-3);
+  }
+  /* The CV's language stands with the other choices about how it looks. */
+  .cv-shell .cv-toolbar .cv-segment {
+    flex: 1 1 100%;
+    flex-wrap: wrap;
+    padding: 0;
+    border: 0;
+    background: none;
+    gap: var(--ds-space-2);
+  }
+  .cv-shell .cv-toolbar .cv-segment > span {
+    flex: 1 0 100%;
+    padding: 0;
+    color: var(--ds-ink);
+    font-size: var(--ds-text-sm);
+    font-weight: 700;
+  }
+  .cv-shell .cv-toolbar .cv-segment button {
+    border-color: var(--ds-line);
+    background: var(--ds-surface);
+  }
+  .cv-shell .cv-toolbar .cv-segment button[aria-pressed='true'] {
+    border-color: var(--ds-accent);
+    background: var(--ds-accent);
+  }
+  /* The box stands on the first line of its text, however many lines there are. */
+  .cv-shell .cv-form > .cv-check {
+    align-items: flex-start;
+    line-height: 1.5;
+  }
+  .cv-shell .cv-form > .cv-progress + .cv-check {
+    margin-top: var(--ds-space-3);
+  }
+  .cv-shell .cv-form > .cv-storage {
+    margin-bottom: var(--ds-space-3);
+  }
+  .cv-shell .cv-mobile-tabs button {
+    min-width: 0;
+    padding-inline: var(--ds-space-1);
+    font-size: var(--jobx-font-size-15px);
+  }
+  .cv-shell .cv-toolbar[data-view='form'],
+  .cv-shell .cv-toolbar[data-view='template'] .cv-actions,
+  .cv-shell .cv-toolbar[data-view='preview'] .cv-segment,
+  .cv-shell .cv-toolbar:not([data-view='preview']) + #cv-print-hint,
+  .cv-shell .cv-layout[data-view='form'] :is(.cv-gallery, .cv-style),
+  .cv-shell .cv-layout[data-view='template'] :is(.cv-form, .cv-preview) {
+    display: none;
+  }
+  .cv-shell :is(.cv-layout, .cv-toolbar) {
+    scroll-margin-top: 132px;
+  }
+  .cv-shell .cv-layout[data-view='template'] .cv-style {
+    border-bottom: 0;
+  }
+  .cv-to-preview {
+    display: flex;
+    width: 100%;
+    min-height: var(--ds-control-touch);
+    margin-top: var(--ds-space-4);
+  }
+}
+@media print {
+  .cv-to-preview {
+    display: none;
+  }
+}
+/* All the ready colours and the reader's own on one line. */
+@media (max-width: 760px) {
+  .cv-shell .cv-main .cv-swatches {
+    gap: var(--ds-space-1);
+  }
+}

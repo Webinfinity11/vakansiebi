@@ -483,3 +483,40 @@
 :root .board-shell.company-page .company-job-side .ds-badge {
   border-radius: 4px;
 }
+
+/* Phone: pay and "new" stand at the end of the row, not on a line of their own, and the search
+   button shares the last filter row. */
+@media (max-width: 760px) {
+  :root .board-shell.company-page .company-job {
+    grid-template-columns: minmax(0, 1fr) auto;
+    gap: var(--ds-space-3);
+    align-items: center;
+    padding: var(--ds-space-3) var(--ds-space-4);
+  }
+  :root .board-shell.company-page .company-job-side {
+    display: grid;
+    justify-items: end;
+    gap: var(--ds-space-1);
+    max-width: 40vw;
+    text-align: right;
+  }
+  :root .board-shell.company-page .company-job-side:empty {
+    display: none;
+  }
+  :root .board-shell.company-page .company-filters {
+    gap: var(--ds-space-2);
+  }
+  :root .board-shell.company-page .company-filter-actions {
+    grid-column: 1;
+  }
+  :root .board-shell.company-page .company-filter-submit {
+    grid-row: auto;
+    grid-column: 2;
+  }
+  :root .board-shell.company-page .company-page-cities {
+    align-items: flex-start;
+  }
+  :root .board-shell.company-page .company-page-cities svg {
+    margin-top: 3px;
+  }
+}

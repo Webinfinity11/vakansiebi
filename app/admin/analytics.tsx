@@ -2,13 +2,11 @@
 import { SkeletonRows } from '../skeleton';
 import {
   useEffect,
-  useMemo,
-  useRef,
   useState,
-  type KeyboardEvent,
   type ReactNode,
 } from 'react';
-import { ChevronDown } from 'lucide-react';
+import { Check, ChevronDown } from 'lucide-react';
+import { MeasureChart } from './measure-chart';
 import './analytics.css';
 import { adminFetch } from '@/lib/admin-request';
 import { useUrlState } from './url-state';
@@ -25,7 +23,6 @@ import {
 } from '@/lib/analytics-comparison';
 import type { AnalyticsPart } from '@/lib/admin-navigation';
 import type {
-  ActivityPoint,
   AnalyticsSummary,
   Ranked,
 } from '@/lib/server/analytics';
@@ -40,20 +37,22 @@ const windows = [
 ] as const;
 type Window = (typeof windows)[number]['period'];
 
-/* Three hues in the documented order, validated against this panel's white
-   surface: worst adjacent CVD ΔE 9.2, normal-vision ΔE 27.6. The chart draws one
-   of them at a time, named by the selected tab, so identity is never colour
-   alone; each keeps its hue whichever tab is open. */
-/* One curve at a time, always in the brand blue; the readout greys the others. */
+/* Each count has a colour of its own, the same one the admin home gives it; a count is
+   switched on to draw its curve, and several are read together. Search is of another kind
+   (it is not something done on a vacancy), so it takes the neutral. */
 const measures = [
-  { key: 'view', name: 'ვაკანსიის ნახვა', short: 'ნახვა' },
-  { key: 'call', name: 'დარეკვა', short: 'ზარი' },
-  { key: 'mail', name: 'ელფოსტაზე დაჭერა', short: 'ელფოსტა' },
-  { key: 'apply', name: 'განაცხადი კომპანიის საიტზე', short: 'საიტზე' },
-  { key: 'outbound', name: 'წყაროს საიტზე გადასვლა', short: 'წყარო' },
-  { key: 'search', name: 'სიტყვით ძებნა', short: 'ძებნა' },
+  { key: 'view', name: 'ვაკანსიის ნახვა', short: 'ნახვა', color: 1 },
+  { key: 'call', name: 'დარეკვა', short: 'ზარი', color: 2 },
+  { key: 'mail', name: 'ელფოსტაზე დაჭერა', short: 'ელფოსტა', color: 4 },
+  {
+    key: 'apply',
+    name: 'განაცხადი კომპანიის საიტზე',
+    short: 'საიტზე',
+    color: 3,
+  },
+  { key: 'outbound', name: 'წყაროს საიტზე გადასვლა', short: 'წყარო', color: 5 },
+  { key: 'search', name: 'სიტყვით ძებნა', short: 'ძებნა', color: 6 },
 ] as const;
-const curve = 'var(--ds-accent)';
 type Measure = (typeof measures)[number];
 
 const filterNames: Record<string, string> = {
@@ -716,19 +715,7 @@ function Rows({
   );
 }
 
-/** The plotted top: the highest count rounded up to something a person reads,
-    and no further — a curve that peaks at 57 is drawn against 60, not 100. */
-function ceiling(highest: number) {
-  if (highest <= 4) return 4;
-  const size = Math.pow(10, Math.floor(Math.log10(highest)));
-  for (const step of [1, 1.5, 2, 2.5, 3, 4, 5, 6, 8, 10])
-    if (highest <= size * step) return size * step;
-  return size * 10;
-}
-
-/* The headline: three counts as tabs, and the one chart below drawing the chosen one.
-   The chart is drawn at the width it is shown, so its labels keep their real size on
-   a phone and on a wide screen alike. */
+/* The headline: the counts as switches, and the one chart below drawing those switched on. */
 function Activity({
   data,
   change,
@@ -737,10 +724,19 @@ function Activity({
   change: (key: ChangeKey) => ReactNode;
 }) {
   const { activity: points, unit, totals } = data;
-  const [selected, setSelected] = useState<Measure['key']>('view');
+  const [chosen, setChosen] = useState<Measure['key'][]>(['view']);
+  /* One curve is always on; the order on the chart is the order of the numbers above it. */
+  const toggle = (key: Measure['key']) =>
+    setChosen((now) => {
+      const next = now.includes(key)
+        ? now.filter((item) => item !== key)
+        : measures
+            .map((m) => m.key)
+            .filter((k) => k === key || now.includes(k));
+      return next.length ? next : now;
+    });
   const totalOf = (key: Measure['key']) =>
     key === 'mail' ? totals.cv + totals.email : totals[key];
-  const measure = measures.find((m) => m.key === selected)!;
   /* Contact and source are read against views: the share is what says whether the site
      does its job, more than either count alone. */
   const notes: Record<Measure['key'], string> = {
@@ -751,310 +747,55 @@ function Activity({
     outbound: `ნახვების ${share(totals.outbound, totals.view)}`,
     search: `უშედეგო ${share(totals.search_empty, totals.search)}`,
   };
-  const tabs = useRef<(HTMLButtonElement | null)[]>([]);
-  const move = (event: KeyboardEvent, index: number) => {
-    const step =
-      event.key === 'ArrowRight' ? 1 : event.key === 'ArrowLeft' ? -1 : 0;
-    if (!step) return;
-    event.preventDefault();
-    const next = (index + step + measures.length) % measures.length;
-    setSelected(measures[next].key);
-    tabs.current[next]?.focus();
-  };
   return (
-    <section className="aa-chart">
-      <div role="tablist" aria-label="მაჩვენებელი" className="aa-tabs">
-        {measures.map((m, index) => (
-          <button
-            key={m.key}
-            ref={(node) => {
-              tabs.current[index] = node;
-            }}
-            type="button"
-            role="tab"
-            id={`aa-tab-${m.key}`}
-            aria-selected={m.key === selected}
-            aria-controls="aa-chart-panel"
-            tabIndex={m.key === selected ? 0 : -1}
-            className="aa-tab"
-            onClick={() => setSelected(m.key)}
-            onKeyDown={(event) => move(event, index)}
-          >
-            <span className="aa-tab-label">
-              <span className="aa-long">{m.name}</span>
-              <span className="aa-short" aria-hidden="true">
-                {m.short}
-              </span>
-            </span>
-            <span className="aa-tab-value">
-              {whole.format(totalOf(m.key))}
-            </span>
-            <span className="aa-tab-note">
-              {change(m.key)}
-              <span>{notes[m.key]}</span>
-            </span>
-          </button>
-        ))}
-      </div>
-      <div
-        role="tabpanel"
-        id="aa-chart-panel"
-        aria-labelledby={`aa-tab-${measure.key}`}
+    <section className="aa-chart measure-colors">
+      <fieldset
+        className="aa-tabs"
+        aria-label="გრაფიკზე ნაჩვენები მაჩვენებლები"
       >
-        <Plot
+        {measures.map((m) => {
+          const on = chosen.includes(m.key);
+          return (
+            <button
+              key={m.key}
+              type="button"
+              aria-pressed={on}
+              className="aa-tab"
+              data-color={m.color}
+              onClick={() => toggle(m.key)}
+            >
+              <span className="aa-tab-label">
+                <i aria-hidden="true">
+                  {on && <Check size={12} strokeWidth={3} />}
+                </i>
+                <span className="aa-long">{m.name}</span>
+                <span className="aa-short" aria-hidden="true">
+                  {m.short}
+                </span>
+              </span>
+              <span className="aa-tab-value">
+                {whole.format(totalOf(m.key))}
+              </span>
+              <span className="aa-tab-note">
+                {change(m.key)}
+                <span>{notes[m.key]}</span>
+              </span>
+            </button>
+          );
+        })}
+      </fieldset>
+      <div className="aa-plot">
+        <MeasureChart
           points={points}
-          unit={unit}
-          measure={measure}
+          shown={measures.filter((m) => chosen.includes(m.key))}
+          label={(bucket) => bucketLabel(bucket, unit)}
+          format={(_key, value) => whole.format(value)}
           partial={data.period !== 'yesterday'}
+          wide={unit === 'hour' ? 7 : 6}
+          from={unit === 'hour' ? '-დან' : unit === 'week' ? '-დან, კვირა' : ''}
         />
       </div>
     </section>
-  );
-}
-
-function Plot({
-  points,
-  unit,
-  measure,
-  partial,
-}: {
-  points: ActivityPoint[];
-  unit: AnalyticsSummary['unit'];
-  measure: Measure;
-  /** The last point is still being counted, so its drop is not a fall. */
-  partial: boolean;
-}) {
-  const [at, setAt] = useState<number | null>(null);
-  const holder = useRef<HTMLDivElement>(null);
-  const [width, setWidth] = useState(760);
-  useEffect(() => {
-    const node = holder.current;
-    if (!node) return;
-    const observer = new ResizeObserver(([entry]) => {
-      const next = Math.round(entry.contentRect.width);
-      if (next > 0) setWidth(next);
-    });
-    observer.observe(node);
-    return () => observer.disconnect();
-  }, []);
-  const box = {
-    width,
-    height: width < 480 ? 180 : 220,
-    top: 12,
-    right: 8,
-    bottom: 26,
-    left: 44,
-  };
-  const plot = {
-    width: box.width - box.left - box.right,
-    height: box.height - box.top - box.bottom,
-  };
-  const top = useMemo(
-    () => ceiling(Math.max(1, ...points.map((p) => p[measure.key]))),
-    [points, measure],
-  );
-  const busy = points.some((p) => p[measure.key] > 0);
-  const x = (index: number) =>
-    box.left +
-    (points.length < 2
-      ? plot.width / 2
-      : (index / (points.length - 1)) * plot.width);
-  const y = (value: number) =>
-    box.top + plot.height - (value / top) * plot.height;
-  const ticks = points.length
-    ? [0, Math.floor((points.length - 1) / 2), points.length - 1].filter(
-        (index, position, all) => all.indexOf(index) === position,
-      )
-    : [];
-  const line = points
-    .map(
-      (point, index) =>
-        `${index ? 'L' : 'M'}${x(index).toFixed(1)},${y(point[measure.key]).toFixed(1)}`,
-    )
-    .join(' ');
-  const open = partial && points.length > 1;
-  const settled = open
-    ? line.slice(0, line.lastIndexOf(' L'))
-    : line;
-  const last = open
-    ? `M${x(points.length - 2).toFixed(1)},${y(points[points.length - 2][measure.key]).toFixed(1)} L${x(points.length - 1).toFixed(1)},${y(points[points.length - 1][measure.key]).toFixed(1)}`
-    : '';
-  const area = points.length
-    ? `${line} L${x(points.length - 1).toFixed(1)},${y(0).toFixed(1)} L${x(0).toFixed(1)},${y(0).toFixed(1)} Z`
-    : '';
-  const hovered = at === null ? null : points[at];
-  return (
-    <figure className="admin-activity aa-plot" ref={holder}>
-      <figcaption className="sr-only">
-        {measure.name} პერიოდის მიხედვით
-      </figcaption>
-      {!busy ? (
-        <p className="aa-hint aa-plot-empty">
-          ამ პერიოდში „{measure.name}“ არ დაფიქსირებულა.
-        </p>
-      ) : (
-        <div className="admin-activity-plot">
-          <svg
-            viewBox={`0 0 ${box.width} ${box.height}`}
-            width={box.width}
-            height={box.height}
-            /* The same numbers are in the table below, where a screen reader
-               reads them one by one instead of guessing at a shape. */
-            aria-hidden="true"
-            onPointerLeave={() => setAt(null)}
-            onPointerMove={(event) => {
-              const bounds = event.currentTarget.getBoundingClientRect();
-              const inside =
-                ((event.clientX - bounds.left) / bounds.width) * box.width;
-              const step =
-                points.length < 2
-                  ? plot.width
-                  : plot.width / (points.length - 1);
-              setAt(
-                Math.max(
-                  0,
-                  Math.min(
-                    points.length - 1,
-                    Math.round((inside - box.left) / step),
-                  ),
-                ),
-              );
-            }}
-          >
-            {[0, top / 2, top].map((value) => (
-              <g key={value}>
-                <line
-                  x1={box.left}
-                  x2={box.width - box.right}
-                  y1={y(value)}
-                  y2={y(value)}
-                  style={{ stroke: 'var(--ds-line)' }}
-                />
-                <text x={box.left - 8} y={y(value) + 4} textAnchor="end">
-                  {whole.format(value)}
-                </text>
-              </g>
-            ))}
-            {ticks.map((index) => (
-              <text
-                key={index}
-                x={x(index)}
-                y={box.height - 6}
-                textAnchor={
-                  index === 0
-                    ? 'start'
-                    : index === points.length - 1
-                      ? 'end'
-                      : 'middle'
-                }
-              >
-                {bucketLabel(points[index].bucket, unit)}
-              </text>
-            ))}
-            <path d={area} style={{ fill: curve }} fillOpacity="0.08" />
-            {hovered && (
-              <line
-                className="admin-activity-guide"
-                x1={x(at!)}
-                x2={x(at!)}
-                y1={box.top}
-                y2={box.top + plot.height}
-              />
-            )}
-            <path
-              fill="none"
-              style={{ stroke: curve }}
-              strokeWidth="2"
-              strokeLinecap="round"
-              strokeLinejoin="round"
-              d={settled}
-            />
-            {last && (
-              <path
-                fill="none"
-                style={{ stroke: curve }}
-                strokeWidth="2"
-                strokeDasharray="4 4"
-                strokeLinecap="round"
-                d={last}
-              />
-            )}
-            {hovered && (
-              <circle
-                cx={x(at!)}
-                cy={y(hovered[measure.key])}
-                r="4"
-                style={{ fill: curve, stroke: 'var(--ds-surface)' }}
-                strokeWidth="2"
-              />
-            )}
-          </svg>
-          {hovered && (
-            <div
-              className="admin-activity-readout aa-readout"
-              style={{
-                left: `${Math.min(88, Math.max(12, (x(at!) / box.width) * 100))}%`,
-              }}
-            >
-              <b>{bucketLabel(hovered.bucket, unit)}</b>
-              {measures.map((m) => (
-                <span
-                  key={m.key}
-                  className={m.key === measure.key ? undefined : 'aa-muted'}
-                >
-                  <i
-                    style={{
-                      background:
-                        m.key === measure.key ? curve : 'var(--ds-line-strong)',
-                    }}
-                    aria-hidden="true"
-                  />
-                  {m.name}
-                  <b>{whole.format(hovered[m.key])}</b>
-                </span>
-              ))}
-            </div>
-          )}
-        </div>
-      )}
-      {busy && open && (
-        <p className="aa-hint aa-plot-note">
-          <i aria-hidden="true" />
-          {unit === 'hour'
-            ? 'ბოლო საათი ჯერ არ დასრულებულა.'
-            : unit === 'week'
-              ? 'ბოლო კვირა ჯერ არ დასრულებულა.'
-              : 'დღევანდელი დღე ჯერ არ დასრულებულა.'}
-        </p>
-      )}
-      {/* A table ignores the 1px box of .sr-only and widened the phone layout to 565px;
-          the wrapper is what gets clipped. */}
-      <div className="sr-only">
-        <table>
-          <caption>აქტივობა პერიოდის მიხედვით</caption>
-          <thead>
-            <tr>
-              <th scope="col">დრო</th>
-              {measures.map((m) => (
-                <th key={m.key} scope="col">
-                  {m.name}
-                </th>
-              ))}
-            </tr>
-          </thead>
-          <tbody>
-            {points.map((point) => (
-              <tr key={point.bucket}>
-                <th scope="row">{point.bucket}</th>
-                {measures.map((m) => (
-                  <td key={m.key}>{point[m.key]}</td>
-                ))}
-              </tr>
-            ))}
-          </tbody>
-        </table>
-      </div>
-    </figure>
   );
 }
 

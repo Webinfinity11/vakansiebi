@@ -98,7 +98,11 @@
   padding: 10px;
 }
 .admin-shell .admin-page-head {
-  margin-bottom: 22px;
+  /* The panel's own gap parts the title from what follows. */
+  margin-bottom: 0;
+}
+.admin-shell :not(.admin-panel) > .admin-page-head {
+  margin-bottom: var(--ds-space-5);
 }
 .admin-shell .admin-page-head h1 {
   font-size: 26px;
@@ -373,5 +377,12 @@
   }
   .performance-clear td.num {
     padding: 8px 0;
+  }
+}
+
+/* A short section must not stretch the phone's top bar to fill the screen. */
+@media (max-width: 900px) {
+  .admin-page.admin-shell {
+    align-content: start;
   }
 }

@@ -9,6 +9,7 @@ import type {
   MapMouseEvent,
 } from 'maplibre-gl';
 import {
+  ChevronRight,
   Banknote,
   ChevronUp,
   SlidersHorizontal,
@@ -336,7 +337,7 @@ export function JobMap() {
       const [lat, lon] = v.places[0];
       map.current?.easeTo({
         center: [lon, lat],
-        padding: { top: 0, bottom: 190, left: 0, right: 0 },
+        padding: { top: 0, bottom: 150, left: 0, right: 0 },
       });
     }, 140);
   };
@@ -371,6 +372,9 @@ export function JobMap() {
           'AttributionControl.ToggleAttribution': 'რუკის წყაროები',
         },
       });
+      // On a phone the cards cover the bottom of the map: its middle is the middle of the rest.
+      if (window.matchMedia('(max-width: 900px)').matches)
+        m.setPadding({ top: 0, bottom: 110, left: 0, right: 0 });
       map.current = m;
       m.addControl(
         new maplibre.NavigationControl({ showCompass: false }),
@@ -872,6 +876,18 @@ export function JobMap() {
             }}
           />
         </label>
+        {/* Phone only: beside the search, so that nothing lies over the pins. */}
+        <button
+          type="button"
+          className="ds-btn ds-btn--secondary job-map-listbtn"
+          onClick={() => {
+            trackAction('map_sheet');
+            setSheet(true);
+          }}
+        >
+          <List size={16} aria-hidden="true" />
+          {ui('სია')}
+        </button>
         <button
           type="button"
           className="job-map-filter-toggle"
@@ -1277,19 +1293,6 @@ export function JobMap() {
               onAnimationEnd={() => setRipple(undefined)}
             />
           )}
-          <button
-            type="button"
-            className="ds-btn ds-btn--secondary job-map-listbtn"
-            onClick={() => {
-              trackAction('map_sheet');
-              setSheet(true);
-            }}
-          >
-            <List size={16} aria-hidden="true" />
-            {ui('სია · ')}
-            {whole.format(listed.length)}
-          </button>
-
           {!!nearby.length && (
             <div
               className="job-map-rail"
@@ -1303,6 +1306,7 @@ export function JobMap() {
                 <article
                   key={v.id}
                   className="job-map-slide"
+                  data-premium={v.premium}
                   data-id={v.id}
                   data-active={active === v.id}
                 >
@@ -1315,17 +1319,15 @@ export function JobMap() {
                         </span>
                       )}
                       <strong>{v.title}</strong>
+                      {v.salary && (
+                        <b>{compactSalary(v.salary, v.salaryPeriod, locale)}</b>
+                      )}
                       <span>{v.company}</span>
                     </div>
                   </div>
                   <p>
-                    {v.salary && (
-                      <b>{compactSalary(v.salary, v.salaryPeriod, locale)}</b>
-                    )}
-                    <span>
-                      <MapPin size={14} aria-hidden="true" />
-                      {v.places[0][2]}
-                    </span>
+                    <MapPin size={14} aria-hidden="true" />
+                    <span>{v.places[0][2]}</span>
                   </p>
                   <MetroDistance place={v.places[0]} station={station} />
                   <a
@@ -1338,7 +1340,8 @@ export function JobMap() {
                       focus(v);
                     }}
                   >
-                    {ui('ვაკანსიის ნახვა')}
+                    <span>{ui('ვაკანსიის ნახვა')}</span>
+                    <ChevronRight aria-hidden="true" />
                   </a>
                 </article>
               ))}

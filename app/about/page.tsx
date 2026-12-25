@@ -28,8 +28,8 @@ export default function AboutPage() {
           </h2>
           <p>
             <LocalText
-              ka="ვაკანსიებს ვაგროვებთ დასაქმების საიტებიდან და უშუალოდ დამსაქმებლებისგან. თითოეულ განცხადებას ახლავს წყაროს ბმული, სადაც პირობებსა და განაცხადის გაგზავნის წესს გადაამოწმებ."
-              en="Listings come from employment websites and employers. Each job page links to its source so you can check the terms and application instructions."
+              ka="ვაკანსიებს ვაგროვებთ დასაქმების საიტებიდან და უშუალოდ დამსაქმებლებისგან. ვაკანსიის გვერდზე ნახავ პირობებს და განაცხადის გაგზავნის გზას."
+              en="Listings come from employment websites and employers. Each job page shows the terms and how to apply."
             />
           </p>
           <p>

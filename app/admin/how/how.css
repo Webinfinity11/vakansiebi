@@ -1,5 +1,5 @@
 .how { display: grid; gap: 20px; min-width: 0; color: #14213d; font-size: 15px; line-height: 1.6; }
-.how [data-who='candidate'] { --who: #0f766e; }
+.how [data-who='candidate'] { --who: #1f3f96; }
 .how [data-who='company'] { --who: #2457e6; }
 .how [data-who='admin'] { --who: #1e2a4a; }
 .how [data-who='auto'] { --who: #5b6880; }
@@ -42,6 +42,9 @@
   .how-overview a:not(:last-child)::after, .how-steps li:not(:last-child)::after { content: '↓'; top: auto; right: 50%; bottom: -24px; transform: translateX(50%); }
 }
 @media (max-width: 600px) {
+  /* Fourteen links took more than half a screen: one row that slides sideways. */
+  .how .how-index { flex-wrap: nowrap; margin-inline: calc(-1 * var(--ds-space-4)); padding-inline: var(--ds-space-4); overflow-x: auto; scrollbar-width: none; }
+  .how .how-index a { flex: none; min-height: 40px; }
   .how section { padding: 18px 16px; }
   .how-rules > div { grid-template-columns: 1fr; gap: 2px; }
 }

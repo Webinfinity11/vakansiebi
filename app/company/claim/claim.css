@@ -13,3 +13,5 @@
 .vacancy-claim .cp-password-field input { padding-right: 52px; }
 .vacancy-claim .cp-password-toggle { position: absolute; top: 2px; right: 2px; display: grid; place-items: center; width: 44px; height: 44px; border: 0; background: none; color: #536078; cursor: pointer; }
 .vacancy-claim label small.cp-field-error { color: #b42318; }
+/* The page is off-white; the logo must not bring a white box with it. */
+.vacancy-claim .brand { padding-inline: 0; background: none; }

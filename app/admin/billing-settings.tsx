@@ -329,9 +329,10 @@ export function BillingSettings({
                         <button
                           type="button"
                           className="ds-btn ds-btn--secondary ds-btn--sm"
+                          aria-label={`ვაკანსიის გახსნა: ${p.title || 'ვაკანსია'}`}
                           onClick={() => onReview(p.id)}
                         >
-                          ვაკანსიის გახსნა
+                          გახსნა
                         </button>
                       </span>
                     </li>

@@ -61,12 +61,17 @@ export function attentionList(
     // A request that no run has picked up: the scheduler is not reaching it.
     const unclaimed = since(source.requested_at, now) > 3;
 
+    // Automatic collecting paused by hand is a decision, not a source that broke. The two
+    // office-Mac sources are never on the server's schedule, so for them silence still counts.
+    if (!source.auto_enabled && !local && !source.requested_at && !running)
+      continue;
+
     if (ok > Math.max(3 * every, 6)) {
       found.push({
         id: `${source.id}:stopped`,
         severity: 'stopped',
         title: `${source.name} — გაჩერდა`,
-        detail: `ბოლო წარმატებული შემოწმება ${whenText(ok)}; განრიგით ყოველ ${Math.round(every)} საათში უნდა მოწმდებოდეს.`,
+        detail: `ბოლოს ${whenText(ok)} შემოწმდა; უნდა მოწმდებოდეს ყოველ ${Math.round(every)} საათში.`,
         advice: local
           ? 'ამ წყაროს ავტომატური შემკრები Mac-ზე მუშაობს. გადაამოწმე, რომ კომპიუტერი ჩართულია და შემკრები არ გაჩერებულა.'
           : 'დააჭირე „შემოწმებას". თუ მაინც არ შემოდის, წყარო შესაძლოა მისამართს ან გვერდის აგებულებას ცვლიდეს.',

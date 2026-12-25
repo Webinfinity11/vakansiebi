@@ -1,0 +1,189 @@
+/* One colour per measure, the same on its number, its curve and its bars, on every admin page.
+   Checked in every pairing for colour-blind separation on the light and on the dark surface
+   (worst pair ΔE 10 or more); no green or yellow among them. The fills are a shade deeper so
+   the white text on them stays readable. The sixth is the ink itself: a neutral for a measure
+   of another kind, told apart by its lightness. */
+.measure-colors {
+  --mc-1: #2457e6;
+  --mc-2: #e8590c;
+  --mc-3: #0f9bc4;
+  --mc-4: #b8259b;
+  --mc-5: #96521a;
+  --mc-6: var(--ds-ink);
+  --mc-fill-1: #2457e6;
+  --mc-fill-2: #c9480a;
+  --mc-fill-3: #0a7c9e;
+  --mc-fill-4: #a61f8c;
+  --mc-fill-5: #8a4a16;
+  --mc-fill-6: #3b4658;
+}
+:root[data-theme='dark'] .measure-colors {
+  --mc-1: #5b82f2;
+  --mc-2: #e8773a;
+  --mc-3: #35a8b8;
+  --mc-4: #c2318f;
+  --mc-5: #9c5a1a;
+}
+.measure-colors [data-color='1'] {
+  --c: var(--mc-1);
+  --c-fill: var(--mc-fill-1);
+}
+.measure-colors [data-color='2'] {
+  --c: var(--mc-2);
+  --c-fill: var(--mc-fill-2);
+}
+.measure-colors [data-color='3'] {
+  --c: var(--mc-3);
+  --c-fill: var(--mc-fill-3);
+}
+.measure-colors [data-color='4'] {
+  --c: var(--mc-4);
+  --c-fill: var(--mc-fill-4);
+}
+.measure-colors [data-color='5'] {
+  --c: var(--mc-5);
+  --c-fill: var(--mc-fill-5);
+}
+.measure-colors [data-color='6'] {
+  --c: var(--mc-6);
+  --c-fill: var(--mc-fill-6);
+}
+.home-chart {
+  min-width: 0;
+}
+.home-chart-wait .ds-skeleton {
+  height: 250px;
+}
+.home-chart-empty {
+  display: grid;
+  place-items: center;
+  min-height: 250px;
+  margin: 0;
+  color: var(--ds-ink-3);
+  font-size: var(--ds-text-sm);
+  text-align: center;
+}
+.home-plot {
+  position: relative;
+}
+.home-plot svg {
+  display: block;
+  overflow: visible;
+  touch-action: pan-y;
+}
+.home-plot text {
+  fill: var(--ds-ink-3);
+  font-size: 11.5px;
+  font-variant-numeric: tabular-nums;
+}
+.home-grid {
+  stroke: var(--ds-line);
+}
+.home-plot g[data-color] {
+  color: var(--c);
+}
+.home-line {
+  fill: none;
+  stroke: var(--c);
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+/* The curve is drawn from the left, then the fill under it comes up. */
+.home-line[pathLength] {
+  stroke-dasharray: 1;
+  animation: home-draw 0.8s cubic-bezier(0.3, 0.7, 0.2, 1) backwards;
+}
+.home-line--open {
+  stroke-dasharray: 4 4;
+  animation: home-fade 0.3s ease 0.7s backwards;
+}
+.home-area {
+  fill: var(--c);
+  opacity: 0.1;
+  animation: home-fade 0.5s ease 0.35s backwards;
+}
+.home-guide {
+  stroke: var(--ds-line-strong);
+}
+.home-dot {
+  fill: var(--c);
+  stroke: var(--ds-surface);
+  stroke-width: 2;
+}
+.home-readout-row {
+  position: absolute;
+  inset: 0 0 auto;
+  display: flex;
+  pointer-events: none;
+}
+.home-readout-row[data-side='left'] {
+  flex-direction: row-reverse;
+}
+.home-readout-row > i {
+  flex: 0 1 calc(var(--gap) + 12px);
+}
+.home-readout {
+  flex: none;
+  display: grid;
+  gap: 1px;
+  max-width: 100%;
+  padding: var(--ds-space-2) var(--ds-space-3);
+  border: 1px solid var(--ds-line);
+  border-radius: var(--ds-radius-md);
+  background: var(--ds-surface);
+  box-shadow: var(--ds-shadow-md);
+}
+.home-readout > span {
+  color: var(--ds-ink-3);
+  font-size: var(--ds-text-xs);
+  line-height: 1.5;
+}
+.home-readout p {
+  display: flex;
+  align-items: baseline;
+  gap: var(--ds-space-2);
+  color: var(--ds-ink-2);
+  font-size: var(--ds-text-xs);
+  line-height: 1.7;
+}
+/* A short stroke of the curve's colour keys each row; the value leads, the name follows. */
+.home-readout p > i {
+  flex: none;
+  align-self: center;
+  width: 12px;
+  height: 3px;
+  border-radius: 2px;
+  background: var(--c);
+}
+.home-readout b {
+  color: var(--ds-ink);
+  font-size: var(--ds-text-md);
+  font-variant-numeric: tabular-nums;
+}
+.home-scale {
+  margin-top: var(--ds-space-1);
+  color: var(--ds-ink-3);
+  font-size: var(--ds-text-xs);
+}
+.home-more {
+  margin: var(--ds-space-1) calc(-1 * var(--ds-space-2)) 0 auto;
+  display: flex;
+}
+/* A reload keeps the frame: the last reading stays, dimmed, until the new one is in. */
+@keyframes home-draw {
+  from {
+    stroke-dashoffset: 1;
+  }
+}
+@keyframes home-fade {
+  from {
+    opacity: 0;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .home-line,
+  .home-area {
+    animation: none;
+  }
+}

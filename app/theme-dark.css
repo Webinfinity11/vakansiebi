@@ -2722,6 +2722,10 @@
 :root[data-theme='dark'] .invoice-paper a:focus-visible {
   outline: none;
 }
+:root[data-theme='dark'] .invoice-page .invoice-status {
+  border: 0;
+  background: none !important;
+}
 :root[data-theme='dark'] .invoice-paper footer {
   border: 0;
   background: none;
@@ -2857,6 +2861,17 @@
 @media (max-width: 900px) {
   :root[data-theme='dark'] .cv-guide-steps li:first-child {
     border-top: 0;
+  }
+}
+@media (max-width: 760px) {
+  :root[data-theme='dark'] .cv-shell .cv-toolbar .cv-segment {
+    border: 0;
+    background: none;
+  }
+}
+@media (max-width: 760px) {
+  :root[data-theme='dark'] .cv-shell .cv-layout[data-view='template'] .cv-style {
+    border-bottom: 0;
   }
 }
 

@@ -78,18 +78,17 @@
   padding-bottom: var(--jobx-space-20px);
   border-bottom: 1px solid var(--ds-line);
 }
-.invoice-status {
-  background: var(--ds-warning-soft);
-  color: var(--ds-warning);
+/* Plain words, as every other status: red only where money is stuck. */
+.invoice-page .invoice-status {
+  padding: 0;
+  border: 0;
+  background: none !important;
+  color: var(--ds-ink);
 }
-.invoice-status-paid,
-.invoice-status-refunded {
-  background: var(--ds-success-soft);
-  color: var(--ds-success);
+.invoice-page .invoice-status-paid {
+  color: var(--ds-accent-ink);
 }
-.invoice-status-cancelled,
-.invoice-status-refund_required {
-  background: var(--ds-danger-soft);
+.invoice-page .invoice-status-refund_required {
   color: var(--ds-danger);
 }
 .invoice-parties {
@@ -225,7 +224,7 @@
   .invoice-paper th,
   .invoice-paper td {
     padding: var(--jobx-space-12px) var(--jobx-space-6px);
-    font-size: var(--jobx-font-size-11px);
+    font-size: var(--jobx-font-size-12px);
   }
 }
 @media print {

@@ -1687,244 +1687,11 @@
     text-align: start;
   }
 }
-
-/* Overview: the numbers first, then what needs a hand, then the sources at a glance. */
-.overview {
-  display: grid;
-  gap: 16px;
-}
-.overview-bar {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: space-between;
-  gap: 10px;
-  margin-top: -6px;
-}
-.overview-kpis {
-  display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
-  gap: 12px;
-}
-.overview-kpis button {
-  display: grid;
-  gap: 2px;
-  align-content: start;
-  min-width: 0;
-  padding: 12px 14px 10px;
-  border: 1px solid var(--ds-line);
-  border-radius: var(--ds-radius-lg);
-  background: var(--ds-surface);
-  color: var(--ds-ink);
-  font: inherit;
-  text-align: start;
-  cursor: pointer;
-}
-.overview-kpis span,
-.overview-kpis small {
-  color: var(--ds-ink-3);
-  font-size: var(--ds-text-xs);
-  line-height: 1.5;
-}
-.overview-kpis strong {
-  font-size: var(--ds-text-num);
-  font-weight: 700;
-  font-variant-numeric: tabular-nums;
-  line-height: 1.3;
-}
-.overview-kpis small b.up {
-  color: var(--ds-success);
-}
-.overview-kpis small b.down {
-  color: var(--ds-danger);
-}
-.overview-kpis svg {
-  width: 100%;
-  height: 26px;
-  margin-top: 4px;
-}
-.overview-kpis .overview-kpi-alert {
-  border-color: color-mix(in srgb, var(--ds-danger) 26%, var(--ds-surface));
-}
-.overview-kpis .overview-kpi-alert strong {
-  color: var(--ds-danger);
-}
-.overview-cols {
-  display: grid;
-  grid-template-columns: minmax(0, 1.35fr) minmax(0, 1fr);
-  gap: 16px;
-  align-items: start;
-}
-.overview-card {
-  min-width: 0;
-  border: 1px solid var(--ds-line);
-  border-radius: var(--ds-radius-lg);
-  background: var(--ds-surface);
-}
-.overview-card > header {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 10px;
-  padding: 14px 16px 8px;
-}
-.overview-card > header h2 {
-  margin: 0;
-  font-size: var(--ds-text-section);
-  font-weight: 600;
-}
-.overview-card > header span {
-  color: var(--ds-ink-3);
-  font-size: var(--ds-text-sm);
-}
-.overview-empty,
-.overview-foot {
+.overview-empty {
   margin: 0;
   padding: 4px 16px 14px;
   color: var(--ds-ink-3);
   font-size: var(--ds-text-sm);
-}
-.overview-foot {
-  padding-top: 10px;
-  border-top: 1px solid var(--ds-line);
-  font-size: var(--ds-text-sm);
-}
-.overview-attention {
-  margin: 0;
-  padding: 0 8px 6px;
-  list-style: none;
-}
-.overview-attention li {
-  display: grid;
-  grid-template-columns: auto minmax(0, 1fr) auto;
-  align-items: center;
-  gap: 12px;
-  padding: 10px 8px;
-  border-top: 1px solid var(--ds-line);
-}
-.overview-attention li:first-child {
-  border-top: 0;
-}
-.overview-attention li > svg {
-  align-self: start;
-  margin-top: 2px;
-}
-.overview-attention li[data-tone='crit'] > svg {
-  color: var(--ds-danger);
-}
-.overview-attention li[data-tone='warn'] > svg {
-  color: var(--ds-warning);
-}
-.overview-attention b {
-  font-size: var(--ds-text-sm);
-  font-weight: 600;
-}
-.overview-attention p {
-  margin: 1px 0 0;
-  color: var(--ds-ink-3);
-  font-size: var(--ds-text-sm);
-  line-height: 1.55;
-}
-.overview-attention button {
-  white-space: nowrap;
-}
-.overview-chips {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 4px;
-  margin-top: 5px;
-}
-.overview-chips code {
-  padding: 1px 8px;
-  border-radius: var(--ds-radius-pill);
-  background: var(--ds-danger-soft);
-  color: var(--ds-danger);
-  font: inherit;
-  font-size: var(--ds-text-xs);
-  font-weight: 600;
-  line-height: 1.6;
-}
-.overview-health {
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(140px, 1fr));
-  gap: 8px;
-  padding: 0 16px 16px;
-}
-.overview-health button {
-  display: grid;
-  gap: 1px;
-  align-content: start;
-  padding: 9px 11px;
-  border: 1px solid var(--ds-line);
-  border-radius: var(--ds-radius-md);
-  background: var(--ds-surface);
-  color: var(--ds-ink-3);
-  font: inherit;
-  font-size: var(--ds-text-xs);
-  text-align: start;
-  cursor: pointer;
-}
-.overview-health b {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  color: var(--ds-ink);
-  font-size: var(--ds-text-sm);
-  font-weight: 600;
-}
-.overview-health i {
-  width: 7px;
-  height: 7px;
-  flex: none;
-  border-radius: 50%;
-  background: var(--ds-success);
-}
-.overview-health [data-tone='failed'] {
-  border-color: color-mix(in srgb, var(--ds-danger) 26%, var(--ds-surface));
-  background: var(--ds-danger-soft);
-}
-.overview-health :is([data-tone='bad'], [data-tone='failed']) i {
-  background: var(--ds-danger);
-}
-.overview-health [data-tone='amber'] i {
-  background: var(--ds-warning);
-}
-.overview-health [data-tone='blue'] i {
-  background: var(--ds-accent);
-}
-.overview-health [data-tone='off'],
-.overview-health [data-tone='muted'] {
-  opacity: 0.65;
-}
-.overview-health [data-tone='off'] i,
-.overview-health [data-tone='muted'] i {
-  background: var(--ds-line-strong);
-}
-@media (max-width: 1180px) {
-  .overview-kpis {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
-  .overview-cols {
-    grid-template-columns: minmax(0, 1fr);
-  }
-}
-@media (max-width: 760px) {
-  .overview-kpis {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
-  .overview-kpis svg {
-    display: none;
-  }
-  .overview-attention li {
-    grid-template-columns: auto minmax(0, 1fr);
-  }
-  .overview-attention li > button {
-    grid-column: 2;
-    justify-self: start;
-  }
-  .overview-bar > .ds-btn {
-    width: 100%;
-  }
 }
 
 /* History: grouped by day, a time and who did it in front of each line. */
@@ -2235,27 +2002,8 @@
   padding: 7px 10px;
 }
 /* Cards: the same 20px inside, headers aligned with their content. */
-.admin-shell .overview {
-  gap: var(--ds-space-4);
-}
-.admin-shell .overview-card > header {
-  padding: var(--ds-space-4) 20px var(--ds-space-2);
-}
-.admin-shell .overview-attention {
-  padding: 0 var(--ds-space-3) var(--ds-space-2);
-}
-.admin-shell .overview-health {
-  padding: var(--ds-space-1) 20px 20px;
-}
-.admin-shell .overview-empty,
-.admin-shell .overview-foot {
+.admin-shell .overview-empty {
   padding-inline: 20px;
-}
-.admin-shell .overview-card .history-days :is(h3, ul) {
-  padding-inline: 20px;
-}
-.admin-shell .overview-kpis button {
-  padding: 14px var(--ds-space-4) var(--ds-space-3);
 }
 .admin-shell .posting {
   margin-top: 0;
@@ -2296,11 +2044,7 @@
   .admin-shell :is(.reports-section, .posting) {
     padding: var(--ds-space-4);
   }
-  .admin-shell .overview-card > header,
-  .admin-shell .overview-health,
-  .admin-shell .overview-empty,
-  .admin-shell .overview-foot,
-  .admin-shell .overview-card .history-days :is(h3, ul) {
+  .admin-shell .overview-empty {
     padding-inline: var(--ds-space-4);
   }
 }
@@ -2334,17 +2078,17 @@
 }
 
 /* Tiles: numbers that open a list. Same hover, focus and chosen state wherever they appear. */
-:is(.overview-kpis, .overview-health, .vacancy-kpis, .admin-stats) button {
+:is(.vacancy-kpis, .admin-stats) button {
   transition:
     border-color 0.15s,
     box-shadow 0.15s;
 }
-:is(.overview-kpis, .overview-health, .vacancy-kpis, .admin-stats)
+:is(.vacancy-kpis, .admin-stats)
   button:hover:not(:disabled) {
   border-color: color-mix(in srgb, var(--ds-accent) 26%, var(--ds-surface));
   box-shadow: var(--ds-shadow-sm);
 }
-:is(.overview-kpis, .overview-health, .vacancy-kpis, .admin-stats)
+:is(.vacancy-kpis, .admin-stats)
   button:focus-visible {
   outline: none;
   box-shadow: 0 0 0 3px var(--ds-focus);
@@ -2572,14 +2316,6 @@
   font-size: var(--ds-text-sm);
   line-height: 1.6;
 }
-.overview-clear {
-  display: flex;
-  align-items: center;
-  gap: var(--ds-space-2);
-}
-.overview-clear > svg {
-  color: var(--ds-success);
-}
 
 /* Disclosure blocks: a lucide chevron instead of the browser's triangle, turning as it opens. */
 :is(.admin-shell, .edit-sheet) details > summary {
@@ -2629,22 +2365,7 @@ details[open] > summary > .admin-summary-mark {
 :is(.admin-shell, .edit-sheet) .raw-details .raw-text {
   color: var(--ds-ink-2);
 }
-
-/* Overview: source tiles wrap a long host name instead of running into the edge. */
-.admin-shell .overview-health b {
-  min-width: 0;
-  overflow-wrap: anywhere;
-}
-.admin-shell .overview-health button {
-  min-width: 0;
-}
 /* A ghost link in a card header lines its text up with the card's content edge. */
-.admin-shell .overview-card > header > .ds-btn--ghost {
-  margin-inline-end: calc(-1 * var(--ds-space-2));
-}
-.admin-shell .overview-card > header > span {
-  font-variant-numeric: tabular-nums;
-}
 
 /* History: the scopes and the refresh share one row. */
 .history-panel {
@@ -2904,7 +2625,7 @@ details[open] > summary > .admin-summary-mark {
 .admin-shell .admin-stats button.stat-active strong {
   color: var(--ds-accent-ink);
 }
-:is(.overview-kpis, .overview-health, .vacancy-kpis, .admin-stats) button {
+:is(.vacancy-kpis, .admin-stats) button {
   transition:
     border-color var(--ds-duration-fast) var(--ds-ease),
     box-shadow var(--ds-duration) var(--ds-ease);
@@ -3049,10 +2770,6 @@ details[open] > summary > .admin-summary-mark {
   }
   .edit-sheet .edit-form :is(input, textarea) {
     min-height: var(--ds-control-touch);
-  }
-  /* Five overview tiles in two columns: the last one takes the whole row, no gap beside it. */
-  .admin-shell .overview-kpis > :last-child:nth-child(odd) {
-    grid-column: 1 / -1;
   }
   .admin-shell .admin-job {
     flex-wrap: wrap;
@@ -4007,8 +3724,75 @@ body:has(.admin-shell) .job-choice-options {
   align-items: center;
   gap: var(--ds-space-2);
 }
-/* The overview's numbers lead somewhere; the arrow says so. */
-.overview-kpis button > span::after {
-  content: ' →';
-  color: var(--ds-accent);
+
+/* ── One quiet set of states ──────────────────────────────────────────────────────────────
+   In the admin a state is plain text: no green, no tinted pill. Red is left for problems. The
+   rules sit on the body because sheets and dialogs open outside the shell. */
+body:has(.admin-shell) {
+  --ds-success: var(--ds-accent-ink);
+  --ds-success-soft: var(--ds-accent-soft);
+}
+body:has(.admin-shell) :is(.ds-badge, .status) {
+  padding: 0;
+  border: 0;
+  /* The dark theme restates these fills with more weight. */
+  background: none !important;
+  color: var(--ds-ink-2);
+}
+body:has(.admin-shell) :is(.ds-badge--accent, .ds-badge--violet, .status-pending) {
+  color: var(--ds-accent-ink);
+}
+body:has(.admin-shell) :is(.ds-badge--danger, .ds-badge--warning) {
+  color: var(--ds-danger);
+}
+/* A title is what the decision is about, so it wraps instead of being cut. */
+.admin-shell .admin-row-title strong,
+.admin-shell .records-main > * {
+  overflow: visible;
+  white-space: normal;
+  text-overflow: clip;
+  overflow-wrap: anywhere;
+}
+@media (max-width: 760px) {
+  /* Placements and invoices: the name and its button share a row, the facts go under them. */
+  .admin-shell .records-rows:not(.records-rows--invoices) > li {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr) auto;
+    gap: 2px var(--ds-space-3);
+    align-items: center;
+  }
+  .admin-shell .records-rows:not(.records-rows--invoices) .records-main {
+    grid-column: 1 / 3;
+  }
+  .admin-shell .records-rows:not(.records-rows--invoices) .records-actions {
+    grid-row: 1;
+    grid-column: 3;
+    width: auto;
+  }
+  .admin-shell .records-rows .records-num {
+    white-space: normal;
+  }
+  .admin-shell .records-rows:not(.records-rows--invoices) .records-num {
+    grid-column: 2 / -1;
+  }
+}
+/* The report under the analytics tabs is a whole card, top edge included. */
+.admin-shell .reports-section.vacancy-performance.performance-clear {
+  padding-top: var(--ds-space-4);
+  border-top: 1px solid var(--ds-line);
+}
+/* Company accounts carry their own pills: the same plain text. */
+.admin-shell .account-pills {
+  column-gap: var(--ds-space-3);
+}
+.admin-shell .account-pill {
+  padding: 0;
+  background: none;
+  color: var(--ds-ink-2);
+}
+.admin-shell .account-pill--ok {
+  color: var(--ds-accent-ink);
+}
+.admin-shell .account-pill--off {
+  color: var(--ds-danger);
 }

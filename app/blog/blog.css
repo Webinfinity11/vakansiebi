@@ -435,3 +435,37 @@
   padding: 0 0 20px;
   border: 0;
 }
+
+/* Phone: the newest article keeps its full picture; the rest are rows with a small one, so the
+   list is read in a few swipes. */
+@media (max-width: 600px) {
+  .blog-grid {
+    gap: var(--ds-space-3);
+  }
+  .blog-card:not(:first-child) {
+    display: grid;
+    grid-template-columns: 112px minmax(0, 1fr);
+    align-items: stretch;
+  }
+  .blog-card:not(:first-child) .blog-card-cover,
+  .blog-card:not(:first-child) .blog-card-cover * {
+    height: 100%;
+    min-height: 0;
+    aspect-ratio: auto;
+    border-bottom: 0;
+  }
+  .blog-card:not(:first-child) .blog-card-cover img {
+    width: 100%;
+    object-fit: cover;
+  }
+  .blog-card:not(:first-child) .blog-card-content {
+    padding: var(--ds-space-3) var(--ds-space-4);
+  }
+  .blog-card:not(:first-child) h2 {
+    font-size: var(--ds-text-md);
+    line-height: 1.45;
+  }
+  .blog-card:not(:first-child) :is(.blog-card-copy p, .blog-read) {
+    display: none;
+  }
+}

@@ -91,3 +91,12 @@ void test('time is said the way it would be spoken', () => {
   assert.equal(whenText(72), '3 დღის წინ');
   assert.equal(whenText(Infinity), 'არასდროს');
 });
+void test('a source whose automatic collecting was paused by hand is not reported as stopped', () => {
+  const paused = { auto_enabled: false, last_success_at: ago(90) };
+  assert.deepEqual(attentionList([source({ name: 'awork.ge', ...paused })], now), []);
+  // The office-Mac sources are never on the server's schedule: their silence still counts.
+  assert.equal(
+    attentionList([source({ name: 'worknet.moh.gov.ge', ...paused })], now)[0].severity,
+    'stopped',
+  );
+});

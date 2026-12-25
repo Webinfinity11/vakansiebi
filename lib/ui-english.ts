@@ -464,7 +464,7 @@ export const englishUi: Readonly<Record<string, string>> = {
     'No jobs in this area. Zoom out or move the map.',
   'ფილტრების გასუფთავება': 'Clear filters',
   'მეტი ვაკანსიის ჩვენება': 'Show more jobs',
-  'სია ·': 'List ·',
+  სია: 'List',
   'ვაკანსიები რუკის ამ ნაწილში': 'Jobs in this part of the map',
   'CV-ის მიმაგრება': 'Attach a CV',
   'მიამაგრე CV და გააგზავნე': 'Attach and send your CV',

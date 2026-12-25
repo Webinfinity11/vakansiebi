@@ -112,25 +112,41 @@
   outline: none;
   box-shadow: inset 0 0 0 3px var(--ds-focus);
 }
-.aa-tab[aria-selected='true'] {
-  background: var(--ds-surface);
-  color: var(--ds-ink);
+/* A count switched on is filled with its colour, as its curve is drawn in it. */
+.aa-tab[aria-pressed='true'] {
+  background: var(--c-fill);
+  color: #fff;
 }
-/* The selected tab is marked by a line along its top as well as its surface. */
-.aa-tab[aria-selected='true']::before {
-  content: '';
-  position: absolute;
-  inset: 0 0 auto;
-  height: 2px;
-  background: var(--ds-accent);
+.aa-tab[aria-pressed='true']:hover {
+  background: var(--c-fill);
+}
+.aa-tab[aria-pressed='true'] :not(i, i *) {
+  color: #fff;
+}
+.aa-tab-label i {
+  display: inline-grid;
+  place-items: center;
+  width: 16px;
+  height: 16px;
+  margin-inline-end: var(--ds-space-2);
+  border: 2px solid var(--c);
+  border-radius: 4px;
+  vertical-align: -3px;
+}
+.aa-tab[aria-pressed='true'] .aa-tab-label i {
+  border-color: #fff;
+  background: #fff;
+  color: var(--c-fill);
+}
+.aa-tabs {
+  margin: 0;
+  padding: 0;
+  border-width: 0 0 1px;
+  min-width: 0;
 }
 .aa-tab-label {
   font-size: var(--ds-text-sm);
   color: var(--ds-ink-3);
-}
-.aa-tab[aria-selected='true'] .aa-tab-label {
-  color: var(--ds-ink-2);
-  font-weight: var(--ds-weight-strong);
 }
 .aa-short {
   display: none;
