@@ -20,7 +20,7 @@ void test('the weekly pass covers a seventh of the live records a day, capped', 
   assert.equal(rotationAllowance(5000), 120);
 });
 
-void test('weekly pass: an explicit gone answer twice a day apart removes; alive and inconclusive change nothing',
+void test('weekly pass: one explicit gone answer removes; alive and inconclusive change nothing',
   { skip: process.env.RUN_DB_TESTS !== '1' }, async () => {
     const url = new URL(process.env.DATABASE_URL!);
     assert.ok(['localhost', '127.0.0.1'].includes(url.hostname));
@@ -74,29 +74,21 @@ void test('weekly pass: an explicit gone answer twice a day apart removes; alive
         'SELECT j.id,j.status,i.missing_since,i.listing_hints FROM jobs j JOIN source_items i ON i.job_id=j.id ORDER BY i.discovered_at')).rows;
 
       const first = await rotateRemovalChecks('awork', deadline());
-      assert.deepEqual(first, { attempted: 3, present: 1, missing: 1, unknown: 1 });
+      assert.deepEqual(first, { attempted: 3, present: 1, missing: 1, removed: 1, unknown: 1 });
       const rows = Object.fromEntries((await state()).map(r => [r.id, r]));
       assert.ok(rows[jobs[0]].listing_hints.removalPresentAt);
-      assert.ok(rows[jobs[1]].missing_since && rows[jobs[1]].listing_hints.removalMissingAt);
+      assert.equal(rows[jobs[1]].status, 'archived', 'one explicit answer removes');
       assert.equal(rows[jobs[2]].missing_since, null, 'an inconclusive answer records nothing');
-      assert.ok((await state()).every(r => r.status === 'published'));
+      assert.equal(rows[jobs[0]].status, 'published');
+      assert.equal(rows[jobs[2]].status, 'published');
 
-      // The same day: nothing to confirm yet, the alive record is not asked again.
+      // The same day: the removed record is not asked again, nor the alive one.
       assert.equal((await checkRemovals('awork', ROTATION_CONFIRMATIONS, deadline())).attempted, 0);
       answers.set(urls[2], () => new Response(pages[2]));
-      assert.deepEqual(await rotateRemovalChecks('awork', deadline()), { attempted: 1, present: 1, missing: 0, unknown: 0 });
-
-      // A day later the second explicit answer removes it.
-      await db().query(`UPDATE source_items SET missing_since=missing_since-interval '21 hours',
-        listing_hints=listing_hints||jsonb_build_object('removalMissingAt',(listing_hints->>'removalMissingAt')::timestamptz-interval '21 hours')
-        WHERE job_id=$1`, [jobs[1]]);
-      const confirm = await checkRemovals('awork', ROTATION_CONFIRMATIONS, deadline());
-      assert.equal(confirm.removed, 1);
+      assert.deepEqual(await rotateRemovalChecks('awork', deadline()), { attempted: 1, present: 1, missing: 0, removed: 0, unknown: 0 });
       const after = Object.fromEntries((await state()).map(r => [r.id, r.status]));
-      assert.equal(after[jobs[1]], 'archived');
-      assert.equal(after[jobs[0]], 'published');
       assert.equal(after[jobs[3]], 'published');
-      assert.equal(requests, 5, 'the record imported two days ago is not requested');
+      assert.equal(requests, 4, 'the record imported two days ago is not requested');
     } finally {
       globalThis.fetch = originalFetch;
       await db().end();

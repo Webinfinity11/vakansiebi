@@ -1,0 +1,438 @@
+[
+ {
+  "sub": "4hospitals",
+  "name": "4Hospitals"
+ },
+ {
+  "sub": "alpha",
+  "name": "ალფა დაზღვევა"
+ },
+ {
+  "sub": "ambarigroup",
+  "name": "ამბარი"
+ },
+ {
+  "sub": "aqualine",
+  "name": "აკვალაინი"
+ },
+ {
+  "sub": "asbc",
+  "name": "iSpace"
+ },
+ {
+  "sub": "assaholding",
+  "name": "ასსა ჰოლდინგი"
+ },
+ {
+  "sub": "asvla",
+  "name": "ასვლა"
+ },
+ {
+  "sub": "aversiclinic",
+  "name": "ავერსის კლინიკა"
+ },
+ {
+  "sub": "bangkok",
+  "name": "რესტორანი ბანგკოკი"
+ },
+ {
+  "sub": "barcentraletbilisi",
+  "name": "Bar Centrale"
+ },
+ {
+  "sub": "bebe",
+  "name": "ბებე +"
+ },
+ {
+  "sub": "bela",
+  "name": "საკონდიტრო “ბელა“"
+ },
+ {
+  "sub": "benefits",
+  "name": "გლობალ ბენეფიტს ჯორჯია"
+ },
+ {
+  "sub": "bermeli",
+  "name": "ბერმელი"
+ },
+ {
+  "sub": "bochorishvili",
+  "name": "აკადემიკოს ვახტანგ ბოჭორიშვილის კლინიკა"
+ },
+ {
+  "sub": "cartubank",
+  "name": "ბანკი ქართუ"
+ },
+ {
+  "sub": "caucasusauto",
+  "name": "კაუკასუს აუტო"
+ },
+ {
+  "sub": "cellfie",
+  "name": "სელფი მობაილი"
+ },
+ {
+  "sub": "cleanworld",
+  "name": "სუფთა სამყარო"
+ },
+ {
+  "sub": "comforter",
+  "name": "კომფორტერი"
+ },
+ {
+  "sub": "company",
+  "name": "კომპანია"
+ },
+ {
+  "sub": "connect",
+  "name": "ნავთობკომპანია ქონექთი"
+ },
+ {
+  "sub": "corso",
+  "name": "აი სი არ თრეიდი"
+ },
+ {
+  "sub": "credits",
+  "name": "კრედიტსერვისი+"
+ },
+ {
+  "sub": "curatio",
+  "name": "კურაციო"
+ },
+ {
+  "sub": "dailygroup",
+  "name": "დეილი ჯგუფი"
+ },
+ {
+  "sub": "dfg",
+  "name": "დუთი ფრი ჯორჯია"
+ },
+ {
+  "sub": "dio",
+  "name": "დიო"
+ },
+ {
+  "sub": "dressup",
+  "name": "Dressup Group"
+ },
+ {
+  "sub": "dspro",
+  "name": "DSPro"
+ },
+ {
+  "sub": "ec",
+  "name": "ელემენტ კონსტრაქშენი"
+ },
+ {
+  "sub": "ecovis",
+  "name": "Ecovis Georgia"
+ },
+ {
+  "sub": "egt-georgia",
+  "name": "EGT Georgia"
+ },
+ {
+  "sub": "elementholding",
+  "name": "ელემენტ ჰოლდინგი"
+ },
+ {
+  "sub": "elplus",
+  "name": "ელ+"
+ },
+ {
+  "sub": "engadi",
+  "name": "ენგადი"
+ },
+ {
+  "sub": "ensogroup",
+  "name": "ენსო ჯგუფი"
+ },
+ {
+  "sub": "euroins",
+  "name": "ევროინს ჯორჯია"
+ },
+ {
+  "sub": "europeanschool",
+  "name": "ევროპული სკოლა"
+ },
+ {
+  "sub": "evex",
+  "name": "ევექსი"
+ },
+ {
+  "sub": "extra",
+  "name": "Extra.ge"
+ },
+ {
+  "sub": "foodgood",
+  "name": "FoodGood"
+ },
+ {
+  "sub": "foodservice",
+  "name": "ფუდსერვისი"
+ },
+ {
+  "sub": "gamezone",
+  "name": "Game Zone"
+ },
+ {
+  "sub": "gbbg",
+  "name": "Georgian Beer and Beverages Group"
+ },
+ {
+  "sub": "gdholding",
+  "name": "GDI"
+ },
+ {
+  "sub": "gita",
+  "name": "საქართველოს ინოვაციებისა და ტექნოლოგიების სააგენტო"
+ },
+ {
+  "sub": "glob",
+  "name": "Global Auto Import"
+ },
+ {
+  "sub": "greenway",
+  "name": "გრინვეი საქართველო"
+ },
+ {
+  "sub": "gulf",
+  "name": "Gulf Georgia"
+ },
+ {
+  "sub": "guli",
+  "name": "კარდიოლოგიური კლინიკა გული"
+ },
+ {
+  "sub": "healthywater",
+  "name": "წყალი მარგებელი"
+ },
+ {
+  "sub": "hitecogroup",
+  "name": "ჰიტეკო ჯგუფი"
+ },
+ {
+  "sub": "ibisstyles",
+  "name": "Ibis Styles Tbilisi Center"
+ },
+ {
+  "sub": "ici-paris",
+  "name": "ისი პარი"
+ },
+ {
+  "sub": "icrhome",
+  "name": "ჩემი სახლი"
+ },
+ {
+  "sub": "icrtrade",
+  "name": "აი სი არ თრეიდი"
+ },
+ {
+  "sub": "imeri",
+  "name": "იმერი"
+ },
+ {
+  "sub": "jaokeni",
+  "name": "ჯაოკენი"
+ },
+ {
+  "sub": "junglefever",
+  "name": "ჯეი ეფ ჯორჯია"
+ },
+ {
+  "sub": "jysk",
+  "name": "JYSK"
+ },
+ {
+  "sub": "kalata",
+  "name": "სუპერმარკეტების ქსელი კალათა"
+ },
+ {
+  "sub": "kenari",
+  "name": "კენარი"
+ },
+ {
+  "sub": "kirurgia",
+  "name": "ერისთავის სახ. ქირურგიის ეროვნული ცენტრი"
+ },
+ {
+  "sub": "kmmhotel",
+  "name": "სასტუმრო KMM"
+ },
+ {
+  "sub": "kontakt",
+  "name": "კონტაქტჰოუმი"
+ },
+ {
+  "sub": "leadercredit",
+  "name": "ლიდერ კრედიტი"
+ },
+ {
+  "sub": "liderfood",
+  "name": "ლიდერფუდი"
+ },
+ {
+  "sub": "lopotaresort",
+  "name": "ლოპოტა სპა რეზორტი"
+ },
+ {
+  "sub": "lucapolare",
+  "name": "Luca Polare"
+ },
+ {
+  "sub": "magniti",
+  "name": "სუპერმარკეტების ქსელი მაგნიტი"
+ },
+ {
+  "sub": "mbc",
+  "name": "მიკრობანკი ემბისი"
+ },
+ {
+  "sub": "medi",
+  "name": "კლინიკა მედი"
+ },
+ {
+  "sub": "medlog",
+  "name": "Medlog"
+ },
+ {
+  "sub": "megalab",
+  "name": "მეგალაბი"
+ },
+ {
+  "sub": "mercure",
+  "name": "Tbilisi Philharmonic Hotel by Mercure"
+ },
+ {
+  "sub": "midea",
+  "name": "Midea"
+ },
+ {
+  "sub": "mikhailovi",
+  "name": "წმ. მიქაელის საუნივერსიტეტო ჰოსპიტალი"
+ },
+ {
+  "sub": "msf",
+  "name": "Marine Shipping and Forwarding"
+ },
+ {
+  "sub": "naturali",
+  "name": "ნატურალი"
+ },
+ {
+  "sub": "navne",
+  "name": "ნავნე"
+ },
+ {
+  "sub": "nazilbe",
+  "name": "ნაზილბე++"
+ },
+ {
+  "sub": "newlife",
+  "name": "Gaia IVF Clinic"
+ },
+ {
+  "sub": "newton",
+  "name": "ნიუტონის თავისუფალი სკოლა"
+ },
+ {
+  "sub": "next",
+  "name": "NEXT"
+ },
+ {
+  "sub": "niks",
+  "name": "PODSY"
+ },
+ {
+  "sub": "nl",
+  "name": "ახალი სიცოცხლე"
+ },
+ {
+  "sub": "nutrimax",
+  "name": "ნუტრიმაქსი"
+ },
+ {
+  "sub": "oktopus",
+  "name": "Oktopus Fitness Club"
+ },
+ {
+  "sub": "optimo",
+  "name": "Optimo"
+ },
+ {
+  "sub": "prime",
+  "name": "სადაზღვევო კომპანია პრაიმი"
+ },
+ {
+  "sub": "primegroup",
+  "name": "Prime Group"
+ },
+ {
+  "sub": "qebuliclimate",
+  "name": "ქებული კლიმატი"
+ },
+ {
+  "sub": "radissonred",
+  "name": "Radisson RED"
+ },
+ {
+  "sub": "scapp",
+  "name": "scapp"
+ },
+ {
+  "sub": "sf",
+  "name": "სტანდარტ ფინანსი"
+ },
+ {
+  "sub": "shilda",
+  "name": "ღვინის კომპანია შილდა"
+ },
+ {
+  "sub": "smartfin",
+  "name": "სმარტ ფინანსი"
+ },
+ {
+  "sub": "spar",
+  "name": "SPAR Georgia"
+ },
+ {
+  "sub": "sparcareer",
+  "name": "SPAR Georgia"
+ },
+ {
+  "sub": "sparvake",
+  "name": "სპარ ვაკე"
+ },
+ {
+  "sub": "superstore",
+  "name": "Super"
+ },
+ {
+  "sub": "tfox",
+  "name": "თიფოქსი"
+ },
+ {
+  "sub": "vacancy",
+  "name": "Semeto"
+ },
+ {
+  "sub": "waymart",
+  "name": "ვეი მარტი"
+ },
+ {
+  "sub": "wishlist",
+  "name": "Wishlist"
+ },
+ {
+  "sub": "wyndhambatumi",
+  "name": "სასტუმრო Wyndham Batumi"
+ },
+ {
+  "sub": "yoyoso",
+  "name": "YOYOSO"
+ },
+ {
+  "sub": "zodi",
+  "name": "ზოდი"
+ }
+]

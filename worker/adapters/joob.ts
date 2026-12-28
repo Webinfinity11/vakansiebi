@@ -26,6 +26,12 @@ function archivePath(back: number) {
   return `/${day.getUTCFullYear()}/${String(day.getUTCMonth() + 1).padStart(2, '0')}/${String(day.getUTCDate()).padStart(2, '0')}/`;
 }
 
+/** The archive of one calendar day (YYYY-MM-DD): every post of that day on one page. */
+export function joobDayArchive(day: string) {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(day)) throw Error('Invalid day');
+  return `${ORIGIN}/${day.replaceAll('-', '/')}/`;
+}
+
 type Posting = {
   '@type'?: unknown;
   datePublished?: unknown;

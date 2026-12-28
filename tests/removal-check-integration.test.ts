@@ -8,7 +8,7 @@ import { checkRemovals, markRemovalCandidates } from '../worker/removal-check';
 import { runSource } from '../worker/run';
 import { getSourceConfig } from '../worker/adapters';
 
-void test('snapshot candidates need two explicit answers, preserves alternatives/submissions, and never removes on transient responses',
+void test('snapshot candidates leave on one explicit answer; alternatives/submissions are preserved and transient responses never remove',
   { skip: process.env.RUN_DB_TESTS !== '1' }, async () => {
     const url = new URL(process.env.DATABASE_URL!);
     assert.ok(['localhost', '127.0.0.1'].includes(url.hostname));
@@ -71,21 +71,16 @@ void test('snapshot candidates need two explicit answers, preserves alternatives
       const item = async () => (await db().query('SELECT missing_since,listing_hints,error FROM source_items WHERE job_id=$1', [jobs[0]])).rows[0];
       assert.equal((await run()).attempted, 0, 'no candidate, no request: there is no rotation');
       assert.equal(await mark(), 4, 'native submissions are never nominated');
-      // An old nomination alone must not let the first explicit answer remove anything.
-      await age();
+      // One explicit answer from the vacancy's own page removes it (owner, 2026-12-28).
       const first = await run();
       assert.equal(first.attempted, 4);
-      assert.equal(first.removed, 0);
-      assert.equal(await mark(), 0, 'rediscovery does not restart or advance evidence');
-      assert.equal((await run()).attempted, 0, 'same-day retry sends no requests');
-      assert.ok((await states()).every(j => j.status === 'published'));
-      await age();
-      status = 410;
-      assert.equal((await run()).removed, 4);
+      assert.equal(first.removed, 4);
+      assert.equal(await mark(), 0, 'rediscovery nominates nothing again');
+      assert.equal((await run()).attempted, 0, 'a removed record is not requested again');
       const rows = await states();
       for (const n of [0, 1]) assert.equal(rows.find(j => j.id === jobs[n]).status, 'archived');
       for (const n of [2, 3, 4]) assert.equal(rows.find(j => j.id === jobs[n]).status, 'published');
-      assert.equal(detailCalls, 8, 'submissions are never requested');
+      assert.equal(detailCalls, 4, 'submissions are never requested');
 
       // Only job 0 from here on: an inconclusive answer voids the first confirmation.
       const reset = async () => {
@@ -96,27 +91,19 @@ void test('snapshot candidates need two explicit answers, preserves alternatives
       };
       for (const uncertain of [429, 503]) {
         await reset();
-        status = 404;
-        assert.equal((await run()).missing, 1);
-        await age();
         status = uncertain;
         assert.equal((await run()).unknown, 1);
-        assert.equal((await item()).listing_hints.removalMissingAt, undefined);
+        assert.equal((await item()).listing_hints?.removalMissingAt, undefined);
         await mark();
         assert.equal((await run()).attempted, 0, 'inconclusive answers back off');
-        await age();
-        status = 404;
-        assert.equal((await run()).removed, 0, 'unknown followed by 404 is only a first answer');
         assert.equal((await states()).find(j => j.id === jobs[0]).status, 'published');
       }
-      // Alive although unlisted: evidence cleared and not nominated again for a week.
+      // Listed again although nominated: evidence cleared and not nominated again for a week.
       await reset();
-      status = 404;
-      await run();
       listed.push('90000');
       await mark();
       assert.equal((await item()).missing_since, null);
-      assert.equal((await item()).listing_hints.removalMissingAt, undefined, 'reappearing voids evidence');
+      assert.equal((await item()).listing_hints?.removalMissingAt, undefined, 'reappearing voids evidence');
       await db().query(`UPDATE source_items SET listing_hints=jsonb_build_object('removalPresentAt',now()) WHERE job_id=$1`, [jobs[0]]);
       listed.pop();
       assert.equal(await mark(), 0);

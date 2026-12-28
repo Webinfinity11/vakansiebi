@@ -76,6 +76,12 @@ export type SourceModule = {
    * reads it. The worker then walks the whole listing and re-dates what the board re-dated.
    */
   listedDocuments?(text: string): Map<string, string>;
+  /**
+   * The source has no listing of its own: each "page" is the career board of one employer we
+   * already know, in a fixed order. Pages are read in rotation from a stored cursor, an empty
+   * board is ordinary, and one board that fails does not stop the others.
+   */
+  employerBoards?: boolean;
   /** Statuses, besides 404 and 410, with which this board answers for a withdrawn vacancy. */
   goneStatuses?: readonly number[];
   /** Larger JSON pages (embedded logos) need more room than an HTML page. */

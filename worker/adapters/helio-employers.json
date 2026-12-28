@@ -1,0 +1,510 @@
+[
+ {
+  "slug": "aldagi",
+  "name": "სადაზღვევო კომპანია ალდაგი"
+ },
+ {
+  "slug": "alta",
+  "name": "ალტა"
+ },
+ {
+  "slug": "amboli",
+  "name": "ამბოლი",
+  "pages": 4
+ },
+ {
+  "slug": "ants",
+  "name": "ენთები"
+ },
+ {
+  "slug": "argo-management",
+  "name": "სასტუმრო რადისონ ბლუ ბათუმი"
+ },
+ {
+  "slug": "auto-gallery-llc",
+  "name": "ავტო გალერი"
+ },
+ {
+  "slug": "biograpi-living",
+  "name": "ბიოგრაფი ლივინგ"
+ },
+ {
+  "slug": "blue-waters-ltd",
+  "name": "Blue Waters"
+ },
+ {
+  "slug": "bokhua-center",
+  "name": "ბოხუას სახელობის კარდიოვასკულარული ცენტრი"
+ },
+ {
+  "slug": "boomerang-films-llc",
+  "name": "ბუმერანგ ფილმსი"
+ },
+ {
+  "slug": "british-georgian-academy",
+  "name": "ბრიტანულ-ქართული აკადემია"
+ },
+ {
+  "slug": "british-international-school-of-tbilisi",
+  "name": "თბილისის ბრიტანული საერთაშორისო სკოლა"
+ },
+ {
+  "slug": "burberry",
+  "name": "მაღაზია Burberry"
+ },
+ {
+  "slug": "caraps-medline",
+  "name": "კარაპს მედლაინი"
+ },
+ {
+  "slug": "caucasus medical centre",
+  "name": "კავკასიის მედიცინის ცენტრი"
+ },
+ {
+  "slug": "cenomi",
+  "name": "AFG Retail Georgia (Cenomi)"
+ },
+ {
+  "slug": "ceramica-georgia",
+  "name": "Ceramica Georgia"
+ },
+ {
+  "slug": "claret-horizon-trading-georgia",
+  "name": "კლარეტ ჰორაიზონ ჰოლდინგ"
+ },
+ {
+  "slug": "countman",
+  "name": "Countman"
+ },
+ {
+  "slug": "domino",
+  "name": "ჰიპერმარკეტი Domino"
+ },
+ {
+  "slug": "dressarium",
+  "name": "დრესარიუმი"
+ },
+ {
+  "slug": "dunkin",
+  "name": "დანკინ`"
+ },
+ {
+  "slug": "elit-electronics",
+  "name": "ელიტი"
+ },
+ {
+  "slug": "eurocredit",
+  "name": "მისო ევროკრედიტი"
+ },
+ {
+  "slug": "evolvexe",
+  "name": "Evolvexe"
+ },
+ {
+  "slug": "fino",
+  "name": "ფინო"
+ },
+ {
+  "slug": "gec",
+  "name": "GEC Business Growth Services"
+ },
+ {
+  "slug": "geo-hospitals",
+  "name": "ჯეო ჰოსპიტალსი"
+ },
+ {
+  "slug": "georgia-hospitality-management-group-gudauri-llc",
+  "name": "Gudauri Lodge"
+ },
+ {
+  "slug": "georgian-hotel-management",
+  "name": "რადისონ ბლუ ივერია"
+ },
+ {
+  "slug": "gepha",
+  "name": "გეფა"
+ },
+ {
+  "slug": "gm-pharm",
+  "name": "GM Pharma"
+ },
+ {
+  "slug": "goodwill",
+  "name": "გუდვილი"
+ },
+ {
+  "slug": "gorgia",
+  "name": "გორგია"
+ },
+ {
+  "slug": "gpi-holding",
+  "name": "ჯიპიაი ჰოლდინგი"
+ },
+ {
+  "slug": "gt-motors",
+  "name": "GT Motors"
+ },
+ {
+  "slug": "gwp",
+  "name": "ჯორჯიან უოთერ ენდ ფაუერი"
+ },
+ {
+  "slug": "helio",
+  "name": "ჰელიო"
+ },
+ {
+  "slug": "hot-dog-room",
+  "name": "ჰოთ-დოგ რუმი"
+ },
+ {
+  "slug": "iashvili-children-central-hospital",
+  "name": "იაშვილის სახ. ბავშვთა ცენტრ. საავადმყოფო"
+ },
+ {
+  "slug": "ilaria-consulting-llc",
+  "name": "Ilaria"
+ },
+ {
+  "slug": "imedi-l",
+  "name": "იმედი L"
+ },
+ {
+  "slug": "inova",
+  "name": "სამედიცინო ცენტრი ინოვა"
+ },
+ {
+  "slug": "insurance-company-irao",
+  "name": "ირაო - ვენის სადაზღვევო ჯგუფი"
+ },
+ {
+  "slug": "intelexpress",
+  "name": "ინტელიექსპრესი"
+ },
+ {
+  "slug": "iv-bokeria-university-hospital",
+  "name": "ვიანი - თბილისის რეფერალური ჰოსპიტალი"
+ },
+ {
+  "slug": "jsc-aero-structure-technologies-cyclone-",
+  "name": "აეროსტრუქტურების ტექნოლოგიები"
+ },
+ {
+  "slug": "jsc-credo-bank",
+  "name": "კრედო ბანკი",
+  "pages": 8
+ },
+ {
+  "slug": "jsc-insurance-company-unison",
+  "name": "უნისონი"
+ },
+ {
+  "slug": "jsc-oppa",
+  "name": "PayBox"
+ },
+ {
+  "slug": "jsc-panex",
+  "name": "Panex"
+ },
+ {
+  "slug": "jsc-terabank",
+  "name": "ტერაბანკი"
+ },
+ {
+  "slug": "kiketi-farm-hotels",
+  "name": "კიკეთის ფერმის სასტუმროები"
+ },
+ {
+  "slug": "kiwi-llc",
+  "name": "KiwiPost"
+ },
+ {
+  "slug": "kokhta-bakuriani",
+  "name": ""
+ },
+ {
+  "slug": "lactalis-georgia",
+  "name": "ლაქტალის ჯორჯია - სანტე"
+ },
+ {
+  "slug": "lazika-capital",
+  "name": "ლაზიკა კაპიტალი"
+ },
+ {
+  "slug": "leader-system",
+  "name": "Tintakol"
+ },
+ {
+  "slug": "lemon",
+  "name": "სამორინე ივერია"
+ },
+ {
+  "slug": "libre",
+  "name": "ლიბრე"
+ },
+ {
+  "slug": "llc-asterbit",
+  "name": "Asterbit"
+ },
+ {
+  "slug": "llc-elt-building",
+  "name": "იელთი ჯგუფი"
+ },
+ {
+  "slug": "ltd-aromaco",
+  "name": "არომაკო"
+ },
+ {
+  "slug": "ltd-aversi-rational",
+  "name": "ავერსი-რაციონალი"
+ },
+ {
+  "slug": "ltd-be-group-2019",
+  "name": "ბი ჯგუფი"
+ },
+ {
+  "slug": "ltd-body-shop",
+  "name": "ბოდი შოპი"
+ },
+ {
+  "slug": "ltd-bs-2-georgia",
+  "name": "ბს/2 ჯორჯია"
+ },
+ {
+  "slug": "ltd-gpc",
+  "name": "ჯპს"
+ },
+ {
+  "slug": "ltd-jibe",
+  "name": "ჯიბე cash & carry",
+  "pages": 4
+ },
+ {
+  "slug": "ltd-lemon",
+  "name": "რესტორანი რესპუბლიკა"
+ },
+ {
+  "slug": "ltd-mediclub-georgia",
+  "name": "მედიქლაბჯორჯია"
+ },
+ {
+  "slug": "ltd-miniso-georgia",
+  "name": "Miniso"
+ },
+ {
+  "slug": "ltd-nami-8",
+  "name": "ნამი 8"
+ },
+ {
+  "slug": "ltd-omega",
+  "name": "მეგატექნიკა"
+ },
+ {
+  "slug": "ltd-ori-nabiji",
+  "name": "ორი ნაბიჯი"
+ },
+ {
+  "slug": "ltd-pb-services",
+  "name": "ფიბი სერვისის"
+ },
+ {
+  "slug": "ltd-pharmadepot",
+  "name": "ფარმადეპო"
+ },
+ {
+  "slug": "ltd-qalamani",
+  "name": "სალამანდრა"
+ },
+ {
+  "slug": "ltd-skillwill",
+  "name": "სქილვილ"
+ },
+ {
+  "slug": "ltd-tegeta-logistic",
+  "name": "თეგეტა ლოჯისტიკი"
+ },
+ {
+  "slug": "ltd-toyota-center-tbilisi",
+  "name": "ტოიოტა ცენტრი თბილისი"
+ },
+ {
+  "slug": "ltd-vasadze-bread",
+  "name": "სანდომი"
+ },
+ {
+  "slug": "ltd-zion-orangery",
+  "name": "ზიონი"
+ },
+ {
+  "slug": "mercure-tbilisi-old-town",
+  "name": "Mercure Tbilisi Old Town"
+ },
+ {
+  "slug": "metropol-management",
+  "name": "მეტროპოლი"
+ },
+ {
+  "slug": "microbank-crystal",
+  "name": "მიკრობანკი კრისტალი"
+ },
+ {
+  "slug": "modus-llc",
+  "name": "მოდუსი"
+ },
+ {
+  "slug": "n-tamashobana-mziuri-llc",
+  "name": "თამაშობანა"
+ },
+ {
+  "slug": "newyorker",
+  "name": "New Yorker"
+ },
+ {
+  "slug": "nikora-trade-2",
+  "name": "ნიკორა ტრეიდი",
+  "pages": 4
+ },
+ {
+  "slug": "nova",
+  "name": "ნოვა"
+ },
+ {
+  "slug": "pathology-research-center",
+  "name": "პათოლოგიის კვლევითი ცენტრი"
+ },
+ {
+  "slug": "raymann",
+  "name": "კლინიკა რეიმანი"
+ },
+ {
+  "slug": "sandro",
+  "name": ""
+ },
+ {
+  "slug": "santoni",
+  "name": "Santoni"
+ },
+ {
+  "slug": "scandinavian-auto-tegeta-llc",
+  "name": "სკანდინავიან ავტო თეგეტა"
+ },
+ {
+  "slug": "silk-bank",
+  "name": "სილქ ბანკი"
+ },
+ {
+  "slug": "silk-hospitality",
+  "name": "სილქ ჰოსფითალითი",
+  "pages": 4
+ },
+ {
+  "slug": "silk-road-business-centre",
+  "name": "სასტუმრო ტელეგრაფი"
+ },
+ {
+  "slug": "ska",
+  "name": "SKA"
+ },
+ {
+  "slug": "subway",
+  "name": "საბვეი"
+ },
+ {
+  "slug": "swissotel",
+  "name": "Swissotel Tbilisi"
+ },
+ {
+  "slug": "tba-tegeta-llc",
+  "name": "თი-ბი-ეი თეგეტა"
+ },
+ {
+  "slug": "tbc-insurance",
+  "name": "თიბისი დაზღვევა",
+  "pages": 4
+ },
+ {
+  "slug": "tbc-leasing",
+  "name": "თიბისი ლიზინგი"
+ },
+ {
+  "slug": "tbilisi-central-laboratory",
+  "name": "თბილისის ცენტრალური ლაბორატორია"
+ },
+ {
+  "slug": "tegeta-car-rent-llc",
+  "name": "თეგეტა ქარ რენთი"
+ },
+ {
+  "slug": "tegeta-cars-llc",
+  "name": "თეგეტა ქარსი"
+ },
+ {
+  "slug": "tegeta-green-planet-llc",
+  "name": "თეგეტა გრინ პლანეტი"
+ },
+ {
+  "slug": "tegeta-holding",
+  "name": "კურორტი საირმე"
+ },
+ {
+  "slug": "tegeta-leasing-llc",
+  "name": "თეგეტა ლიზინგი"
+ },
+ {
+  "slug": "tegeta-motors",
+  "name": "თეგეტა მოტორსი",
+  "pages": 3
+ },
+ {
+  "slug": "tegeta-truck-and-bus-llc",
+  "name": "თეგეტა თრაქ ენდ ბასი"
+ },
+ {
+  "slug": "todua-clinic",
+  "name": "თოდუას კლინიკა"
+ },
+ {
+  "slug": "toyota-center-tegeta-llc",
+  "name": "ტოიოტა ცენტრი თეგეტა"
+ },
+ {
+  "slug": "transporter",
+  "name": "ტრანსპორტერი"
+ },
+ {
+  "slug": "tsinandali-estate",
+  "name": "Tsinandali Estate Radisson Collection Hotel"
+ },
+ {
+  "slug": "unicomi-llc",
+  "name": "უნიკომი"
+ },
+ {
+  "slug": "vian",
+  "name": "ვიანი",
+  "pages": 4
+ },
+ {
+  "slug": "vivo-medical-group",
+  "name": "VIVO Medical Group"
+ },
+ {
+  "slug": "voovly",
+  "name": "ვუვლი"
+ },
+ {
+  "slug": "wendys",
+  "name": "ვენდისი"
+ },
+ {
+  "slug": "wissol",
+  "name": "ვისოლ პეტროლიუმ ჯორჯია"
+ },
+ {
+  "slug": "zhordania-clinic",
+  "name": "ი. ჟორდანიას სახელობის კლინიკა"
+ },
+ {
+  "slug": "შპს-“ვიტა-სანა”",
+  "name": "ვიტა სანა"
+ }
+]

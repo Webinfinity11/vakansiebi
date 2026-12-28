@@ -15,7 +15,9 @@ export type DiscoverySource =
   | 'joob'
   | 'dk'
   | 'jobify'
-  | 'teacherjobs';
+  | 'teacherjobs'
+  | 'selfrecruit'
+  | 'helio';
 export type DiscoveryInfo = ListingInfo;
 export const discoverySources: readonly DiscoverySource[] = [
   'hr',
@@ -28,6 +30,9 @@ export const discoverySources: readonly DiscoverySource[] = [
   // Newest first, read until two pages bring nothing new or a page is dated before the window.
   'jobify',
   'teacherjobs',
+  // One page per known employer, read in rotation.
+  'selfrecruit',
+  'helio',
 ];
 const limits = { pages: 1000, total: 1000000, budget: 50 };
 // jobs.ss.ge repeats today's postings in each of its three paid tiers, ~55 pages deep.

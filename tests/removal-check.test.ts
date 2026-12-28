@@ -32,7 +32,6 @@ void test('expired budget, zero allowance and boards without a trusted snapshot 
   for (const [source, limit, deadline] of [
     ['infobatumi', 0, Date.now() + 60000],
     ['infobatumi', 10, Date.now() - 1],
-    ['joob', 10, Date.now() + 60000],
     ['awork', 10, Date.now() + 60000],
     ['hr', 10, Date.now() + 60000],
     ['mushebi', 10, Date.now() + 60000],

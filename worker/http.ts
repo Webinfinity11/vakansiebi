@@ -112,6 +112,8 @@ export const quietSources: readonly SourceId[] = [
   'jobify',
   'teacherjobs',
   'bemor',
+  'selfrecruit',
+  'helio',
 ];
 /** Five seconds between requests to a quiet board: the pace jobs.ge's crawl-delay sets. */
 const quietDelayMs = 5000;

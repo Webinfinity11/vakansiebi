@@ -20,7 +20,9 @@ export type SourceId =
   | 'psp'
   | 'jobify'
   | 'teacherjobs'
-  | 'bemor';
+  | 'bemor'
+  | 'selfrecruit'
+  | 'helio';
 export type ActiveSourceId = Exclude<SourceId, 'samushao'>;
 export const sourceNames: Record<ActiveSourceId, string> = {
   hr: 'hr.ge',
@@ -42,6 +44,8 @@ export const sourceNames: Record<ActiveSourceId, string> = {
   jobify: 'jobify.ge',
   teacherjobs: 'teacherjobs.ge',
   bemor: 'bemor.io',
+  selfrecruit: 'selfrecruit.ge',
+  helio: 'helio-ai.com',
 };
 // Native submissions share the catalogue, but are never crawler targets.
 export const listingSourceNames = { ...sourceNames, jobx: 'JOBX' };
