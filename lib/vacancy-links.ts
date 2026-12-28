@@ -7,7 +7,7 @@ const jobBoards = [
   'jobs.ge', 'hr.ge', 'hr.gov.ge', 'myjobs.ge', 'ss.ge', 'samushao.ge',
   'gancxadebebi.ge', 'joob.ge', 'unijobs.ge', 'mushebi.ge', 'infobatumi.ge',
   'awork.ge', 'worknet.moh.gov.ge', 'job.tl', 'dk.ge', 'cv.ge',
-  'jobify.ge', 'teacherjobs.ge', 'bemor.io',
+  'jobify.ge', 'teacherjobs.ge', 'bemor.io', 'hrgeorgia.ge', 'findjobs.ge',
 ];
 export function isJobBoardUrl(url: string | undefined) {
   if (!url) return false;

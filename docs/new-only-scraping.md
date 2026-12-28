@@ -192,3 +192,12 @@ counted with `linked`), and at the start of each employer-board run copies that 
 board's record now covers are archived as removed. Dry run on the first day: 23 of 57 Helio
 vacancies. jobs.ge automatic publishing was switched back on the same day at the owner's
 request (30 vacancies had been waiting for review).
+
+## hrgeorgia.ge and findjobs.ge (2026-12-28)
+
+Added at the owner's request after being held. Both are read once a day from their vacancy
+sitemap, under the crawler's own name (not a quiet source), 60 vacancies and five minutes a
+run, with the weekly removal check. findjobs.ge is mostly a mirror of other boards: only
+pages it marks as its own posting are imported (about 70); a copied page is "unavailable".
+Known reservations recorded for the owner: hrgeorgia.ge's terms forbid bots and copying, and
+findjobs.ge asks robots to use its partner API for republishing.

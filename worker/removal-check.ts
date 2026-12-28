@@ -28,6 +28,7 @@ export const candidateSources: readonly SourceId[] = ['infobatumi', 'liberty', '
 export const rotationSources: readonly SourceId[] = [
   'myjobs', 'awork', 'hrgov', 'worknet',
   'jobify', 'teacherjobs', 'bemor', 'selfrecruit', 'helio',
+  'hrgeorgia', 'findjobs',
 ];
 const ROTATION_DAYS = 7;
 /** At most this many pages a run per board for the weekly pass. */

@@ -139,7 +139,8 @@ export const findjobs: SourceModule = {
     const lastDay = end('ბოლო დღე: ');
 
     // Chips run city, employment type, category, role; only the category is always there.
-    const chips = head.find('.chip');
+    // A notice chip ("მხოლოდ 18+") may stand before them; it is not a place.
+    const chips = head.find('.chip:not(.chip-brand)');
     const lead = chips
       .slice(0, Math.max(0, chips.index(head.find('.chip.cat-chip').first())))
       .map((_, el) => text($(el).text()))

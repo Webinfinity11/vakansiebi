@@ -22,7 +22,9 @@ export type SourceId =
   | 'teacherjobs'
   | 'bemor'
   | 'selfrecruit'
-  | 'helio';
+  | 'helio'
+  | 'hrgeorgia'
+  | 'findjobs';
 export type ActiveSourceId = Exclude<SourceId, 'samushao'>;
 /** Collected from this Mac (scripts/local-gov-sources.sh): GitHub-hosted runners cannot reach
     them. The two government hosts time out; teacherjobs.ge resets the connection (2026-12-28). */
@@ -49,6 +51,8 @@ export const sourceNames: Record<ActiveSourceId, string> = {
   bemor: 'bemor.io',
   selfrecruit: 'selfrecruit.ge',
   helio: 'helio-ai.com',
+  hrgeorgia: 'hrgeorgia.ge',
+  findjobs: 'findjobs.ge',
 };
 // Native submissions share the catalogue, but are never crawler targets.
 export const listingSourceNames = { ...sourceNames, jobx: 'JOBX' };

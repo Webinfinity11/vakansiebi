@@ -1,3 +1,4 @@
+import '../worker/adapters';
 import test, { type TestContext } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
@@ -89,6 +90,16 @@ void test('own vacancy keeps title, employer, pay, dates and the stated deadline
     findjobs.parseDetail(fixture('detail-direct.html'), findjobs.publicUrl('WNYSRTVB')).title,
     job.title,
   );
+  // A notice chip before the city ("მხოლოდ 18+") is not the place.
+  const noticed = findjobs.parseDetail(
+    fixture('detail-direct.html').replace(
+      '<span class="chip fj-arrive-chip"',
+      '<span class="chip chip-brand fj-arrive-chip">მხოლოდ 18+</span><span class="chip fj-arrive-chip"',
+    ),
+    url,
+  );
+  assert.equal(noticed.city, job.city);
+  assert.equal(noticed.employmentType, job.employmentType);
 });
 
 void test('remote hourly vacancy: no city, no assumed deadline, listing end kept as a fact', (t) => {
