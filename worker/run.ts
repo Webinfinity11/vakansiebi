@@ -60,6 +60,7 @@ import { discoverItems, stageVacancy } from './importer';
 import { refreshEmployerBoard } from './employer-board';
 import { refreshRenewed } from './renewals';
 import { sweepDayArchives } from './day-archives';
+import { retireCarried } from './carried';
 import {
   acquireSourceLease,
   releaseSourceLease,
@@ -180,6 +181,8 @@ export async function runSource(
     const boardUrl = (offset: number) =>
       modules[source]!.listingUrl(1 + ((boardCursor + offset) % boardCount));
     if (employerBoards && !boardCount) throw Error('No employer boards configured');
+    // Copies another board's record now covers leave before anything new is read.
+    if (employerBoards) removed += await retireCarried(source);
     const passBoard = () =>
       db().query(
         'UPDATE sources SET discovery_cursor=discovery_cursor+1 WHERE id=$1',
@@ -446,7 +449,7 @@ export async function runSource(
         if (outcome === 'suppressed') suppressed++;
         if (outcome === 'changed') changed++;
         if (outcome === 'unchanged') unchanged++;
-        if (outcome === 'linked') linked++;
+        if (outcome === 'linked' || outcome === 'duplicate') linked++;
         if (outcome === 'expired') expired++;
         if (outcome === 'outside_window' || outcome === 'undated')
           dateSkipped++;

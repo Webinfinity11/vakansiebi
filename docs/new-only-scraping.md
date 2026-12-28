@@ -182,3 +182,13 @@ answers 20 hours apart described above. On joob.ge any error status counts as go
 403/429, 5xx elsewhere, timeouts and robots denials still decide nothing and end checking for
 the run. The jobs.ge sweep is a listing comparison, not a page answer, and keeps its two
 consecutive absences. jobify, teacherjobs, bemor, selfrecruit and helio joined the weekly pass.
+
+## No doubles from employer boards (2026-12-28)
+
+Owner: no duplicates. A selfrecruit/Helio vacancy is the same as another board's live record
+when the title is identical, one employer name contains the other and the cities do not
+contradict each other (`worker/carried.ts`). Such a vacancy is not imported (`duplicate`,
+counted with `linked`), and at the start of each employer-board run copies that another
+board's record now covers are archived as removed. Dry run on the first day: 23 of 57 Helio
+vacancies. jobs.ge automatic publishing was switched back on the same day at the owner's
+request (30 vacancies had been waiting for review).

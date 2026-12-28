@@ -16,6 +16,7 @@ import {
 } from '../lib/server/google-indexing';
 import { assessVacancy } from './quality';
 import { importDateReason, importVacancyDateReason } from './new-only';
+import { carriedElsewhere } from './carried';
 export function hashVacancy(v: Vacancy) {
   return createHash('sha256').update(JSON.stringify(v)).digest('hex');
 }
@@ -84,7 +85,11 @@ export async function stageVacancy(itemId: string, v: Vacancy, _hours = 6) {
     const skipReason =
       v.deadline && v.deadline < tbilisiDate()
         ? 'expired'
-        : importVacancyDateReason(v);
+        : importVacancyDateReason(v) ||
+          // An employer-board vacancy another board's record already covers is not doubled.
+          (!item.job_id && (await carriedElsewhere(c, v, item.source_id))
+            ? 'duplicate'
+            : null);
     if (skipReason) {
       await c.query(
         `UPDATE source_items SET raw=CASE WHEN raw IS DISTINCT FROM $2::jsonb THEN $2::jsonb ELSE raw END,
