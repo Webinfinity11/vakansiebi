@@ -31,6 +31,9 @@ import { liberty } from './liberty';
 import { mushebi } from './mushebi';
 import { infobatumi } from './infobatumi';
 import { psp } from './psp';
+import { jobify } from './jobify';
+import { teacherjobs } from './teacherjobs';
+import { bemor } from './bemor';
 export type { ListedLink, ListingHints } from './module';
 /** JSON-backed boards live in their own modules; the HTML boards below share this file. */
 export const modules: Partial<Record<SourceId, SourceModule>> = {
@@ -45,6 +48,9 @@ export const modules: Partial<Record<SourceId, SourceModule>> = {
   mushebi,
   infobatumi,
   psp,
+  jobify,
+  teacherjobs,
+  bemor,
 };
 
 type HrAnnouncement = {
@@ -149,6 +155,9 @@ const legacyConfigs = {
   mushebi: mushebi.config,
   infobatumi: infobatumi.config,
   psp: psp.config,
+  jobify: jobify.config,
+  teacherjobs: teacherjobs.config,
+  bemor: bemor.config,
 };
 // Legacy parsing remains for existing audit records; no retired source can be fetched.
 export const configs = {
@@ -168,6 +177,9 @@ export const configs = {
   mushebi: legacyConfigs.mushebi,
   infobatumi: legacyConfigs.infobatumi,
   psp: legacyConfigs.psp,
+  jobify: legacyConfigs.jobify,
+  teacherjobs: legacyConfigs.teacherjobs,
+  bemor: legacyConfigs.bemor,
 };
 /** The document fetched for a public vacancy URL; JSON boards read their public API instead. */
 export function detailRequestUrl(source: SourceId, url: string) {
@@ -1378,6 +1390,9 @@ export const sourceLockIds: Record<SourceId, number> = {
   mushebi: 917424,
   infobatumi: 917425,
   psp: 917426,
+  jobify: 917427,
+  teacherjobs: 917428,
+  bemor: 917429,
 };
 
 // Georgian listings omit the year; compare against their local calendar date, including around midnight/New Year.

@@ -17,7 +17,10 @@ export type SourceId =
   | 'liberty'
   | 'mushebi'
   | 'infobatumi'
-  | 'psp';
+  | 'psp'
+  | 'jobify'
+  | 'teacherjobs'
+  | 'bemor';
 export type ActiveSourceId = Exclude<SourceId, 'samushao'>;
 export const sourceNames: Record<ActiveSourceId, string> = {
   hr: 'hr.ge',
@@ -36,6 +39,9 @@ export const sourceNames: Record<ActiveSourceId, string> = {
   mushebi: 'mushebi.ge',
   infobatumi: 'infobatumi.ge',
   psp: 'vacancy.psp.ge',
+  jobify: 'jobify.ge',
+  teacherjobs: 'teacherjobs.ge',
+  bemor: 'bemor.io',
 };
 // Native submissions share the catalogue, but are never crawler targets.
 export const listingSourceNames = { ...sourceNames, jobx: 'JOBX' };

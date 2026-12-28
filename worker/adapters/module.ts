@@ -70,6 +70,14 @@ export type SourceModule = {
   closedListingIds?(text: string): string[];
   /** Source-specific parse; the shared tail in `parseDetail` normalises and validates. */
   parseDetail(text: string, url: string, hints?: ListingHints): Vacancy;
+  /**
+   * For a small board that renews a vacancy under the same id by moving its posting date, and
+   * whose listing entry is the whole record: each listed id's own document, as `parseDetail`
+   * reads it. The worker then walks the whole listing and re-dates what the board re-dated.
+   */
+  listedDocuments?(text: string): Map<string, string>;
+  /** Statuses, besides 404 and 410, with which this board answers for a withdrawn vacancy. */
+  goneStatuses?: readonly number[];
   /** Larger JSON pages (embedded logos) need more room than an HTML page. */
   maxResponseBytes?: number;
 };

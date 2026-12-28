@@ -1,6 +1,6 @@
 import { db } from '../lib/server/db';
 import type { SourceId } from '../lib/types';
-import { detailRequestUrl, parseDetail, UnavailableVacancy, UnpublishableVacancy } from './adapters';
+import { detailRequestUrl, modules, parseDetail, UnavailableVacancy, UnpublishableVacancy } from './adapters';
 import { sourceFetch, SourceHttpError } from './http';
 import { reconcileAndNotify } from './automation';
 import { archiveRemovedByHand } from './removal-sweep';
@@ -15,14 +15,16 @@ import { archiveRemovedByHand } from './removal-sweep';
  *   removalMissingAt  = first explicit 404/410/unavailable answer
  *   removalPresentAt  = the page was alive although the listing omitted it
  */
-export const candidateSources: readonly SourceId[] = ['infobatumi', 'liberty'];
+/* v.dk.ge is read to its last page on every run (worker/run.ts), which makes the walk a whole
+   listing too; the run nominates only after a walk that reached that last page. */
+export const candidateSources: readonly SourceId[] = ['infobatumi', 'liberty', 'dk'];
 /*
  * Boards whose listing we never read whole: each live record's own page is opened about
  * once a week instead (a seventh of them a day, after new imports, in the time left).
  * An explicit "gone" there starts the same two-answer confirmation as a nomination.
  * gancxadebebi is not here: a removed advertisement redirects ambiguously.
  */
-export const rotationSources: readonly SourceId[] = ['myjobs', 'dk', 'awork', 'hrgov', 'worknet'];
+export const rotationSources: readonly SourceId[] = ['myjobs', 'awork', 'hrgov', 'worknet'];
 const ROTATION_DAYS = 7;
 /** At most this many pages a run per board for the weekly pass. */
 export const ROTATION_CAP = 120;
@@ -36,9 +38,10 @@ export function removalAllowance(batch: number) {
   return Math.min(10, Math.max(0, Math.ceil(batch / 5)));
 }
 export type RemovalObservation = 'present' | 'missing' | 'unknown';
-export function removalObservation(error: unknown): RemovalObservation {
+export function removalObservation(error: unknown, source?: SourceId): RemovalObservation {
+  const gone = [404, 410, ...((source && modules[source]?.goneStatuses) || [])];
   if (error instanceof UnavailableVacancy ||
-      (error instanceof SourceHttpError && [404, 410].includes(error.status))) return 'missing';
+      (error instanceof SourceHttpError && gone.includes(error.status))) return 'missing';
   // A parsed but description-less advertisement still exists.
   if (error instanceof UnpublishableVacancy) return 'present';
   return 'unknown';
@@ -111,7 +114,7 @@ export async function checkRemovals(source: SourceId, limit: number, deadline: n
     try {
       parseDetail(source, await sourceFetch(source, detailRequestUrl(source, item.url)), item.url, item.listing_hints);
     } catch (error) {
-      observation = removalObservation(error);
+      observation = removalObservation(error, source);
     }
     const removed = observation === 'missing' && item.confirmable;
     await db().query(
@@ -178,7 +181,7 @@ export async function rotateRemovalChecks(source: SourceId, deadline: number) {
     try {
       parseDetail(source, await sourceFetch(source, detailRequestUrl(source, item.url)), item.url, item.listing_hints);
     } catch (error) {
-      observation = removalObservation(error);
+      observation = removalObservation(error, source);
     }
     if (observation === 'unknown') {
       result.unknown++;

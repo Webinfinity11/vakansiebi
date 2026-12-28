@@ -178,8 +178,26 @@ void test('a vacancy gone from a board that still answers is reported as removed
   }
 });
 
-void test('only jobs.ge, which allowed it, is read under a browser name', () => {
-  assert.match(requestAgent('jobs'), /^Mozilla\/5\.0 .*Safari/);
+void test('jobs.ge and the quiet boards are read under a browser name; a board that refused is not', () => {
+  for (const source of ['jobs', 'awork', 'dk', 'jobify', 'teacherjobs'] as const)
+    assert.match(requestAgent(source), /^Mozilla\/5\.0 .*Safari/);
+  // hr.ge asked not to be read and jobs.ss.ge blocks the crawler: neither is disguised.
   for (const source of ['ss', 'myjobs', 'hr', 'infobatumi'] as const)
     assert.equal(requestAgent(source), 'ErtadVacancyBot/0.1');
+});
+
+void test('a quiet board is never read faster than every five seconds', () => {
+  const saved = process.env.CRAWL_DELAY_MS;
+  try {
+    delete process.env.CRAWL_DELAY_MS;
+    for (const source of ['awork', 'dk', 'teacherjobs', 'bemor'] as const)
+      assert.equal(sourceDelayMs(source), 5000);
+    process.env.CRAWL_DELAY_MS = '1000';
+    assert.equal(sourceDelayMs('dk'), 5000);
+    process.env.CRAWL_DELAY_MS = '8000';
+    assert.equal(sourceDelayMs('dk'), 8000);
+  } finally {
+    if (saved === undefined) delete process.env.CRAWL_DELAY_MS;
+    else process.env.CRAWL_DELAY_MS = saved;
+  }
 });

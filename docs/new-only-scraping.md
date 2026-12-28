@@ -113,3 +113,33 @@ timeout, parser drift) records nothing and stops the pass for that run. Metrics:
 `removal_rotation` and `removal_check`. `gancxadebebi` is left out: a removed advertisement
 redirects ambiguously. Checked live 2026-12-22: three live pages per board read as alive,
 an invented ID as gone (worknet: closed vacancies gone, an unknown ID inconclusive).
+
+## Renewals on v.dk.ge, new boards, quiet reading (2026-12-28)
+
+v.dk.ge renews a vacancy under the same id by moving `created_at` to the renewal day. Known
+ids are never read again, so such vacancies aged out here (an undated vacancy is shown for 30
+days from its posting date) while the board still listed them: of 158 listed on 2026-12-28, 78
+were archived here and 29 had never been seen, because discovery read the first page only and a
+bulk renewal (42 in one day) pushes that day's new postings behind it.
+
+- The board is now read to its last page on every run (9 pages of 21).
+- A stored vacancy whose listing entry carries a later posting day is replaced by that entry
+  and reconciled (`worker/renewals.ts`); it costs no request, because the listing entry is the
+  whole record (`SourceModule.listedDocuments`). No other source renews.
+- Removal moved from the weekly page pass to nomination: absent from a walk that reached the
+  last page, then two "gone" answers 20 hours apart. `get_by_id` answers 401 for a vacancy that
+  is no longer public (`goneStatuses`); read as "cannot tell", it had stopped every run's check.
+
+New boards, registered switched off by migration 114: `jobify` (home page `?page=N`, six a
+page, no date on cards), `teacherjobs` (the state school-vacancy register, 100 rows a page with
+posting day and deadline) and `bemor` (one page holding every open vacancy). Looked at and not
+added: selfrecruit.ge and Helio (no public list of vacancies or employers; Helio prints no
+posting date), hrgeorgia.ge (its terms forbid bots and copying; nothing posted since
+2026-12-09) and findjobs.ge (an aggregator: 70 of about 5,400 are its own; its crawler page
+asks robots to name themselves and to use its partner API for republishing). Adapters for the
+last two were written and are kept out of the tree until the owner decides.
+
+Owner's decision of 2026-12-28: awork, dk and the three new boards are read like jobs.ge, under
+a browser User-Agent and never faster than one request in five seconds (`quietSources` in
+`worker/http.ts`). robots.txt and crawl-delay still apply. hr.ge and jobs.ss.ge are not on that
+list: a different name must not get round a refusal.
