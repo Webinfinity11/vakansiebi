@@ -100,6 +100,12 @@ void test('own vacancy keeps title, employer, pay, dates and the stated deadline
   );
   assert.equal(noticed.city, job.city);
   assert.equal(noticed.employmentType, job.employmentType);
+  // A listing past its last day has no scale; the header line still gives the posting day.
+  const ended = findjobs.parseDetail(
+    fixture('detail-direct.html').replaceAll('scale-ends', 'scale-gone'),
+    url,
+  );
+  assert.equal(ended.datePosted, job.datePosted);
 });
 
 void test('remote hourly vacancy: no city, no assumed deadline, listing end kept as a fact', (t) => {

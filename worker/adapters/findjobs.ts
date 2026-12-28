@@ -117,8 +117,14 @@ export const findjobs: SourceModule = {
       .find('.scale-ends span')
       .map((_, el) => text($(el).text()))
       .get();
+    // A listing past its last day loses the scale; the header line still carries the day.
+    const headerLine = $('.vac-meta span')
+      .map((_, el) => text($(el).text()))
+      .get();
     const posted =
-      ends.find((s) => s.startsWith('გამოქვეყნდა '))?.slice(12) ?? '';
+      [...ends, ...headerLine]
+        .find((s) => s.startsWith('გამოქვეყნდა '))
+        ?.slice(12) ?? '';
     // The posting day is printed without a year; a listing lives thirty days, so a date
     // that would lie ahead of today belongs to last year.
     let datePosted = shortDate(posted, year);
