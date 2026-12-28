@@ -70,7 +70,7 @@ import { Choice } from '../job-board';
 import { CompanyLogo } from '../company-logo';
 import { CompanyEditor } from './company-editor';
 import type { AdminJob, Source, Vacancy, SourceRun } from '@/lib/types';
-import { categories, listingSourceNames } from '@/lib/types';
+import { categories, listingSourceNames, localSources } from '@/lib/types';
 import { sourceHealth } from '@/lib/scraper-status';
 import { SourceOverview } from './source-overview';
 import { EmployersPanel } from './employers';
@@ -1605,7 +1605,7 @@ export default function AdminPanel() {
                           : !s.auto_enabled
                             ? 'მხოლოდ მოთხოვნით'
                             : Date.parse(s.next_run_at) <= observedAt
-                              ? ['hrgov', 'worknet'].includes(s.id)
+                              ? localSources.includes(s.id)
                                 ? 'ლოკალური შემოწმების მოლოდინში'
                                 : 'ავტომატური გაშვების მოლოდინში'
                               : time(s.next_run_at);
@@ -1613,7 +1613,7 @@ export default function AdminPanel() {
                       const runLabel = s.requested_at
                         ? 'გაშვების რიგშია'
                         : github?.dispatchConfigured &&
-                            !['hrgov', 'worknet'].includes(s.id)
+                            !localSources.includes(s.id)
                           ? 'ახლავე შემოწმება'
                           : 'შემოწმების მოთხოვნა';
                       return (
@@ -2037,7 +2037,7 @@ export default function AdminPanel() {
                           {s.requested_at
                             ? 'გაშვების რიგშია'
                             : github?.dispatchConfigured &&
-                                !['hrgov', 'worknet'].includes(s.id)
+                                !localSources.includes(s.id)
                               ? 'ახლავე შემოწმება'
                               : 'შემოწმების მოთხოვნა'}
                         </button>

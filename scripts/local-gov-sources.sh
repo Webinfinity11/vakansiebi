@@ -13,7 +13,8 @@ cd "$(dirname "$0")/.." || exit 1
 export PATH="/opt/homebrew/opt/node@22/bin:/opt/homebrew/bin:/usr/local/bin:$PATH"
 mkdir -p .local
 pass() {
-  for source in hrgov worknet; do
+  # teacherjobs.ge resets connections from GitHub-hosted runners (2026-12-28), so it is read here too.
+  for source in hrgov worknet teacherjobs; do
     echo "$(date '+%Y-%m-%d %H:%M:%S') start $source"
     CRAWL_BATCH_SIZE="${CRAWL_BATCH_SIZE:-100}" \
       SCRAPE_BUDGET_MINUTES="${SCRAPE_BUDGET_MINUTES:-5}" \

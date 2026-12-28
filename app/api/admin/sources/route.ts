@@ -5,7 +5,7 @@ import { pendingNewItemsWhere } from '@/worker/new-only';
 import { db } from '@/lib/server/db';
 import { githubScraperStatus } from '@/lib/server/scraper-github';
 import { wakeScraper } from '@/lib/server/scraper-control';
-import { sourceNames } from '@/lib/types';
+import { localSources, sourceNames, type SourceId } from '@/lib/types';
 import { scraperMetrics } from '@/lib/server/scraper-metrics';
 import { scraperLimitFields } from '@/lib/scraper-limits';
 import {
@@ -137,7 +137,7 @@ export async function POST(req: Request) {
         );
         if (!r.rowCount) throw new ApiError('ჯერ ჩართე წყარო');
       }
-      if (['hrgov', 'worknet'].includes(data.id))
+      if (localSources.includes(data.id as SourceId))
         return Response.json({
           ok: true,
           message: 'მოთხოვნა შენახულია. Mac-ის შემდეგი შემოწმება დაამუშავებს.',

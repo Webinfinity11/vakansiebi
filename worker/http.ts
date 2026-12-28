@@ -1,6 +1,6 @@
 import robotsParser from 'robots-parser';
 import { setTimeout as delay } from 'node:timers/promises';
-import type { SourceId } from '../lib/types';
+import { localSources, type SourceId } from '../lib/types';
 import { getSourceConfig, maxResponseBytes } from './adapters';
 import { SsNextFallback } from './adapters/ss-next';
 import { httpDiagnostic } from './http-diagnostics';
@@ -19,7 +19,7 @@ export function transientNetworkFailure(error: string) {
 /** Sources that cannot be reached from cloud runners at all are retried tomorrow, not now. */
 export function deferredSourceFailure(source: SourceId, error: string) {
   return (
-    (source === 'hrgov' || source === 'worknet') &&
+    localSources.includes(source) &&
     transientNetworkFailure(error)
   );
 }

@@ -24,6 +24,9 @@ export type SourceId =
   | 'selfrecruit'
   | 'helio';
 export type ActiveSourceId = Exclude<SourceId, 'samushao'>;
+/** Collected from this Mac (scripts/local-gov-sources.sh): GitHub-hosted runners cannot reach
+    them. The two government hosts time out; teacherjobs.ge resets the connection (2026-12-28). */
+export const localSources: readonly SourceId[] = ['hrgov', 'worknet', 'teacherjobs'];
 export const sourceNames: Record<ActiveSourceId, string> = {
   hr: 'hr.ge',
   jobs: 'jobs.ge',
