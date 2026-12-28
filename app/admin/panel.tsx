@@ -72,6 +72,7 @@ import { CompanyEditor } from './company-editor';
 import type { AdminJob, Source, Vacancy, SourceRun } from '@/lib/types';
 import { categories, listingSourceNames } from '@/lib/types';
 import { sourceHealth } from '@/lib/scraper-status';
+import { SourceOverview } from './source-overview';
 import { EmployersPanel } from './employers';
 import { EmployerContacts } from './employer-contacts';
 import { AnalyticsPanel } from './analytics';
@@ -1567,6 +1568,8 @@ export default function AdminPanel() {
             {!sources.length ? (
               <SkeletonRows rows={10} label="წყაროები იტვირთება" />
             ) : (
+              <>
+                <SourceOverview sources={sources} now={observedAt} />
               <div className="ops-table-wrap">
                 <table className="ops-table ops-sources">
                   <thead>
@@ -1706,6 +1709,7 @@ export default function AdminPanel() {
                   </tbody>
                 </table>
               </div>
+              </>
             )}
             <details className="ops-params">
               <summary>

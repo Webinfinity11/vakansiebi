@@ -1,0 +1,60 @@
+/* Sources at a glance: three columns. Plain text, no tinted pills; red only for problems. */
+.source-overview {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: var(--ds-space-3);
+  margin-bottom: var(--ds-space-4);
+}
+.source-overview section {
+  padding: var(--ds-space-3) var(--ds-space-4);
+  border: 1px solid var(--ds-line);
+  border-radius: var(--ds-radius-lg);
+  background: var(--ds-surface, #fff);
+}
+.source-overview h3 {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  margin: 0 0 var(--ds-space-2);
+  font-size: 0.95rem;
+  font-weight: 600;
+}
+.source-overview h3 span {
+  font-size: 1.4rem;
+  font-variant-numeric: tabular-nums;
+}
+.source-overview [data-group='working'] h3 span {
+  color: var(--ds-accent);
+}
+.source-overview [data-group='problem'] h3 span {
+  color: var(--ds-danger);
+}
+.source-overview [data-group='off'] h3 {
+  color: var(--ds-ink-2);
+}
+.source-overview ul {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.source-overview li {
+  display: grid;
+  gap: 2px;
+  padding: var(--ds-space-2) 0;
+  border-top: 1px solid var(--ds-line);
+}
+.source-overview li span,
+.source-overview p {
+  margin: 0;
+  color: var(--ds-ink-2);
+  font-size: 0.85rem;
+  overflow-wrap: anywhere;
+}
+.source-overview [data-group='problem'] li span {
+  color: var(--ds-danger);
+}
+@media (max-width: 860px) {
+  .source-overview {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
