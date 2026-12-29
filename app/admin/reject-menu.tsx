@@ -27,13 +27,13 @@ export function RejectMenu({ disabled, sender, onReject }: {
     <button ref={trigger} type="button" className="ds-btn ds-btn--danger ds-btn--sm" disabled={disabled || busy} aria-expanded={open} aria-controls={id} onClick={() => { setOpen(!open); setError(''); }}>უარყოფა</button>
     {open && <div id={id} className="admin-reject-menu" role="group" aria-label="უარყოფის მიზეზი">
       {!!blocks.length && <label className="admin-reject-spam">
-        <input type="checkbox" checked={spam} disabled={busy} onChange={event => { setSpam(event.target.checked); setError(''); }} />
+        <input type="checkbox" autoFocus checked={spam} disabled={busy} onChange={event => { setSpam(event.target.checked); setError(''); }} />
         <span><strong>სპამია, გამომგზავნი დაიბლოკოს</strong><small>{spam ? `ვაკანსიას აღარ მივიღებთ მისამართიდან ${blocks[0]}${blocks[1] ? ` და ყველა სხვა მისამართიდან @${blocks[1]}` : ''}. უარყოფის წერილი არ გაიგზავნება.` : blocks[0]}</small></span>
       </label>}
       {!spam && <fieldset className="admin-reject-reasons" disabled={busy}>
         <legend>მიზეზი</legend>
         <div>{rejectionReasons.map((value, index) => <label key={value} className="admin-reject-reason">
-          <input type="radio" name={`${id}-reason`} value={value} checked={reason === value} autoFocus={index === 0} onChange={() => setReason(value)} />
+          <input type="radio" name={`${id}-reason`} value={value} checked={reason === value} autoFocus={index === 0 && !blocks.length} onChange={() => setReason(value)} />
           <span>{rejectionLabels[value]}</span>
         </label>)}</div>
         <p className="admin-reject-guidance">კომპანია მიიღებს: {rejectionGuidance[reason]}</p>
