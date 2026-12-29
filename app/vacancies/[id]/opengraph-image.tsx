@@ -17,6 +17,27 @@ const font = (name: string) =>
 const clip = (text: string, max: number) =>
   text.length > max ? text.slice(0, max - 1).trimEnd() + '…' : text;
 
+// Fonts and the logo are identical across all cards in this deployment.
+async function loadAssets() {
+  const [georgianMedium, georgianBold, latinMedium, latinBold, logo] =
+    await Promise.all([
+      font('NotoSansGeorgian-Medium.ttf'),
+      font('NotoSansGeorgian-Bold.ttf'),
+      font('NotoSans-Medium.ttf'),
+      font('NotoSans-Bold.ttf'),
+      readFile(join(process.cwd(), 'public/brand/jobx.png')),
+    ]);
+  const logoSrc = `data:image/png;base64,${logo.toString('base64')}`;
+  return { georgianMedium, georgianBold, latinMedium, latinBold, logoSrc };
+}
+let assets: ReturnType<typeof loadAssets> | undefined;
+function cardAssets() {
+  return (assets ??= loadAssets().catch((error) => {
+    assets = undefined;
+    throw error;
+  }));
+}
+
 export default async function Image({
   params,
 }: {
@@ -31,15 +52,8 @@ export default async function Image({
   }
   const id = decoded ? vacancyIdFrom(decoded) : null;
   const job = id ? await getVacancyPage(id, false).catch(() => null) : null;
-  const [georgianMedium, georgianBold, latinMedium, latinBold, logo] =
-    await Promise.all([
-      font('NotoSansGeorgian-Medium.ttf'),
-      font('NotoSansGeorgian-Bold.ttf'),
-      font('NotoSans-Medium.ttf'),
-      font('NotoSans-Bold.ttf'),
-      readFile(join(process.cwd(), 'public/brand/jobx.png')),
-    ]);
-  const logoSrc = `data:image/png;base64,${logo.toString('base64')}`;
+  const { georgianMedium, georgianBold, latinMedium, latinBold, logoSrc } =
+    await cardAssets();
   // These ASCII equivalents preserve the salary qualifiers without requesting
   // unsupported mathematical glyphs from the remote fallback-font service.
   const pay = job

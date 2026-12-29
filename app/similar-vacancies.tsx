@@ -24,10 +24,13 @@ export function SimilarVacancies({
   id,
   returnTo: initialReturnTo,
   initial,
+  pending = false,
 }: {
   id: string;
   returnTo: string;
   initial?: SimilarVacancy[];
+  /** A Suspense placeholder must not race the server's recommendation query. */
+  pending?: boolean;
 }) {
   const { ui, locale } = useUi();
   const [returnTo, setReturnTo] = useState(initialReturnTo);
@@ -48,7 +51,7 @@ export function SimilarVacancies({
   const excluded = activity.hidden.map((item) => item.id).join(',');
   const key = id + ':' + excluded;
   useEffect(() => {
-    if (!activity.ready || (initial !== undefined && !excluded && retry === 0))
+    if (pending || !activity.ready || (initial !== undefined && !excluded && retry === 0))
       return;
     const controller = new AbortController();
     const query = new URLSearchParams();
@@ -72,7 +75,7 @@ export function SimilarVacancies({
         trackAction(loadFailureAction('similar', error));
       });
     return () => controller.abort();
-  }, [activity.ready, id, excluded, key, retry, initial]);
+  }, [activity.ready, id, excluded, key, retry, initial, pending]);
   const current =
     result?.key === key && result.attempt === retry
       ? result

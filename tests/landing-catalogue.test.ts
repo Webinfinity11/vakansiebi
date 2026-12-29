@@ -415,3 +415,32 @@ void test('background census has one bounded total deadline and rolls back on ti
     else process.env.DATABASE_URL = previous;
   }
 });
+
+void test('footer uses the same links without serializing combined searches or snapshot timestamps', async (t) => {
+  const { db } = await import('../lib/server/db');
+  const { landingCounts, footerCounts, clearLandingCountsCache } =
+    await import('../lib/server/sitemap-data');
+  const previous = process.env.DATABASE_URL;
+  process.env.DATABASE_URL = 'postgresql://kapana@localhost:5432/ertad_test';
+  const row = { category: 'გაყიდვები', trait: null, role: null,
+    subcategory: null, count: 24, computed_at: new Date() };
+  t.mock.method(db(), 'query', async () => ({
+    rows: [{ ...row, city: null }, { ...row, city: 'თბილისი' }],
+  }));
+  try {
+    clearLandingCountsCache();
+    const all = await landingCounts();
+    const footer = await footerCounts();
+    assert.equal(all.length, 2);
+    assert.equal(footer.length, 1);
+    assert.ok(!('computed_at' in footer[0]));
+    assert.deepEqual(landingLinks(footer), landingLinks(all));
+    assert.equal(await landingCounts(), all);
+    clearLandingCountsCache();
+    assert.notEqual(await landingCounts(), all);
+  } finally {
+    clearLandingCountsCache();
+    if (previous === undefined) delete process.env.DATABASE_URL;
+    else process.env.DATABASE_URL = previous;
+  }
+});

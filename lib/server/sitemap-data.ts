@@ -1,6 +1,6 @@
 import { db } from './db';
 import { searchPlan } from './search-plan';
-import { eligibleLandings, type LandingCount } from '../seo-landing';
+import { eligibleLandings, isFooterLanding, type LandingCount } from '../seo-landing';
 
 export type DatedVacancy = { id: string; title: string; lastModified: Date };
 
@@ -111,6 +111,31 @@ export async function readLandingSnapshot(now = Date.now()) {
 export async function allLandingCounts(now = Date.now()) {
   return (await readLandingSnapshot(now)).rows;
 }
+// Reuse only derived public data from the exact same database snapshot.
+// Always check freshness first, including on hits and after worker updates.
+const directories = new WeakMap<LandingSnapshot, {
+  all: LandingCount[];
+  footer: LandingCount[];
+}>();
+
+async function directory() {
+  const snapshot = await readLandingSnapshot();
+  let result = directories.get(snapshot);
+  if (!result) {
+    const all = eligibleLandings(snapshot.rows).map(
+      ({ category, city, trait, role, subcategory, count }) =>
+        ({ category, city, trait, role, subcategory, count }),
+    );
+    result = { all, footer: all.filter(isFooterLanding) };
+    directories.set(snapshot, result);
+  }
+  return result;
+}
+
 export async function landingCounts() {
-  return eligibleLandings(await allLandingCounts());
+  return (await directory()).all;
+}
+
+export async function footerCounts() {
+  return (await directory()).footer;
 }

@@ -165,7 +165,7 @@ export default async function Page(props: Props) {
           !preview ? (
             <Suspense
               key={job.id}
-              fallback={<SimilarVacancies id={job.id} returnTo={from} />}
+              fallback={<SimilarVacancies pending id={job.id} returnTo={from} />}
             >
               <ServerSimilarVacancies job={job} returnTo={from} />
             </Suspense>

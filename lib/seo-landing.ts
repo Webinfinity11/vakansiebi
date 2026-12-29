@@ -885,15 +885,17 @@ export function relatedLandings(
     }))
     .slice(0, 10);
 }
+export function isFooterLanding(row: LandingCount) {
+  return (
+    !row.subcategory &&
+    [row.category, row.city, row.trait, row.role].filter(Boolean).length === 1
+  );
+}
+
 export function landingLinks(rows?: readonly LandingCount[] | null) {
   if (rows)
     return eligibleLandings(rows)
-      .filter(
-        (row) =>
-          !row.subcategory &&
-          [row.category, row.city, row.trait, row.role].filter(Boolean)
-            .length === 1,
-      )
+      .filter(isFooterLanding)
       .sort(
         (a, b) =>
           b.count - a.count || landingPath(a).localeCompare(landingPath(b)),
