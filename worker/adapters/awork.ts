@@ -111,7 +111,13 @@ export const awork: SourceModule = {
           .first()
           .text(),
       ),
-      company: text(root.find('business-card .company-info h4').first().text()),
+      // `.biz-card-title` since the board's December 2026 redesign, `.company-info` before it.
+      company: text(
+        root
+          .find('business-card :is(.company-info, .biz-card-title) h4')
+          .first()
+          .text(),
+      ),
       city: explicitWorkCity({
         description: '',
         facts: [{ label: 'მისამართი', value: fields.get('მისამართი') || '' }],

@@ -1,5 +1,6 @@
 import { nextRunAt, quietIntervalMinutes } from './next-run';
-import { completeDescription } from './linked-description';
+import { completeDescription, requireOwnText } from './linked-description';
+import { withFormattedText } from './enrich';
 import { detailQueueProjection } from './detail-queue';
 import {
   importDateReason,
@@ -375,9 +376,13 @@ export async function runSource(
         // Do not fetch employer attachments for an old/undated vacancy.
         const data = importDateReason(parsed.datePosted)
           ? parsed
-          : await completeDescription(parsed, item.raw, item.failures, {
-              reuseVerified: true,
-            });
+          : withFormattedText(
+              requireOwnText(
+                await completeDescription(parsed, item.raw, item.failures, {
+                  reuseVerified: true,
+                }),
+              ),
+            );
         const outcome = await stageVacancy(
           item.id,
           data,

@@ -5,11 +5,12 @@ import { createHash, createHmac, randomUUID } from 'node:crypto';
 import type { PoolClient } from 'pg';
 import { db, transaction } from './db';
 import { ApiError } from './auth';
-import { submissionSchema, submissionVacancy } from '../job-submission';
+import { contactDestination, submissionSchema, submissionVacancy } from '../job-submission';
 import { vacancySchema } from '../vacancy-schema';
 import { fingerprint } from '../../worker/adapters';
 import { classify } from '../../worker/categories';
 import { readSubmissionLogo, storeSubmissionLogo } from './submission-logos';
+import { assertSenderAllowed } from './submission-blocks';
 import { queueAdminSubmission } from './admin-notifications';
 
 export async function priorSubmission(
@@ -110,6 +111,10 @@ export async function submitJob(
         'ამ დროისთვის განცხადებების ლიმიტი ამოიწურა. სცადეთ მოგვიანებით.',
         429,
       );
+    await assertSenderAllowed(c, [
+      data.notificationEmail,
+      contactDestination(data.contact)?.email,
+    ]);
     const id = randomUUID();
     const logoUrl = await storeSubmissionLogo(c, logo);
     const draft = vacancySchema.parse({

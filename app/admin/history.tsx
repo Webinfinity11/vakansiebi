@@ -92,6 +92,7 @@ const reasons: Record<string, string> = {
   removed: 'წყაროზე აღარ არის',
   unverified: 'ვერ მოწმდება',
   invalid_source_data: 'წყაროს მონაცემები არასრულია',
+  text_elsewhere: 'ტექსტი მხოლოდ სხვა გვერდზეა',
   employer_submission: 'დამსაქმებლის განცხადება',
 };
 const scopes = [

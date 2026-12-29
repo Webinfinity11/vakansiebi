@@ -414,3 +414,36 @@
     white-space: normal;
   }
 }
+
+/* Senders whose vacancies are refused. */
+.admin-shell .reports-section.sender-blocks {
+  margin-top: 24px;
+}
+.sender-blocks-list {
+  margin: var(--ds-space-4) 0 0;
+  padding: 0;
+  list-style: none;
+}
+.sender-blocks-list li {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--ds-space-4);
+  padding: 10px 0;
+  border-top: 1px solid var(--ds-line-soft);
+}
+.sender-blocks-list li > span {
+  display: grid;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.sender-blocks-list small,
+.sender-blocks-empty,
+.sender-blocks-done {
+  color: var(--ds-ink-3);
+}
+.sender-blocks-empty,
+.sender-blocks-done {
+  display: block;
+  margin: var(--ds-space-4) 0 0;
+}

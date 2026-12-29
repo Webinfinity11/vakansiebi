@@ -6,6 +6,7 @@ import {
   parseDetail,
   UnavailableVacancy,
 } from './adapters';
+import { UnpublishableVacancy } from './adapters/module';
 import {
   EmployerHttpError,
   publicPage,
@@ -15,6 +16,7 @@ import {
 import { sourceFetch } from './http';
 import { enrichVacancy } from './enrich';
 import { safeLogoUrl } from '../lib/vacancy-media';
+import { isTextElsewhere, ownIntroduction } from '../lib/vacancy-text-format';
 
 export class ClosedEmployerVacancy extends Error {
   constructor(public title: string) {
@@ -48,6 +50,26 @@ const normalized = (s: string) =>
     .normalize('NFKC')
     .toLowerCase()
     .replace(/[^\p{L}\p{N}]/gu, '');
+function editDistance(a: string, b: string) {
+  let row = Array.from({ length: b.length + 1 }, (_, i) => i);
+  for (let i = 1; i <= a.length; i++) {
+    const next = [i];
+    for (let k = 1; k <= b.length; k++)
+      next[k] = Math.min(next[k - 1] + 1, row[k] + 1, row[k - 1] + (a[i - 1] === b[k - 1] ? 0 : 1));
+    row = next;
+  }
+  return row[b.length];
+}
+/** Case endings and spelling variants of one word: "მცხობლის"/"მცხობელის", "ლოჯისტიკის"/"ლოგისტიკის". */
+function sameWord(word: string, title: string) {
+  if (!/^[ა-ჰ]{6,}$/.test(word)) return false;
+  const stem = word.slice(0, Math.max(5, Math.ceil(word.length * 0.6)));
+  return (title.match(/[ა-ჰ]{6,}/gu) || []).some(
+    (other) =>
+      other.startsWith(stem) ||
+      (word.length >= 9 && other.length >= 9 && editDistance(word, other) <= 2),
+  );
+}
 export function sameLinkedTitle(original: string, linked: string) {
   // Equivalent words seen in bilingual public vacancy titles; no text is translated for display.
   const aliases: Record<string, string> = {
@@ -66,6 +88,25 @@ export function sameLinkedTitle(original: string, linked: string) {
     ბუღალტერი: 'accountant',
     ტრენინგ: 'ტრეინინგ',
     გრანულატორის: 'გრანულატორი',
+    უფროსი: 'senior',
+    მენეჯერი: 'manager',
+    გაყიდვების: 'sales',
+    სისტემის: 'system',
+    ანალიტიკოსი: 'analyst',
+    დეველოპერი: 'developer',
+    თარჯიმანი: 'interpreter',
+    ჩინური: 'chinese',
+    კოორდინატორი: 'coordinator',
+    სატრანსპორტო: 'transportation',
+    ოპერაციების: 'operations',
+    პროდუქტის: 'product',
+    მფლობელი: 'owner',
+    ქოუჩი: 'coach',
+    სექტორის: 'sector',
+    კონტაქტ: 'contact',
+    ცენტრის: 'center',
+    რეზერვაციების: 'reservations',
+    აგენტი: 'agent',
   };
   const terms = (value: string) =>
     value
@@ -76,8 +117,8 @@ export function sameLinkedTitle(original: string, linked: string) {
   const left = terms(original),
     right = terms(linked);
   for (const qualifier of [
-    /(?:^|[^\p{L}])(assistant|ასისტენტი)(?:$|[^\p{L}])/u,
-    /(?:^|[^\p{L}])(senior|უფროსი)(?:$|[^\p{L}])/u,
+    /(?:^|[^\p{L}])(assistant|ასისტენტ(?:ი|ის|ად)?)(?:$|[^\p{L}])/u,
+    /(?:^|[^\p{L}])(senior|უფროს(?:ი|ის|ად)?)(?:$|[^\p{L}])/u,
     /(?:^|[^\p{L}])junior(?:$|[^\p{L}])/u,
   ])
     if (qualifier.test(left) !== qualifier.test(right)) return false;
@@ -89,9 +130,10 @@ export function sameLinkedTitle(original: string, linked: string) {
     left
       .match(/[\p{L}\p{N}]{2,}/gu)
       ?.filter((w) => !['და', 'and'].includes(w)) || [];
+  if (words.length === 1) return sameWord(words[0], right);
   return (
     words.length >= 2 &&
-    words.filter((w) => b.includes(normalized(w))).length >=
+    words.filter((w) => b.includes(normalized(w)) || sameWord(w, right)).length >=
       Math.ceil(words.length * 0.75)
   );
 }
@@ -119,6 +161,12 @@ export function linkedProvider(url: string) {
       u.hostname === 'tp-georgia.softgarden.io'
     )
       return 'jsonld';
+    if (
+      /^(?:www\.)?gpost\.ge$/.test(u.hostname) &&
+      u.pathname === '/info/career-application-form' &&
+      /^\d+$/.test(u.searchParams.get('vacancyId') || '')
+    )
+      return 'gpost';
     if (
       u.hostname.endsWith('libertybank.ge') &&
       u.pathname.includes('/mimdinare-vakansiebi/')
@@ -195,6 +243,13 @@ export function parseLinkedPage(
       .text()
       .trim();
     body = $('.vacancy-content .pagetext').first().html() || '';
+  } else if (provider === 'gpost') {
+    title = $('.career-detail__head--title').first().text().trim();
+    body = $('.career-detail__body').first().html() || '';
+  } else if (provider === 'jsonld' && $('.hh-job-description').length === 1) {
+    // HireHive no longer prints structured data on every posting; the visible text is the same.
+    title = $('h1.hh-job-title').first().text().trim();
+    body = $('.hh-job-description').html() || '';
   } else if (provider === 'jsonld') {
     const posts: Record<string, unknown>[] = [];
     $('script[type="application/ld+json"]').each((_, e) => {
@@ -283,6 +338,21 @@ export async function readLinkedText(
  * that already carries verified employer text keeps that text and is retried, but only until
  * `verifiedLinkRetryLimit`, so a permanently broken link cannot freeze its other source fields.
  */
+/** Some boards print the employer's address only inside the text; it is still the board's own link. */
+export function textLinks(description: string) {
+  return [...new Set(description.match(/https:\/\/[^\s<>"'()]+/g) || [])]
+    .map((url) => url.replace(/[.,;:]+$/, ''))
+    .filter((url) => linkedProvider(url));
+}
+/**
+ * An advertisement whose text stayed on the employer's page is refused: a page that only says
+ * "see the link" helps nobody. A link that failed for a moment is retried before this point.
+ */
+export function requireOwnText(job: Vacancy): Vacancy {
+  if (!job.fullTextUrl && isTextElsewhere(job.description))
+    throw new UnpublishableVacancy('Vacancy text is only on another page');
+  return job;
+}
 const linkedSeparator = '\n\nსრული ინფორმაცია დამსაქმებლისგან:\n\n';
 /** Every verified employer link is re-read about every third day; the day rotates per vacancy. */
 export function linkedRefreshDue(url: string, now = Date.now()) {
@@ -298,9 +368,12 @@ export async function completeDescription(
 ): Promise<Vacancy> {
   // This source is explicitly limited to the bank's official page, including refreshes.
   if (job.source === sourceNames.liberty) return job;
-  const links = job.applicationLinks || [];
-  const candidates = links
-    .map((l) => ({ url: l.url, provider: linkedProvider(l.url) }))
+  const links = [
+    ...(job.applicationLinks || []).map((l) => l.url),
+    ...textLinks(job.description),
+  ];
+  const candidates = [...new Set(links)]
+    .map((url) => ({ url, provider: linkedProvider(url) }))
     .filter((l) => l.provider);
   // A routine recheck whose source text is unchanged keeps the employer text it already
   // verified instead of fetching the employer's page again; the link is still re-read
@@ -367,9 +440,18 @@ export async function completeDescription(
     if (linked) break;
   }
   if (!linked) return job;
+  // The address may have stood only in the sentence removed below; applicants still need it.
+  if (!job.applicationLinks?.length)
+    job = {
+      ...job,
+      applicationLinks: [{ label: 'განაცხადის გაგზავნა', url: linked.url }],
+    };
   const logoUrl = job.logoUrl || linked.logoUrl || '';
   if (job.description.includes(linked.text)) return { ...job, logoUrl };
-  const description = job.description + linkedSeparator + linked.text;
+  const own = isTextElsewhere(job.description)
+    ? ownIntroduction(job.description)
+    : job.description;
+  const description = own ? own + linkedSeparator + linked.text : linked.text;
   // Deterministic in both texts, so retrying reproduces it; keep the vacancy rather than loop.
   if (description.length > 100000) {
     dropped(linked.url, 'Complete description exceeds supported size');

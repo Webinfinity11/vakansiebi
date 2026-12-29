@@ -94,3 +94,12 @@ void test('wrong canonical, absent heading and unrelated recommendation headings
   $('.vacancy-info .vacancy-content h1').remove();
   assert.throws(() => parseDetail('awork', $.html(), urls[0]), /structure/);
 });
+
+void test('the company is read from the redesigned business card too', () => {
+  const page = readFileSync(new URL('./fixtures/awork-detail-1.html', import.meta.url), 'utf8');
+  const redesigned = page.replace(/company-info /g, 'biz-card-title ');
+  assert.notEqual(redesigned, page);
+  const url = 'https://awork.ge/user/vacancy/' + page.match(/user\/vacancy\/([a-f0-9]{24})/)![1];
+  assert.equal(parseDetail('awork', redesigned, url).company, parseDetail('awork', page, url).company);
+  assert.ok(parseDetail('awork', redesigned, url).company);
+});

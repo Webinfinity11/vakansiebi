@@ -2,6 +2,7 @@ import type { PoolClient } from 'pg';
 import { safeEmail } from '../application-contact';
 import { rejectionSchema } from '../job-rejection';
 import { jobRejectionEmail } from '../job-rejection-email';
+import { blockSubmissionSender } from './submission-blocks';
 import { queueNotification } from './notification-email';
 
 export async function saveRejection(client: PoolClient, jobId: string, input: unknown) {
@@ -27,9 +28,14 @@ export async function queueRejectionEmail(client: PoolClient, job: { id: string 
 
 // Called by the admin mutation callback, so a missing/invalid reason rolls back
 // the status change as well. Old imported-job reject callers remain supported.
-export async function recordJobRejection(client: PoolClient, jobId: string, input: { reason?: unknown; note?: unknown }) {
+export async function recordJobRejection(client: PoolClient, jobId: string, input: { reason?: unknown; note?: unknown }, spam = false) {
   const submitted = (await client.query('SELECT 1 FROM job_submissions WHERE job_id=$1', [jobId])).rowCount;
   if (!submitted && input.reason === undefined && input.note === undefined) return false;
   await saveRejection(client, jobId, input);
+  // A spammer gets no letter: it would only confirm that somebody reads the form.
+  if (spam) {
+    await blockSubmissionSender(client, jobId);
+    return false;
+  }
   return queueRejectionEmail(client, { id: jobId });
 }

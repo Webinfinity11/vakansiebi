@@ -47,12 +47,12 @@ export async function POST(req: Request) {
     await requireAdmin();
     checkOrigin(req);
     const input = await readBody(req);
-    const body = z.object({ action: z.string(), id: z.uuid().optional(), reason: z.unknown().optional(), note: z.unknown().optional() }).parse(input);
+    const body = z.object({ action: z.string(), id: z.uuid().optional(), reason: z.unknown().optional(), note: z.unknown().optional(), spam: z.boolean().optional() }).parse(input);
     // Read separately: mutateJob intentionally strips unknown input fields.
     if (body.action === 'reject' && (body.reason !== undefined || body.note !== undefined)) rejectionSchema.parse(body);
     let rejectionEmailQueued = false;
     const result = await mutateJob(input, undefined, body.action === 'reject' ? async client => {
-      rejectionEmailQueued = await recordJobRejection(client, body.id!, { reason: body.reason, note: body.note });
+      rejectionEmailQueued = await recordJobRejection(client, body.id!, { reason: body.reason, note: body.note }, body.spam);
     } : undefined);
     if (rejectionEmailQueued) after(() => deliverNotifications(5).then(() => {}).catch(() => {
       console.error('Rejection email delivery deferred');

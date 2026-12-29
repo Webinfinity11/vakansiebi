@@ -11,6 +11,7 @@ import { auditChange } from './importer';
 import { db, transaction } from '../lib/server/db';
 import { importVacancyDateReason } from './new-only';
 import { safeLogoUrl } from '../lib/vacancy-media';
+import { isTextElsewhere } from '../lib/vacancy-text-format';
 import {
   indexingTransition,
   publishIndexingNotifications,
@@ -50,6 +51,8 @@ export function publishable(
     (v.datePosted && v.datePosted > today)
   )
     return null;
+  // "See the link" is not a vacancy text, whichever way the record arrived.
+  if (!v.fullTextUrl && isTextElsewhere(v.description)) return null;
   // An unknown location/logo/pay is an honest omission, not a reason to invent it.
   return v;
 }

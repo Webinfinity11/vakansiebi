@@ -3681,6 +3681,12 @@ body:has(.admin-shell) .job-choice-options {
 .admin-reject { min-width: 0; max-width: 100%; }
 .admin-reject-menu { display: grid; gap: 12px; padding: 12px 0; width: min(440px, 100%); }
 .admin-reject-menu label { display: grid; gap: 6px; }
+/* The open menu keeps its own row, so ticking a box does not move it sideways. */
+.admin-reject:has(> .admin-reject-menu) { flex-basis: 100%; grid-column: 1 / -1; }
+.admin-reject-menu .admin-reject-spam { display: flex; align-items: flex-start; gap: 10px; cursor: pointer; line-height: 1.5; }
+.admin-reject-spam input { flex: none; width: 18px; height: 18px; margin: 2px 0 0; accent-color: var(--ds-danger); }
+.admin-reject-spam > span { display: grid; min-width: 0; overflow-wrap: anywhere; }
+.admin-reject-spam small { color: var(--ds-ink-3); }
 .admin-reject-reasons { display: grid; gap: 8px; min-width: 0; margin: 0; padding: 0; border: 0; }
 .admin-reject-reasons legend { padding: 0; margin-bottom: 6px; }
 .admin-reject-reasons > div { display: flex; flex-wrap: wrap; gap: 6px; }

@@ -20,6 +20,8 @@ export const linkedHosts = [
   'betlivecom.hirehive.com',
   'jsc-georgian-card.hirehive.com',
   'tp-georgia.softgarden.io',
+  'gpost.ge',
+  'www.gpost.ge',
 ];
 /** A definite employer response code; 4xx means this link will not become readable by retrying. */
 export class EmployerHttpError extends Error {
@@ -41,7 +43,7 @@ export function validateLinkedUrl(value: string) {
     u.port ||
     !(
       linkedHosts.includes(u.hostname) ||
-      /^[a-z0-9-]+\.selfrecruit\.ge$/.test(u.hostname)
+      /^[a-z0-9-]+\.(?:selfrecruit\.ge|hirehive\.com)$/.test(u.hostname)
     )
   )
     throw new UnusableEmployerLink('Unsupported employer URL');

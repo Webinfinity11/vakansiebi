@@ -83,6 +83,7 @@ import {
 import { ReportsSection } from './reports';
 import { ResumesPanel } from './resumes';
 import { RemovalsPanel } from './removals';
+import { SenderBlocks } from './sender-blocks';
 import { HistoryPanel, JobHistory } from './history';
 import { SourceChecks } from './source-checks';
 import type { githubScraperStatus } from '@/lib/server/scraper-github';
@@ -114,6 +115,7 @@ const automationReasons: Record<string, string> = {
   removed: 'წყაროზე აღარ არსებობს',
   unverified: 'დიდი ხანია ვერ მოწმდება',
   invalid_source_data: 'წყაროს მონაცემები არასრულია',
+  text_elsewhere: 'ტექსტი მხოლოდ სხვა გვერდზეა',
   awaiting_source: 'წყაროს პირველ შემოწმებას ელოდება',
 };
 /** `Choice` prepends its own "ყველა" option, which maps back to the unfiltered `all`. */
@@ -561,7 +563,9 @@ export default function AdminPanel() {
       ...value,
     });
     setMessage(
-      `„${job.draft.title}“ უარყოფილია.${result.rejectionEmailQueued ? ' წერილი დაემატა გაგზავნის რიგს.' : ''}`,
+      value.spam
+        ? `„${job.draft.title}“ უარყოფილია და გამომგზავნი დაბლოკილია.`
+        : `„${job.draft.title}“ უარყოფილია.${result.rejectionEmailQueued ? ' წერილი დაემატა გაგზავნის რიგს.' : ''}`,
     );
     await load();
   };
@@ -619,7 +623,7 @@ export default function AdminPanel() {
             ? 'ვაკანსია გამოქვეყნდა. წერილი დაემატა გაგზავნის რიგს.'
             : 'ვაკანსია გამოქვეყნდა.'
           : action === 'reject'
-            ? result.rejectionEmailQueued ? 'განცხადება უარყოფილია. წერილი დაემატა გაგზავნის რიგს.' : 'განცხადება უარყოფილია.'
+            ? extras.spam ? 'განცხადება უარყოფილია და გამომგზავნი დაბლოკილია.' : result.rejectionEmailQueued ? 'განცხადება უარყოფილია. წერილი დაემატა გაგზავნის რიგს.' : 'განცხადება უარყოფილია.'
             : (doneMessages[action] ?? 'ცვლილება შენახულია.'),
       );
       const refreshedJobs = await load();
@@ -1120,6 +1124,7 @@ export default function AdminPanel() {
                     disabled={busy}
                     unpaid={!placementIsReady(j, defaultPlacement(j))}
                     onPublish={() => setApproving(j)}
+                    sender={j.notification_email}
                     onReject={(value) => rejectRow(j, value)}
                   />
                 )}
@@ -2059,6 +2064,7 @@ export default function AdminPanel() {
               მოძებნე ვაკანსიები, ამოიღე საიტიდან და აკრძალე მათი ხელახლა დამატება.
             </SectionHeading>
             <RemovalsPanel onChange={() => void load()} />
+            <SenderBlocks />
           </section>
         )}
         {['analytics', 'performance', 'posting'].includes(tab) && (
@@ -2741,7 +2747,7 @@ export default function AdminPanel() {
                     <Check size={16} aria-hidden="true" />
                     გამოქვეყნება
                   </button>
-                  {submission ? <RejectMenu key={selected.id} disabled={busy} onReject={rejectSelected} /> : <button className="ds-btn ds-btn--ghost admin-ghost-danger" disabled={busy} onClick={() => setConfirm({ action: 'reject' })}>უარყოფა</button>}
+                  {submission ? <RejectMenu key={selected.id} disabled={busy} sender={openedEmail} onReject={rejectSelected} /> : <button className="ds-btn ds-btn--ghost admin-ghost-danger" disabled={busy} onClick={() => setConfirm({ action: 'reject' })}>უარყოფა</button>}
                   <button
                     className="ds-btn ds-btn--secondary"
                     disabled={busy}
@@ -2788,7 +2794,7 @@ export default function AdminPanel() {
                     არქივში გადატანა
                   </button>
                   {/* Refusing a change is not refusing the vacancy: this button takes it off the site. */}
-                  {submission && waitingChange ? null : submission ? <RejectMenu key={selected.id} disabled={busy} onReject={rejectSelected} /> : <button className="ds-btn ds-btn--ghost admin-ghost-danger" disabled={busy} onClick={() => setConfirm({ action: 'reject' })}>უარყოფა</button>}
+                  {submission && waitingChange ? null : submission ? <RejectMenu key={selected.id} disabled={busy} sender={openedEmail} onReject={rejectSelected} /> : <button className="ds-btn ds-btn--ghost admin-ghost-danger" disabled={busy} onClick={() => setConfirm({ action: 'reject' })}>უარყოფა</button>}
                   {['archived', 'rejected'].includes(selected.status) && (
                     <button
                       className="ds-btn ds-btn--ghost"

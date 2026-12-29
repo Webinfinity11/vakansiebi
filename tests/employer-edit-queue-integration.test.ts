@@ -10,6 +10,7 @@ import { changeCompanyJob, companyJobs } from '../lib/server/company-jobs';
 import { newCompanyJob } from '../lib/company-job-form';
 import { adminJobs, mutateJob } from '../lib/server/jobs';
 import { adminOverview } from '../lib/server/admin-overview';
+import { addSubmissionBlock, removeSubmissionBlock } from '../lib/server/submission-blocks';
 import { auditHistory } from '../lib/server/audit-history';
 
 void test(
@@ -82,6 +83,14 @@ void test(
       assert.equal(row.published.city, 'ქუთაისი');
       // An edit does not send the vacancy back to the top of the newest list.
       assert.equal(row.published_at.getTime(), since.getTime());
+
+      // A blocked sender cannot change a vacancy from the workspace either.
+      await addSubmissionBlock('queue@example.org');
+      await assert.rejects(edit('რუსთავი'), (error: unknown) => (error as { status?: number }).status === 403);
+      assert.equal((await record()).draft.city, 'ქუთაისი');
+      await removeSubmissionBlock('queue@example.org');
+      await edit('რუსთავი');
+      assert.equal((await record()).draft.city, 'რუსთავი');
     } finally {
       await db().end();
       delete (globalThis as { ertadPool?: unknown }).ertadPool;

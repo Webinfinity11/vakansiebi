@@ -1,3 +1,4 @@
+import { assertSenderAllowed } from './submission-blocks';
 import { canOrderCompanyPlacement } from './company-billing';
 import { currentInvoiceOrder } from './billing';
 import { invoiceDetails, type CompanyInvoiceDetails, type JobInvoice } from '../billing';
@@ -240,6 +241,7 @@ export async function changeCompanyJob(
     { id: data.id, version: data.version, action: data.action, draft },
     owner,
     async (c) => {
+      await assertSenderAllowed(c, [company.email]);
       if (data.draftId) await removeSubmittedDraft(company, data.draftId, c);
       // Editing cannot order or alter placement; the dedicated promotion screen does that.
       if (!invoice) {

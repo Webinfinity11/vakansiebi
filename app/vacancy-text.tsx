@@ -1,3 +1,4 @@
+import { formatVacancyText, isSectionHeading } from '@/lib/vacancy-text-format';
 import type { PublicJob as Job } from '@/lib/types';
 export function formatDate(value?: string, locale: 'ka' | 'en' = 'ka') {
   if (!value || !Number.isFinite(Date.parse(value))) return '';
@@ -41,7 +42,7 @@ export function Description({
   text: string;
   links?: { url: string; label: string }[];
 }) {
-  const lines = text
+  const lines = formatVacancyText(text)
     .split(/\n+/)
     .map((line) => line.trim())
     // A lone bullet or a row of dashes from the source carries no text.
@@ -62,7 +63,7 @@ export function Description({
       });
     } else
       blocks.push({
-        kind: line.length < 110 && /[:：?]$/.test(line) ? 'heading' : 'p',
+        kind: isSectionHeading(line) ? 'heading' : 'p',
         lines: [{ text: line }],
       });
   }

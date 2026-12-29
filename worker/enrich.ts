@@ -1,6 +1,12 @@
 import type { Vacancy } from '../lib/types';
 import { explicitWorkCity } from '../lib/work-location';
+import { formatVacancyText } from '../lib/vacancy-text-format';
 import { visibleFields } from './visible-fields';
+/** The stored text already has the layout visitors see, so search and structured data share it. */
+export function withFormattedText(job: Vacancy): Vacancy {
+  const description = formatVacancyText(job.description);
+  return description === job.description ? job : { ...job, description };
+}
 export function enrichVacancy(input: Vacancy): Vacancy {
   const fields = visibleFields(input.description);
   const city = input.city || explicitWorkCity(input);
