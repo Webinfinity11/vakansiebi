@@ -6,13 +6,16 @@ import { YandexMetrika } from './yandex-metrika';
 import { analyticsPage } from '@/lib/google-analytics';
 import { mountCustomCode } from '@/lib/custom-code';
 import { useTrackingSettings } from './use-tracking-settings';
+import { useVisitorReady } from './use-visitor-ready';
 
 export function SiteTracking() {
   const pathname = usePathname();
   const searchParams = useSearchParams();
   const settings = useTrackingSettings();
+  const ready = useVisitorReady();
   useEffect(() => {
     if (
+      !ready ||
       process.env.NODE_ENV !== 'production' ||
       !settings?.customEnabled ||
       !analyticsPage(window.location.href)
@@ -21,7 +24,7 @@ export function SiteTracking() {
     void mountCustomCode(settings.customHtml, () =>
       Boolean(analyticsPage(window.location.href)),
     );
-  }, [settings, pathname, searchParams]);
+  }, [settings, ready, pathname, searchParams]);
   if (!settings) return null;
   return (
     <>

@@ -1371,6 +1371,7 @@ export default function JobBoard({
               height={535}
               sizes="(max-width: 760px) 215px, (max-width: 1280px) 280px, 360px"
               preload
+              fetchPriority="high"
             />
           </div>
           <div className="hero-inner">

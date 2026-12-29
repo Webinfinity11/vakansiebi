@@ -9,7 +9,7 @@ import { vacancyPath } from './vacancy-navigation';
 import { salaryFacts } from './salary-summary';
 import { vacancySummary } from './vacancy-summary';
 import { siteSocialProfiles, siteName, siteAlternateNames } from './site-brand';
-import { invoiceContact } from './billing';
+import { invoiceContact } from './site-contact';
 
 export const siteUrl = 'https://jobx.ge';
 export const homeTitle = `ვაკანსიები საქართველოში – ${siteName}`;

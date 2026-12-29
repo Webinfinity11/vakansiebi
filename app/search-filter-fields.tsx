@@ -130,15 +130,20 @@ export function SearchFilterFields({
        one. Read from the last answer, which stays while the next one loads, so
        the list does not jump back to the fixed order and forward again. "სხვა"
        stays last; ties keep the fixed order. */
-  const categoryCount = (name: string) =>
-    orderingFacets?.categories.find((item) => item.name === name)?.count ?? 0;
+  // Looked up once: sorting asked the list again for every comparison.
+  const categoryCounts = new Map(
+    orderingFacets?.categories.map((item) => [item.name, item.count]),
+  );
+  const categoryCount = (name: string) => categoryCounts.get(name) ?? 0;
   const orderedCategories = [...categories].sort(
     (a, b) =>
       Number(a === 'სხვა') - Number(b === 'სხვა') ||
       categoryCount(b) - categoryCount(a),
   );
-  const subcategoryCount = (id: string) =>
-    orderingFacets?.subcategories?.find((item) => item.id === id)?.count ?? 0;
+  const subcategoryCounts = new Map(
+    orderingFacets?.subcategories?.map((item) => [item.id, item.count]),
+  );
+  const subcategoryCount = (id: string) => subcategoryCounts.get(id) ?? 0;
   const orderedSubcategories = (category: string) =>
     subcategoryChoices(category).sort(
       (a, b) => subcategoryCount(b.id) - subcategoryCount(a.id),
