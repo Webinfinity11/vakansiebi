@@ -17,8 +17,18 @@ export type SourceId =
   | 'liberty'
   | 'mushebi'
   | 'infobatumi'
-  | 'psp';
+  | 'psp'
+  | 'jobify'
+  | 'teacherjobs'
+  | 'bemor'
+  | 'selfrecruit'
+  | 'helio'
+  | 'hrgeorgia'
+  | 'findjobs';
 export type ActiveSourceId = Exclude<SourceId, 'samushao'>;
+/** Collected from this Mac (scripts/local-gov-sources.sh): GitHub-hosted runners cannot reach
+    them. The two government hosts time out; teacherjobs.ge resets the connection (2026-12-28). */
+export const localSources: readonly SourceId[] = ['hrgov', 'worknet', 'teacherjobs'];
 export const sourceNames: Record<ActiveSourceId, string> = {
   hr: 'hr.ge',
   jobs: 'jobs.ge',
@@ -36,6 +46,13 @@ export const sourceNames: Record<ActiveSourceId, string> = {
   mushebi: 'mushebi.ge',
   infobatumi: 'infobatumi.ge',
   psp: 'vacancy.psp.ge',
+  jobify: 'jobify.ge',
+  teacherjobs: 'teacherjobs.ge',
+  bemor: 'bemor.io',
+  selfrecruit: 'selfrecruit.ge',
+  helio: 'helio-ai.com',
+  hrgeorgia: 'hrgeorgia.ge',
+  findjobs: 'findjobs.ge',
 };
 // Native submissions share the catalogue, but are never crawler targets.
 export const listingSourceNames = { ...sourceNames, jobx: 'JOBX' };

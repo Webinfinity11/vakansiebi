@@ -1,0 +1,57 @@
+{
+ "department_id": null,
+ "end_date": "2027-01-06T12:43:04",
+ "show_location": false,
+ "vacancy_info": null,
+ "cities": [
+  {
+   "is_visible": true,
+   "country": "საქართველო",
+   "company_normalized_name": "dunkin",
+   "city_name": "ბორჯომი",
+   "city_id": 2046
+  },
+  {
+   "is_visible": true,
+   "country": "საქართველო",
+   "company_normalized_name": "dunkin",
+   "city_name": "სხვა",
+   "city_id": 2221
+  },
+  {
+   "is_visible": true,
+   "country": "other",
+   "company_normalized_name": "dunkin",
+   "city_name": "ბაკურიანი",
+   "city_id": 2570
+  },
+  {
+   "is_visible": true,
+   "country": "other",
+   "company_normalized_name": "dunkin",
+   "city_name": "ბორჯომ-ბაკურიანის მიმდებარედ",
+   "city_id": 18008
+  }
+ ],
+ "is_priority": false,
+ "use_english_title": false,
+ "currency": null,
+ "job_type": null,
+ "job_title_local": "მცხობელის დამხმარე ბაკურიანში-სეზონური",
+ "allow_career_page_publishing": true,
+ "job_title_en": "Baker's assistant Bakuriani",
+ "unit_id": null,
+ "branches": [],
+ "level_id": null,
+ "status": "active",
+ "public_url_token": "t63ajno39ygt6koq",
+ "show_branch": false,
+ "description": "<p>ამერიკული სწრაფი კვების რესტორნების ქსელი <strong>Dunkin'</strong> აცხადებს <strong>სეზონურ</strong> ვაკანსიას <strong>მცხობელის დამხმარეს</strong> <strong>პოზიციაზე ბაკურიანში.</strong> სამუშაო გამოცდილება არ არის აუცილებელი, რადგან ყველაფერს ადგილზე შეგასწავლით.</p><p><br></p><p><strong>სამუშაო გრაფიკი:</strong> კვირაში 5 დღე, დღეში 8 საათი;</p><p><strong>სამუშაო ადგილი:</strong> ბაკურიანი + <strong>მიმდებარე ტერიტორიებიდან ტრანსპორტირება უზრუნველყოფილია;</strong></p><p><strong>ანაზღაურება:</strong> <strong>1200 ლარი</strong> (ხელზე ასაღები).</p><p><br></p><p><strong>ფუნქცია - მოვალეობები:</strong></p><ul><li><p>პროდუქციის (დონატები, ფრანგული ფუნთუშები) მომზადება, დასრულება;</p></li><li><p>პროდუქციის და ყველა მასში შემავალი ნედლეულისა თუ შიგთავსის ცოდნა, მათი ვადების კონტროლი;</p></li><li><p>ჰიგიენური წესების, სურსათის უვნებლობის და შრომის უსაფრთხოების სტანდარტის დაცვა;</p></li><li><p>პირადი სამუშაო სივრცისა და დანადგარების დასუფთავება, მოწესრიგება;</p></li><li><p>მონაწილეობა მომარაგების მიღება-გაშვება, ნედლეულის დაბინავებაში.</p></li></ul><p><br></p><p><strong>სასურველი უნარები:</strong></p><ul><li><p>დავალებების დროში და ხარისხიანად შესრულების უნარი;</p></li><li><p>გუნდურად მუშაობის უნარი;</p></li><li><p>მაღალი პასუხისმგებლობის გრძნობა;</p></li><li><p>ორგანიზებულობა.</p></li></ul><p><br></p><p><strong>ჩვენ გთავაზობთ:</strong></p><ul><li><p>ტრანსპორტირებას ბორჯომიდან და მიმდებარე ტერიტორიიდან;</p></li><li><p>მაღალმთიანობის სტატუსით გათვალისწინებული შეღავათებით სარგებლობას;</p></li><li><p>საქმის ადგილზე შესწავლას;</p></li></ul><ul><li><p>კვებაზე მნიშვნელოვან ფასდაკლებას.</p></li></ul><p><br></p><p><strong>დაინტერესების შემთხვევაში შეავსეთ განაცხადი ან/და დაგვიკავშირდით ნომერზე: 577325951</strong></p>",
+ "company_region": "ge",
+ "company_business_name_en": "Dunkin",
+ "company_name": "LTD Dun-Georgia",
+ "company_logo": "https://helio-ai-assets-prod.s3.amazonaws.com/llckioskgeorgia/logo/m1ne98ln-eptz1qt3.png",
+ "company_normalized_name": "dunkin",
+ "default_currency": null,
+ "working_schedules": []
+}

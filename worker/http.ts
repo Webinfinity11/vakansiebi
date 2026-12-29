@@ -1,6 +1,6 @@
 import robotsParser from 'robots-parser';
 import { setTimeout as delay } from 'node:timers/promises';
-import type { SourceId } from '../lib/types';
+import { localSources, type SourceId } from '../lib/types';
 import { getSourceConfig, maxResponseBytes } from './adapters';
 import { SsNextFallback } from './adapters/ss-next';
 import { httpDiagnostic } from './http-diagnostics';
@@ -19,7 +19,7 @@ export function transientNetworkFailure(error: string) {
 /** Sources that cannot be reached from cloud runners at all are retried tomorrow, not now. */
 export function deferredSourceFailure(source: SourceId, error: string) {
   return (
-    (source === 'hrgov' || source === 'worknet') &&
+    localSources.includes(source) &&
     transientNetworkFailure(error)
   );
 }
@@ -99,10 +99,27 @@ const ssNext = new SsNextFallback();
 const agent = 'ErtadVacancyBot/0.1';
 /* jobs.ge answers 410 to every non-browser User-Agent since 2026-12-17. Its owners told the
    JOBX owner on 2026-12-21 that reading the vacancies is allowed, the block is aimed at
-   others, and advised not to come as a bot. Only jobs.ge gets a browser name; its robots.txt
-   rules for every agent and its crawl-delay still apply. */
+   others, and advised not to come as a bot.
+   On 2026-12-28 the owner decided that the boards in `quietSources` are read the same way:
+   under a browser name and slowly. Every board's robots.txt rules and crawl-delay still
+   apply. hr.ge (which asked not to be read) and jobs.ss.ge (which refuses the crawler behind
+   a challenge) are deliberately not here: a different name must not get round a refusal. */
+const browserAgent =
+  'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.0 Safari/605.1.15';
+export const quietSources: readonly SourceId[] = [
+  'awork',
+  'dk',
+  'jobify',
+  'teacherjobs',
+  'bemor',
+  'selfrecruit',
+  'helio',
+];
+/** Five seconds between requests to a quiet board: the pace jobs.ge's crawl-delay sets. */
+const quietDelayMs = 5000;
 const sourceAgents: Partial<Record<SourceId, string>> = {
-  jobs: 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.0 Safari/605.1.15',
+  jobs: browserAgent,
+  ...Object.fromEntries(quietSources.map((source) => [source, browserAgent])),
 };
 export const requestAgent = (source: SourceId) => sourceAgents[source] ?? agent;
 const robotsCache = new Map<
@@ -122,7 +139,7 @@ const defaultDelay: Partial<Record<SourceId, number>> = {
 export function sourceDelayMs(source: SourceId) {
   const configured = Number(process.env.CRAWL_DELAY_MS);
   return Math.max(
-    1000,
+    quietSources.includes(source) ? quietDelayMs : 1000,
     configured > 0 ? configured : defaultDelay[source] || 2000,
   );
 }

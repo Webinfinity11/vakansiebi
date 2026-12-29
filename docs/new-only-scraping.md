@@ -79,7 +79,16 @@ excluded; another source keeps its existing protection.
 
 `awork` is shadow only: `source_runs.metrics.removal_shadow` counts absences, nothing changes.
 
-No automatic removal is guaranteed for `joob`, `gancxadebebi`, `dk`, `myjobs`, `worknet`,
+`joob` (2026-12-28, the owner's condition for switching it back on): once a day
+`worker/day-archives.ts` reads the day archive (`/YYYY/MM/DD/`, every post of that day on one
+page) of each day from which something is still public here, about thirty list pages. A
+vacancy its day no longer shows is nominated and one answer from its own page decides (owner:
+"a 404 there, or any error, and it goes"): any error status or a page that is no longer that
+advertisement removes it at once; only 403/429 or no answer decides nothing, since those are
+about the whole site (up to 60 checks a run). A day that fails or lists nothing nominates
+nothing. Dry run that day: 588 live, 13 absent from their archives, all six opened were 404.
+
+No automatic removal is guaranteed for `gancxadebebi`,
 `hrgov` (deadline or the 30-day undated hiding only), `ss` (blocked) or `mushebi` (shared
 page). `liberty` has no independent total to prove its embedded list complete; that can
 only cost extra candidate requests, since the vacancy page still decides.
@@ -113,3 +122,82 @@ timeout, parser drift) records nothing and stops the pass for that run. Metrics:
 `removal_rotation` and `removal_check`. `gancxadebebi` is left out: a removed advertisement
 redirects ambiguously. Checked live 2026-12-22: three live pages per board read as alive,
 an invented ID as gone (worknet: closed vacancies gone, an unknown ID inconclusive).
+
+## Renewals on v.dk.ge, new boards, quiet reading (2026-12-28)
+
+v.dk.ge renews a vacancy under the same id by moving `created_at` to the renewal day. Known
+ids are never read again, so such vacancies aged out here (an undated vacancy is shown for 30
+days from its posting date) while the board still listed them: of 158 listed on 2026-12-28, 78
+were archived here and 29 had never been seen, because discovery read the first page only and a
+bulk renewal (42 in one day) pushes that day's new postings behind it.
+
+- The board is now read to its last page on every run (9 pages of 21).
+- A stored vacancy whose listing entry carries a later posting day is replaced by that entry
+  and reconciled (`worker/renewals.ts`); it costs no request, because the listing entry is the
+  whole record (`SourceModule.listedDocuments`). No other source renews.
+- Removal moved from the weekly page pass to nomination: absent from a walk that reached the
+  last page, then two "gone" answers 20 hours apart. `get_by_id` answers 401 for a vacancy that
+  is no longer public (`goneStatuses`); read as "cannot tell", it had stopped every run's check.
+
+New boards, registered switched off by migration 114: `jobify` (home page `?page=N`, six a
+page, no date on cards), `teacherjobs` (the state school-vacancy register, 100 rows a page with
+posting day and deadline) and `bemor` (one page holding every open vacancy). Looked at and not
+added: selfrecruit.ge and Helio (no public list of vacancies or employers; Helio prints no
+posting date), hrgeorgia.ge (its terms forbid bots and copying; nothing posted since
+2026-12-09) and findjobs.ge (an aggregator: 70 of about 5,400 are its own; its crawler page
+asks robots to name themselves and to use its partner API for republishing). Adapters for the
+last two were written and are kept out of the tree until the owner decides.
+
+Owner's decision of 2026-12-28: awork, dk and the three new boards are read like jobs.ge, under
+a browser User-Agent and never faster than one request in five seconds (`quietSources` in
+`worker/http.ts`). robots.txt and crawl-delay still apply. hr.ge and jobs.ss.ge are not on that
+list: a different name must not get round a refusal.
+
+## Employer boards: selfrecruit.ge and Helio (2026-12-28)
+
+Neither service has a listing of its own. The owner decided to read the career boards of
+employers whose vacancies already reached us through other boards' apply links. The lists are
+`worker/adapters/selfrecruit-employers.json` (subdomain and the employer name we publish; the
+pages state none) and `worker/adapters/helio-employers.json` (board slug and name). They were
+built from stored vacancies of the last 60 days and grow only by editing those files.
+
+A module with `employerBoards: true` treats each employer as one listing page. A run starts at
+`sources.discovery_cursor`, reads up to `discovery_page_limit` + 1 boards and moves the cursor
+before each read, so a dead board is not retried first. An empty board is ordinary; one failing
+board does not stop the others, three in a row do. Both sources run every 360 minutes, 41
+boards a run (`114_new_boards.sql`), which gets round the lists in about a day. Both are quiet sources.
+
+selfrecruit cards carry the posting day and the deadline; employers that show no dates are not
+imported (undated). A removed vacancy redirects to the board, which reads as unavailable.
+Helio has no posting date: a vacancy enters only while `status` is `active` and `end_date` is
+today or later (`importVacancyDateReason`), and its posting date stays empty. The vacancy page
+of either service is the application form, so it is the apply link.
+
+## One answer removes (2026-12-28)
+
+Owner's decision: wherever a vacancy's own page is checked (`candidateSources`,
+`rotationSources`, `archiveSources`), one explicit "gone" answer (404/410, the adapter's
+unavailable page, or a module's `goneStatuses`) archives it at once. This replaces the two
+answers 20 hours apart described above. On joob.ge any error status counts as gone as well.
+403/429, 5xx elsewhere, timeouts and robots denials still decide nothing and end checking for
+the run. The jobs.ge sweep is a listing comparison, not a page answer, and keeps its two
+consecutive absences. jobify, teacherjobs, bemor, selfrecruit and helio joined the weekly pass.
+
+## No doubles from employer boards (2026-12-28)
+
+Owner: no duplicates. A selfrecruit/Helio vacancy is the same as another board's live record
+when the title is identical, one employer name contains the other and the cities do not
+contradict each other (`worker/carried.ts`). Such a vacancy is not imported (`duplicate`,
+counted with `linked`), and at the start of each employer-board run copies that another
+board's record now covers are archived as removed. Dry run on the first day: 23 of 57 Helio
+vacancies. jobs.ge automatic publishing was switched back on the same day at the owner's
+request (30 vacancies had been waiting for review).
+
+## hrgeorgia.ge and findjobs.ge (2026-12-28)
+
+Added at the owner's request after being held. Both are read once a day from their vacancy
+sitemap, under the crawler's own name (not a quiet source), 60 vacancies and five minutes a
+run, with the weekly removal check. findjobs.ge is mostly a mirror of other boards: only
+pages it marks as its own posting are imported (about 70); a copied page is "unavailable".
+Known reservations recorded for the owner: hrgeorgia.ge's terms forbid bots and copying, and
+findjobs.ge asks robots to use its partner API for republishing.

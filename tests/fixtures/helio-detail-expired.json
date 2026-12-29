@@ -1,0 +1,50 @@
+{
+ "department_id": null,
+ "end_date": "2026-12-20T19:59:59",
+ "show_location": false,
+ "vacancy_info": null,
+ "cities": [
+  {
+   "is_visible": true,
+   "country": "საქართველო",
+   "company_normalized_name": "microbank-crystal",
+   "city_name": "თბილისი",
+   "city_id": 3774
+  },
+  {
+   "is_visible": true,
+   "country": "საქართველო",
+   "company_normalized_name": "microbank-crystal",
+   "city_name": "ქუთაისი",
+   "city_id": 3775
+  }
+ ],
+ "is_priority": false,
+ "use_english_title": false,
+ "currency": "gel",
+ "job_type": null,
+ "job_title_local": "მონაცემთა ბიზნეს ანალიტიკოსი",
+ "allow_career_page_publishing": true,
+ "job_title_en": "Business Data Analyst",
+ "unit_id": null,
+ "branches": [],
+ "level_id": null,
+ "status": "active",
+ "public_url_token": "6lw54m40oakkepu6",
+ "show_branch": false,
+ "description": "<p style=\"text-align: center;\"><span style=\"font-family: Sylfaen, serif; font-size: 9.5pt;\"><strong>ვაკანსია</strong></span></p><p style=\"text-align: center;\"><span style=\"font-family: Sylfaen, serif; font-size: 9.5pt;\">&nbsp;</span></p><p><span style=\"font-family: Sylfaen, serif; font-size: 9.5pt;\">მიკრობანკი <strong>\"კრისტალი\"</strong> აცხადებს ვაკანსიას <strong>მონაცემთა ბიზნეს ანალიტიკოსის</strong> პოზიციაზე</span></p><ul><li><p><span style=\"font-family: Sylfaen, serif; font-size: 9.5pt;\">სამუშაო ლოკაცია: <strong>სათავო ოფისი (ქუთაისი ან თბილისი)</strong></span></p></li><li><p><span style=\"font-family: Sylfaen, serif; font-size: 9.5pt;\">ვაკანსიის რაოდენობა: <strong>1</strong></span></p></li><li><p><span style=\"font-family: Sylfaen, serif; font-size: 9.5pt;\">განაკვეთი: <strong>სრული</strong></span></p></li></ul><p><span style=\"font-family: Sylfaen, serif; font-size: 9.5pt;\"><strong><u>&nbsp;</u></strong></span></p><p><span style=\"font-family: Sylfaen, serif; font-size: 9.5pt;\"><strong><u>პოზიციის შესახებ:</u></strong></span></p><p><span style=\"font-family: Sylfaen, serif; font-size: 9.5pt;\">ვეძებთ გამოცდილ, ანალიტიკურად მოაზროვნე და შედეგზე ორიენტირებულ მონაცემთა ბიზნეს ანალიტიკოსს, რომელსაც აქვს ბიზნეს მოთხოვნების ანალიზის, მონაცემთა საწყობებთან (DWH) და ანგარიშგების სისტემებთან მუშაობის გამოცდილება.</span></p><p><span style=\"font-family: Sylfaen, serif; font-size: 9.5pt;\">პოზიცია მოიცავს ბიზნეს მოთხოვნების გაანალიზებას, არსებული მონაცემთა და ანგარიშგების შესაძლებლობების შეფასებას, მოთხოვნების მკაფიოდ ჩამოყალიბებას ტექნიკური გუნდებისთვის, პროცესების გაუმჯობესებისა და ავტომატიზაციის შესაძლებლობების იდენტიფიცირებას, ასევე სხვადასხვა დაინტერესებულ მხარესთან ეფექტურ თანამშრომლობას ბიზნეს საჭიროებების წარმატებით განხორციელების მიზნით.</span></p><p><span style=\"font-family: Sylfaen, serif; font-size: 9.5pt;\"><strong><u>&nbsp;</u></strong></span></p><p><span style=\"font-family: Sylfaen, serif; font-size: 9.5pt;\"><strong><u>ჩვენ გთავაზობთ:</u></strong></span></p><ul><li><p><span style=\"font-family: Sylfaen, serif; font-size: 9.5pt;\">პიროვნულ და პროფესიულ ზრდას</span></p></li><li><p><span style=\"font-family: Sylfaen, serif; font-size: 9.5pt;\">მეგობრულ და პროფესიონალურ სამუშაო გარემოს</span></p></li></ul><p><span style=\"font-family: Sylfaen, serif; font-size: 9.5pt;\"><strong><u>&nbsp;</u></strong></span></p><p><span style=\"font-family: Sylfaen, serif; font-size: 9.5pt;\"><strong><u>ძირითადი მოვალეობები:</u></strong></span></p><ul><li><p><span style=\"font-family: Sylfaen, serif; font-size: 9.5pt;\">ბიზნესისგან მონაცემებთან, ანგარიშებთან და ანალიტიკასთან დაკავშირებული მოთხოვნების მიღება, პირველადი შეფასება და რეალური საჭიროების, მიზნისა და მოსალოდნელი შედეგის დაზუსტება;</span></p></li><li><p><span style=\"font-family: Sylfaen, serif; font-size: 9.5pt;\">გუნდის ხელმძღვანელთან ერთად მოთხოვნების პრიორიტეტიზაციაში მონაწილეობა და backlog-ის მართვა;</span></p></li><li><p><span style=\"font-family: Sylfaen, serif; font-size: 9.5pt;\">DWH-სა და არსებულ ანგარიშებში დამოუკიდებელი ანალიზის ჩატარება იმის დასადგენად, რამდენად ფარავს მოთხოვნას უკვე არსებული მონაცემები ან რეპორტინგი;</span></p></li><li><p><span style=\"font-family: Sylfaen, serif; font-size: 9.5pt;\">სადაც შესაძლებელია, ახალი ანგარიშის შექმნის ნაცვლად არსებულის გაფართოების ან მოდიფიკაციის შეთავაზება და ამ გადაწყვეტილების ბიზნესთან დასაბუთება;</span></p></li><li><p><span style=\"font-family: Sylfaen, serif; font-size: 9.5pt;\">დუბლირებული ანგარიშების, ლოგიკისა და განვითარების სამუშაოების გამოვლენა, მათი კონსოლიდაციისა და გამოუყენებელი ანგარიშების გაუქმების ინიციირება;</span></p></li><li><p><span style=\"font-family: Sylfaen, serif; font-size: 9.5pt;\">დეველოპერებისთვის მოთხოვნის ბიზნესკონტექსტისა და ლოგიკის განმარტება, ასევე დამუშავების პროცესში წარმოშობილ კითხვებზე ოპერატიული პასუხი;</span></p></li><li><p><span style=\"font-family: Sylfaen, serif; font-size: 9.5pt;\">მიწოდებული გადაწყვეტის შემოწმება მოთხოვნასთან შესაბამისობაზე და ბიზნესთან სამომხმარებლო ტესტირების (UAT) კოორდინაცია.</span></p></li></ul><p><span style=\"font-family: Sylfaen, serif; font-size: 9.5pt;\"><strong><em><u>&nbsp;</u></em></strong></span></p><p><span style=\"font-family: Sylfaen, serif; font-size: 9.5pt;\"><strong><em><u>საკვალიფიკაციო მოთხოვნები:</u></em></strong></span></p><ul><li><p><span style=\"font-family: Sylfaen, serif; font-size: 9.5pt;\">უმაღლესი განათლება კომპიუტერული ინჟინერიის, ბიზნესის ადმინისტრირების ან მასთან დაკავშირებულ სფეროში;</span></p></li><li><p><span style=\"font-family: Sylfaen, serif; font-size: 9.5pt;\">სავალდებულოა მონაცემთა ანალიზის, ანგარიშგების ან მომიჯნავე სფეროში მუშაობის გამოცდილება;</span></p></li><li><p><span style=\"font-family: Sylfaen, serif; font-size: 9.5pt;\">სავალდებულოა ბიზნესმოთხოვნების შეგროვების, ანალიზისა და სტრუქტურირების გამოცდილება;</span></p></li><li><p><span style=\"font-family: Sylfaen, serif; font-size: 9.5pt;\">სავალდებულოა SQL-ის, BI ინსტრუმენტების ან DWH ტექნოლოგიების საბაზისო ცოდნა;</span></p></li></ul><p><span style=\"font-family: Sylfaen, serif; font-size: 9.5pt;\"><strong><u>&nbsp;</u></strong></span></p><p><span style=\"font-family: Sylfaen, serif; font-size: 9.5pt;\"><strong><u>უპირატესობად ჩაითვლება:</u></strong></span></p><ul><li><p><span style=\"font-family: Sylfaen, serif; font-size: 9.5pt;\">საბანკო სფეროში მუშაობის გამოცდილება;</span></p></li></ul><p><br></p><p><span style=\"font-family: Sylfaen, serif; font-size: 9.5pt;\"><em>თუ თვლით, რომ ვაკანსიის აღწერილობა თანხვედრაშია თქვენს ინტერესებსა და კომპეტენციებთან, </em><strong><em>&nbsp;გთხოვთ 2026 წლის 20 დეკემბრის ჩათვლით&nbsp;გამოგვიგზავნოთ რეზიუმე.</em></strong></span></p>",
+ "company_region": "ge",
+ "company_business_name_en": "MICROBANK CRYSTAL",
+ "company_name": "JSC Microbank Crystal",
+ "company_logo": "https://helio-ai-assets-prod.s3.amazonaws.com/jscmicrobankcrystal/logo/mfc7jdkd-ejjn1jb5.png",
+ "company_normalized_name": "microbank-crystal",
+ "default_currency": null,
+ "working_schedules": [
+  {
+   "job_type_name": "სრული",
+   "is_visible": true,
+   "job_type_id": 1117,
+   "company_normalized_name": "microbank-crystal"
+  }
+ ]
+}

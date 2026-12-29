@@ -9,6 +9,7 @@ import {
   analyticsTitle,
   analyticsFallbackTitle,
 } from '@/lib/google-analytics';
+import { useVisitorReady } from './use-visitor-ready';
 
 type AnalyticsWindow = Window & {
   dataLayer?: IArguments[];
@@ -24,6 +25,8 @@ export function GoogleAnalytics({ measurementId }: { measurementId: string }) {
   const searchParams = useSearchParams();
   const initialized = useRef(false);
   const previousPage = useRef('');
+  // The queue above fills at once; only the tag itself waits for a quiet moment.
+  const ready = useVisitorReady();
   const hydrated = useSyncExternalStore(
     subscribeToHydration,
     hydratedSnapshot,
@@ -140,7 +143,7 @@ export function GoogleAnalytics({ measurementId }: { measurementId: string }) {
     return cleanup;
   }, [pathname, searchParams, measurementId]);
 
-  if (!enabled) return null;
+  if (!enabled || !ready) return null;
   return (
     <Script
       id="jobx-google-analytics"

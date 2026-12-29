@@ -9,6 +9,10 @@ void test('only explicit vacancy absence is removal evidence', () => {
     assert.equal(removalObservation(new SourceHttpError(status, ' diagnostic')), 'missing');
   }
   assert.equal(removalObservation(new UnavailableVacancy()), 'missing');
+  // v.dk.ge answers 401 for a vacancy that is no longer public; elsewhere a 401 says nothing.
+  assert.equal(removalObservation(new SourceHttpError(401), 'dk'), 'missing');
+  assert.equal(removalObservation(new SourceHttpError(401), 'myjobs'), 'unknown');
+  assert.equal(removalObservation(new SourceHttpError(403), 'dk'), 'unknown');
   assert.equal(removalObservation(new UnpublishableVacancy('no description')), 'present');
   for (const status of [401, 403, 429, 500, 502, 503, 504]) {
     assert.equal(removalObservation(new SourceHttpError(status)), 'unknown');
@@ -28,7 +32,6 @@ void test('expired budget, zero allowance and boards without a trusted snapshot 
   for (const [source, limit, deadline] of [
     ['infobatumi', 0, Date.now() + 60000],
     ['infobatumi', 10, Date.now() - 1],
-    ['joob', 10, Date.now() + 60000],
     ['awork', 10, Date.now() + 60000],
     ['hr', 10, Date.now() + 60000],
     ['mushebi', 10, Date.now() + 60000],

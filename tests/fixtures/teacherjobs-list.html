@@ -1,0 +1,798 @@
+<!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Transitional//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-transitional.dtd">
+
+<html xmlns="http://www.w3.org/1999/xhtml" xml:lang="ka" lang="ka">
+
+<head>
+    <title>მასწავლებელთა ვაკანსიების ვებ-გვერდი</title>
+<link rel="shortcut icon" href="/favicon.ico" type="image/x-icon" />
+<meta name="description" content="მასწავლებელთა ვაკანსიების ვებ-გვერდი" />
+<meta name="author" content="ირაკლი ნასყიდაშვილი" />
+<meta name="copyright" content="&copy; 2008 მასწავლებელთა პროფესიული განვითარების ცენტრი" />
+<meta http-equiv="Content-Type" content="text/html; charset=utf-8" />
+<link rel="stylesheet" type="text/css" href="/tpdc-jobs-geo.css" />
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/jquery-modal/0.9.1/jquery.modal.min.css" />
+<link rel="stylesheet" href="https://code.jquery.com/ui/1.12.1/themes/base/jquery-ui.min.css">
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/toastr.js/latest/toastr.min.css">
+<link rel="stylesheet" href="/css/custom.css?v=9">
+<link rel="stylesheet" href="/css/selectize.css">
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/Trumbowyg/2.18.0/ui/trumbowyg.min.css">
+<script type="text/javascript" src='/tpdc-jobs.js'></script>
+<script type="text/javascript" src='/geokbd.js'></script></head>
+
+<body>
+<a name="top"></a>
+<table width="100%">
+    <tr>
+        <td colspan="5" height="4" bgcolor="#e8e8e8"></td>
+    </tr>
+    <tr>
+<!--        <td class="header-bg"><img src="/img/pix.gif" width="1" height="1" alt="" /></td>-->
+<!--        <td width="60" valign="top"><img src="/img/georgian-on.gif" width="60" height="19" alt="ქართულად"/></td>-->
+<!--        <td width="6" class="header-bg"></td>-->
+<!--        <td width="51" class="header-bg" valign="top"><a href="/eng/--><!--"><img src="/img/english.gif" width="51" height="19" alt="English"/></a></td>-->
+<!--        <td width="12" class="header-bg"></td>-->
+    </tr>
+</table>
+<table width="100%">
+    <tr>
+        <td width="100"><a href="/"><img src="/img/tpdc_logo.png" style="width: 400px; margin-bottom: 18px;" alt="" /></a></td>
+<!--            <td width="422"><img src="/img/header2.gif" width="422" height="100" alt="" /></td>-->
+        <td></td>
+<!--            <td class="red" style="font-size: 18px;" width="400" align="right">მიმდინარეობს საიტის განახლება. <br>ჩაირთვება რამდენიმე დღეში.</td>-->
+    </tr>
+</table>
+<table>
+	<tr>
+		<td height="24"><a href="/" class="menu">ვაკანსიები</a></td>
+		<td width="19" align="center"><img src="/img/separator.gif" width="1" height="18" alt="" /></td>
+<!--		<td><a href="/search/" class="menu--><!--">ვაკანსიის ძებნა</a></td>-->
+<!--		<td width="19" align="center"><img src="/img/separator.gif" width="1" height="18" alt="" /></td>-->
+		<td><a href="/seeker/" class="menu">მასწავლებლობის მაძიებელი</a></td>
+		<td width="19" align="center"><img src="/img/separator.gif" width="1" height="18" alt="" /></td>
+		<td><a href="/school/" class="menu">ვაკანსიის დამატება</a></td>
+		<td width="19" align="center"><img src="/img/separator.gif" width="1" height="18" alt="" /></td>
+		<td><a href="/faq/" class="menu">კითხვა-პასუხი</a></td>
+		<td width="19" align="center"><img src="/img/separator.gif" width="1" height="18" alt="" /></td>
+		<td><a href="/contact/" class="menu">დაგვიკავშირდით</a></td>
+	</tr>
+</table>
+<table width="100%">
+	<tr>
+		<td height="3"></td>
+	</tr>
+	<tr>
+		<td height="10" bgcolor="#00528D"></td>
+	</tr>
+	<tr>
+		<td height="24"></td>
+	</tr>
+</table>
+<!-- / header -->
+<!-- content -->
+
+<table width="100%">
+	<tr>
+<!--		<td><img src="/img/vacancies.gif" width="61" height="10" alt="ვაკანსიები" /></td>-->
+	</tr>
+	<tr>
+		<td colspan="2" height="16"></td>
+	</tr>
+</table>
+    
+    <!-- search form (position, subject, school and district selects) removed from this capture -->
+
+    
+    
+			<table width="100%" class="list">
+				<tr bgcolor="#e8e8e8">
+					<td><span class="list-title">ID</span></td>
+					<td><span class="list-title">თანამდებობა</span></td>
+					<td><span class="list-title">საგანი</span></td>
+					<td><span class="list-title">კლასი</span></td>
+					<td><span class="list-title">სკოლა</span></td>
+					<td><span class="list-title">მდებარეობა</span></td>
+					<td><a href="/?by=published&amp;order=asc" class="list-title">გამოქვეყნდა</a>  <img src="/img/desc.gif" width="8" height="14" alt="" /></td>
+					<td><a href="/?by=deadline&amp;order=asc" class="list-title">ბოლო ვადა</a> </td>
+				</tr>
+			<tr onmouseover="this.style.backgroundColor='#f2f2f2';" onmouseout="this.style.backgroundColor='';">
+		<td>115050</a></td>
+		<td style='width: 15%;'><a href='/115050'>მასწავლებელი/მაძიებელი</a></td>
+		<td style='width: 15%;'><a href="/115050/" class="ls">სახვითი და გამოყენებითი ხელოვნება</a></td>
+		<td>VIII, X</td>
+		<td>სსიპ - მცხეთის მუნიციპალიტეტის სოფელ წეროვნის №3 საჯარო სკოლა</td>
+		<td>მცხეთა</td>
+		<td style='min-width: 100px;'><span class="green">28 დეკემბერი</span></td>
+		<td style='min-width: 100px;'>10 იანვარი</td>
+	</tr>
+	<tr onmouseover="this.style.backgroundColor='#f2f2f2';" onmouseout="this.style.backgroundColor='';">
+		<td>115049</a></td>
+		<td style='width: 15%;'><a href='/115049'>მასწავლებელი/მაძიებელი</a></td>
+		<td style='width: 15%;'><a href="/115049/" class="ls">ისტორია/საქართველოს ისტორია</a></td>
+		<td>VI, X</td>
+		<td>სსიპ - მცხეთის მუნიციპალიტეტის სოფელ წეროვნის №3 საჯარო სკოლა</td>
+		<td>მცხეთა</td>
+		<td style='min-width: 100px;'><span class="green">28 დეკემბერი</span></td>
+		<td style='min-width: 100px;'>10 იანვარი</td>
+	</tr>
+	<tr onmouseover="this.style.backgroundColor='#f2f2f2';" onmouseout="this.style.backgroundColor='';">
+		<td>115048</a></td>
+		<td style='width: 15%;'><a href='/115048'>მასწავლებელი/მაძიებელი</a></td>
+		<td style='width: 15%;'><a href="/115048/" class="ls">ფიზიკური აღზრდა და სპორტი</a></td>
+		<td>III, VII</td>
+		<td>სსიპ - დედოფლისწყაროს მუნიციპალიტეტის სოფელ საბათლოს საჯარო სკოლა</td>
+		<td>დედოფლისწყარო</td>
+		<td style='min-width: 100px;'><span class="green">28 დეკემბერი</span></td>
+		<td style='min-width: 100px;'>21 იანვარი</td>
+	</tr>
+	<tr onmouseover="this.style.backgroundColor='#f2f2f2';" onmouseout="this.style.backgroundColor='';">
+		<td>115047</a></td>
+		<td style='width: 15%;'><a href='/115047'>საქმისმწარმოებელი</a></td>
+		<td style='width: 15%;'><a href="/115047/" class="ls"></a></td>
+		<td></td>
+		<td>სსიპ - დედოფლისწყაროს მუნიციპალიტეტის სოფელ საბათლოს საჯარო სკოლა</td>
+		<td>დედოფლისწყარო</td>
+		<td style='min-width: 100px;'><span class="green">28 დეკემბერი</span></td>
+		<td style='min-width: 100px;'>22 იანვარი</td>
+	</tr>
+	<tr onmouseover="this.style.backgroundColor='#f2f2f2';" onmouseout="this.style.backgroundColor='';">
+		<td>115042</a></td>
+		<td style='width: 15%;'><a href='/115042'>მასწავლებელი/მაძიებელი</a></td>
+		<td style='width: 15%;'><a href="/115042/" class="ls">სახვითი და გამოყენებითი ხელოვნება</a></td>
+		<td>I, II, III, IV</td>
+		<td>სსიპ - ქალაქ ბათუმის №7 საჯარო სკოლა</td>
+		<td>ბათუმი</td>
+		<td style='min-width: 100px;'><span class="green">28 დეკემბერი</span></td>
+		<td style='min-width: 100px;'>10 იანვარი</td>
+	</tr>
+	<tr onmouseover="this.style.backgroundColor='#f2f2f2';" onmouseout="this.style.backgroundColor='';">
+		<td>115041</a></td>
+		<td style='width: 15%;'><a href='/115041'>სპეციალური საგანმანათლებლო საჭიროების მქონე პირის ასისტენტი</a></td>
+		<td style='width: 15%;'><a href="/115041/" class="ls"></a></td>
+		<td></td>
+		<td>სსიპ - გარდაბნის მუნიციპალიტეტის სოფელ ახალი სამგორის საჯარო სკოლა</td>
+		<td>გარდაბანი</td>
+		<td style='min-width: 100px;'><span class="green">28 დეკემბერი</span></td>
+		<td style='min-width: 100px;'>10 იანვარი</td>
+	</tr>
+	<tr onmouseover="this.style.backgroundColor='#f2f2f2';" onmouseout="this.style.backgroundColor='';">
+		<td>115040</a></td>
+		<td style='width: 15%;'><a href='/115040'>მასწავლებელი/მაძიებელი</a></td>
+		<td style='width: 15%;'><a href="/115040/" class="ls">უცხოური ენა (გერმანული)</a></td>
+		<td>VI, VIII, IX</td>
+		<td>შპს საქართველოს სასწავლო ცენტრის სკოლა ჯიელსი</td>
+		<td>ვაკე-საბურთალო</td>
+		<td style='min-width: 100px;'><span class="green">28 დეკემბერი</span></td>
+		<td style='min-width: 100px;'>12 იანვარი</td>
+	</tr>
+	<tr onmouseover="this.style.backgroundColor='#f2f2f2';" onmouseout="this.style.backgroundColor='';">
+		<td>115039</a></td>
+		<td style='width: 15%;'><a href='/115039'>მასწავლებელი/მაძიებელი</a></td>
+		<td style='width: 15%;'><a href="/115039/" class="ls">ისტორია/საქართველოს ისტორია</a></td>
+		<td>VIII, IX, X, XI, XII</td>
+		<td>შპს სკოლა ნერგები</td>
+		<td>ბათუმი</td>
+		<td style='min-width: 100px;'><span class="green">27 დეკემბერი</span></td>
+		<td style='min-width: 100px;'>31 დეკემბერი</td>
+	</tr>
+	<tr onmouseover="this.style.backgroundColor='#f2f2f2';" onmouseout="this.style.backgroundColor='';">
+		<td>115038</a></td>
+		<td style='width: 15%;'><a href='/115038'>მასწავლებელი/მაძიებელი</a></td>
+		<td style='width: 15%;'><a href="/115038/" class="ls">უცხოური ენა (ფრანგული)</a></td>
+		<td>V, VI</td>
+		<td>შპს თანამედროვე განათლების აკადემია - სკოლა და ბაღი</td>
+		<td>ვაკე-საბურთალო</td>
+		<td style='min-width: 100px;'>26 დეკემბერი</td>
+		<td style='min-width: 100px;'>8 იანვარი</td>
+	</tr>
+	<tr onmouseover="this.style.backgroundColor='#f2f2f2';" onmouseout="this.style.backgroundColor='';">
+		<td>115037</a></td>
+		<td style='width: 15%;'><a href='/115037'>მასწავლებელი/მაძიებელი</a></td>
+		<td style='width: 15%;'><a href="/115037/" class="ls">მათემატიკა</a></td>
+		<td>VIII, IX</td>
+		<td>სსიპ - მცხეთის მუნიციპალიტეტის სოფელ პატარა ქანდის საჯარო სკოლა</td>
+		<td>მცხეთა</td>
+		<td style='min-width: 100px;'>26 დეკემბერი</td>
+		<td style='min-width: 100px;'><span class="red">30 დეკემბერი</span></td>
+	</tr>
+	<tr onmouseover="this.style.backgroundColor='#f2f2f2';" onmouseout="this.style.backgroundColor='';">
+		<td>115036</a></td>
+		<td style='width: 15%;'><a href='/115036'>დარაჯი</a></td>
+		<td style='width: 15%;'><a href="/115036/" class="ls"></a></td>
+		<td></td>
+		<td>სსიპ - თემურ ზაქარაძის სახელობის ქედის მუნიციპალიტეტის სოფელ ხარაულის საჯარო სკოლა</td>
+		<td>ქედა</td>
+		<td style='min-width: 100px;'>26 დეკემბერი</td>
+		<td style='min-width: 100px;'><span class="red">30 დეკემბერი</span></td>
+	</tr>
+	<tr onmouseover="this.style.backgroundColor='#f2f2f2';" onmouseout="this.style.backgroundColor='';">
+		<td>115035</a></td>
+		<td style='width: 15%;'><a href='/115035'>სპეციალური მასწავლებელი</a></td>
+		<td style='width: 15%;'><a href="/115035/" class="ls"></a></td>
+		<td></td>
+		<td>სსიპ - მარნეულის მუნიციპალიტეტის სოფელ ქაპანახჩის საჯარო სკოლა</td>
+		<td>მარნეული</td>
+		<td style='min-width: 100px;'>26 დეკემბერი</td>
+		<td style='min-width: 100px;'>20 იანვარი</td>
+	</tr>
+	<tr onmouseover="this.style.backgroundColor='#f2f2f2';" onmouseout="this.style.backgroundColor='';">
+		<td>115034</a></td>
+		<td style='width: 15%;'><a href='/115034'>დამლაგებელი</a></td>
+		<td style='width: 15%;'><a href="/115034/" class="ls"></a></td>
+		<td></td>
+		<td>სსიპ - გორის მუნიციპალიტეტის სოფელ ბოშურის საჯარო სკოლა</td>
+		<td>გორი</td>
+		<td style='min-width: 100px;'>25 დეკემბერი</td>
+		<td style='min-width: 100px;'>15 იანვარი</td>
+	</tr>
+	<tr onmouseover="this.style.backgroundColor='#f2f2f2';" onmouseout="this.style.backgroundColor='';">
+		<td>115033</a></td>
+		<td style='width: 15%;'><a href='/115033'>მასწავლებელი/მაძიებელი</a></td>
+		<td style='width: 15%;'><a href="/115033/" class="ls">ცეკვა</a></td>
+		<td>I, II, III, IV</td>
+		<td>შპს გარეჯის კერძო სკოლა ლამარია</td>
+		<td>საგარეჯო</td>
+		<td style='min-width: 100px;'>25 დეკემბერი</td>
+		<td style='min-width: 100px;'>31 დეკემბერი</td>
+	</tr>
+	<tr onmouseover="this.style.backgroundColor='#f2f2f2';" onmouseout="this.style.backgroundColor='';">
+		<td>115032</a></td>
+		<td style='width: 15%;'><a href='/115032'>მასწავლებელი/მაძიებელი</a></td>
+		<td style='width: 15%;'><a href="/115032/" class="ls">რელიგიების ისტორია და კულტურა</a></td>
+		<td>I, II, III, IV, V, VI</td>
+		<td>შპს გარეჯის კერძო სკოლა ლამარია</td>
+		<td>საგარეჯო</td>
+		<td style='min-width: 100px;'>25 დეკემბერი</td>
+		<td style='min-width: 100px;'>31 დეკემბერი</td>
+	</tr>
+	<tr onmouseover="this.style.backgroundColor='#f2f2f2';" onmouseout="this.style.backgroundColor='';">
+		<td>115031</a></td>
+		<td style='width: 15%;'><a href='/115031'>მასწავლებელი/მაძიებელი</a></td>
+		<td style='width: 15%;'><a href="/115031/" class="ls">მათემატიკა</a></td>
+		<td>VI, VII</td>
+		<td>შპს სკოლა-ლიცეუმი მასტერკლასი</td>
+		<td>ბათუმი</td>
+		<td style='min-width: 100px;'>25 დეკემბერი</td>
+		<td style='min-width: 100px;'><span class="red">30 დეკემბერი</span></td>
+	</tr>
+	<tr onmouseover="this.style.backgroundColor='#f2f2f2';" onmouseout="this.style.backgroundColor='';">
+		<td>115030</a></td>
+		<td style='width: 15%;'><a href='/115030'>მასწავლებელი/მაძიებელი</a></td>
+		<td style='width: 15%;'><a href="/115030/" class="ls">მათემატიკა</a></td>
+		<td>VI, VII</td>
+		<td>შპს სკოლა-ლიცეუმი მასტერკლასი</td>
+		<td>ბათუმი</td>
+		<td style='min-width: 100px;'>25 დეკემბერი</td>
+		<td style='min-width: 100px;'><span class="red">30 დეკემბერი</span></td>
+	</tr>
+	<tr onmouseover="this.style.backgroundColor='#f2f2f2';" onmouseout="this.style.backgroundColor='';">
+		<td>115029</a></td>
+		<td style='width: 15%;'><a href='/115029'>მასწავლებელი/მაძიებელი</a></td>
+		<td style='width: 15%;'><a href="/115029/" class="ls">დაწყებითის მასწავლებელი</a></td>
+		<td></td>
+		<td>შპს სკოლა ჰელიოსი</td>
+		<td>ძველი თბილისი</td>
+		<td style='min-width: 100px;'>25 დეკემბერი</td>
+		<td style='min-width: 100px;'>20 იანვარი</td>
+	</tr>
+	<tr onmouseover="this.style.backgroundColor='#f2f2f2';" onmouseout="this.style.backgroundColor='';">
+		<td>115028</a></td>
+		<td style='width: 15%;'><a href='/115028'>მასწავლებელი/მაძიებელი</a></td>
+		<td style='width: 15%;'><a href="/115028/" class="ls">უცხოური ენა (გერმანული)</a></td>
+		<td>VII, VIII, IX</td>
+		<td>შპს წმიდა გიორგის სახელობის საერთაშორისო სკოლა</td>
+		<td>ძველი თბილისი</td>
+		<td style='min-width: 100px;'>25 დეკემბერი</td>
+		<td style='min-width: 100px;'>18 იანვარი</td>
+	</tr>
+	<tr onmouseover="this.style.backgroundColor='#f2f2f2';" onmouseout="this.style.backgroundColor='';">
+		<td>115027</a></td>
+		<td style='width: 15%;'><a href='/115027'>მასწავლებელი/მაძიებელი</a></td>
+		<td style='width: 15%;'><a href="/115027/" class="ls">მათემატიკა</a></td>
+		<td>VII</td>
+		<td>სსიპ - ახალქალაქის მუნიციპალიტეტის სოფელ მერენიის საჯარო სკოლა</td>
+		<td>ახალქალაქი</td>
+		<td style='min-width: 100px;'>25 დეკემბერი</td>
+		<td style='min-width: 100px;'><span class="red">29 დეკემბერი</span></td>
+	</tr>
+	<tr onmouseover="this.style.backgroundColor='#f2f2f2';" onmouseout="this.style.backgroundColor='';">
+		<td>115026</a></td>
+		<td style='width: 15%;'><a href='/115026'>მასწავლებელი/მაძიებელი</a></td>
+		<td style='width: 15%;'><a href="/115026/" class="ls">სახვითი და გამოყენებითი ხელოვნება</a></td>
+		<td>VI, VII, VIII, IX</td>
+		<td>სსიპ - ქალაქ ზუგდიდის №9 საჯარო სკოლა</td>
+		<td>ზუგდიდი</td>
+		<td style='min-width: 100px;'>25 დეკემბერი</td>
+		<td style='min-width: 100px;'>13 იანვარი</td>
+	</tr>
+	<tr onmouseover="this.style.backgroundColor='#f2f2f2';" onmouseout="this.style.backgroundColor='';">
+		<td>115025</a></td>
+		<td style='width: 15%;'><a href='/115025'>მასწავლებელი/მაძიებელი</a></td>
+		<td style='width: 15%;'><a href="/115025/" class="ls">ფიზიკური აღზრდა და სპორტი</a></td>
+		<td>IV, III, V, VI, VII, VIII, IX, X, XI, XII</td>
+		<td>შპს მეექვსე საავტორო სკოლა</td>
+		<td>ძველი თბილისი</td>
+		<td style='min-width: 100px;'>25 დეკემბერი</td>
+		<td style='min-width: 100px;'>11 იანვარი</td>
+	</tr>
+	<tr onmouseover="this.style.backgroundColor='#f2f2f2';" onmouseout="this.style.backgroundColor='';">
+		<td>115024</a></td>
+		<td style='width: 15%;'><a href='/115024'>მასწავლებელი/მაძიებელი</a></td>
+		<td style='width: 15%;'><a href="/115024/" class="ls">მათემატიკა</a></td>
+		<td>V, VII, VIII, X, XI</td>
+		<td>სსიპ - მესტიის მუნიციპალიტეტის სოფელ წვირმის საჯარო სკოლა</td>
+		<td>მესტია</td>
+		<td style='min-width: 100px;'>25 დეკემბერი</td>
+		<td style='min-width: 100px;'>11 იანვარი</td>
+	</tr>
+	<tr onmouseover="this.style.backgroundColor='#f2f2f2';" onmouseout="this.style.backgroundColor='';">
+		<td>115023</a></td>
+		<td style='width: 15%;'><a href='/115023'>სკოლის ექიმი</a></td>
+		<td style='width: 15%;'><a href="/115023/" class="ls"></a></td>
+		<td></td>
+		<td>სსიპ - მცხეთის მუნიციპალიტეტის სოფელ პატარა ქანდის საჯარო სკოლა</td>
+		<td>მცხეთა</td>
+		<td style='min-width: 100px;'>24 დეკემბერი</td>
+		<td style='min-width: 100px;'><span class="red">29 დეკემბერი</span></td>
+	</tr>
+	<tr onmouseover="this.style.backgroundColor='#f2f2f2';" onmouseout="this.style.backgroundColor='';">
+		<td>115022</a></td>
+		<td style='width: 15%;'><a href='/115022'>მასწავლებელი/მაძიებელი</a></td>
+		<td style='width: 15%;'><a href="/115022/" class="ls">ბიოლოგია</a></td>
+		<td>VII, VIII, IX, X, XI, XII</td>
+		<td>შპს კერძო სკოლა „ივერონი“</td>
+		<td>ვაკე-საბურთალო</td>
+		<td style='min-width: 100px;'>24 დეკემბერი</td>
+		<td style='min-width: 100px;'><span class="red">28 დეკემბერი</span></td>
+	</tr>
+	<tr onmouseover="this.style.backgroundColor='#f2f2f2';" onmouseout="this.style.backgroundColor='';">
+		<td>115021</a></td>
+		<td style='width: 15%;'><a href='/115021'>მასწავლებელი/მაძიებელი</a></td>
+		<td style='width: 15%;'><a href="/115021/" class="ls">ქართული ენა და ლიტერატურა</a></td>
+		<td>V, VI, IV</td>
+		<td>შპს ქართულ-გერმანული სკოლა სხივი</td>
+		<td>ვაკე-საბურთალო</td>
+		<td style='min-width: 100px;'>24 დეკემბერი</td>
+		<td style='min-width: 100px;'>12 იანვარი</td>
+	</tr>
+	<tr onmouseover="this.style.backgroundColor='#f2f2f2';" onmouseout="this.style.backgroundColor='';">
+		<td>115020</a></td>
+		<td style='width: 15%;'><a href='/115020'>სკოლის ექიმი</a></td>
+		<td style='width: 15%;'><a href="/115020/" class="ls"></a></td>
+		<td></td>
+		<td>სსიპ - ჩხოროწყუს მუნიციპალიტეტის ლესიჭინეს თემის №3 საჯარო სკოლა</td>
+		<td>ჩხოროწყუ</td>
+		<td style='min-width: 100px;'>24 დეკემბერი</td>
+		<td style='min-width: 100px;'><span class="red">28 დეკემბერი</span></td>
+	</tr>
+	<tr onmouseover="this.style.backgroundColor='#f2f2f2';" onmouseout="this.style.backgroundColor='';">
+		<td>115019</a></td>
+		<td style='width: 15%;'><a href='/115019'>მასწავლებელი/მაძიებელი</a></td>
+		<td style='width: 15%;'><a href="/115019/" class="ls">ქიმია</a></td>
+		<td>VII, VIII</td>
+		<td>სსიპ - მცხეთის მუნიციპალიტეტის სოფელ გალავნის საჯარო სკოლა</td>
+		<td>მცხეთა</td>
+		<td style='min-width: 100px;'>24 დეკემბერი</td>
+		<td style='min-width: 100px;'><span class="red">27 დეკემბერი</span></td>
+	</tr>
+	<tr onmouseover="this.style.backgroundColor='#f2f2f2';" onmouseout="this.style.backgroundColor='';">
+		<td>115018</a></td>
+		<td style='width: 15%;'><a href='/115018'>სპეციალური მასწავლებელი</a></td>
+		<td style='width: 15%;'><a href="/115018/" class="ls"></a></td>
+		<td></td>
+		<td>სსიპ - მესტიის მუნიციპალიტეტის სოფელ იდლიანის საჯარო სკოლა</td>
+		<td>მესტია</td>
+		<td style='min-width: 100px;'>24 დეკემბერი</td>
+		<td style='min-width: 100px;'><span class="red">29 დეკემბერი</span></td>
+	</tr>
+	<tr onmouseover="this.style.backgroundColor='#f2f2f2';" onmouseout="this.style.backgroundColor='';">
+		<td>115017</a></td>
+		<td style='width: 15%;'><a href='/115017'>მასწავლებელი/მაძიებელი</a></td>
+		<td style='width: 15%;'><a href="/115017/" class="ls">მუსიკა</a></td>
+		<td>I, II, III, IV, V, VI, VII, VIII, IX</td>
+		<td>სსიპ - დიმიტრი ხოზრევანიძის სახელობის ხულოს მუნიციპალიტეტის სოფელ კვატიის საჯარო სკოლა</td>
+		<td>ხულო</td>
+		<td style='min-width: 100px;'>24 დეკემბერი</td>
+		<td style='min-width: 100px;'>10 დეკემბერი</td>
+	</tr>
+	<tr onmouseover="this.style.backgroundColor='#f2f2f2';" onmouseout="this.style.backgroundColor='';">
+		<td>115016</a></td>
+		<td style='width: 15%;'><a href='/115016'>მასწავლებელი/მაძიებელი</a></td>
+		<td style='width: 15%;'><a href="/115016/" class="ls">უცხოური ენა (ინგლისური)</a></td>
+		<td>I, II, III, IV, V, VI, VII, VIII, IX</td>
+		<td>სსიპ - დიმიტრი ხოზრევანიძის სახელობის ხულოს მუნიციპალიტეტის სოფელ კვატიის საჯარო სკოლა</td>
+		<td>ხულო</td>
+		<td style='min-width: 100px;'>24 დეკემბერი</td>
+		<td style='min-width: 100px;'>10 დეკემბერი</td>
+	</tr>
+	<tr onmouseover="this.style.backgroundColor='#f2f2f2';" onmouseout="this.style.backgroundColor='';">
+		<td>115015</a></td>
+		<td style='width: 15%;'><a href='/115015'>სკოლის ექიმი</a></td>
+		<td style='width: 15%;'><a href="/115015/" class="ls"></a></td>
+		<td></td>
+		<td>სსიპ - საგარეჯოს მუნიციპალიტეტის სოფელ ლამბალოს საჯარო სკოლა</td>
+		<td>საგარეჯო</td>
+		<td style='min-width: 100px;'>24 დეკემბერი</td>
+		<td style='min-width: 100px;'><span class="red">30 დეკემბერი</span></td>
+	</tr>
+	<tr onmouseover="this.style.backgroundColor='#f2f2f2';" onmouseout="this.style.backgroundColor='';">
+		<td>115014</a></td>
+		<td style='width: 15%;'><a href='/115014'>მასწავლებელი/მაძიებელი</a></td>
+		<td style='width: 15%;'><a href="/115014/" class="ls">მათემატიკა</a></td>
+		<td>V, VIII</td>
+		<td>სსიპ - ქალაქ თბილისის №70 საჯარო სკოლა</td>
+		<td>ისანი-სამგორი</td>
+		<td style='min-width: 100px;'>24 დეკემბერი</td>
+		<td style='min-width: 100px;'><span class="red">29 დეკემბერი</span></td>
+	</tr>
+	<tr onmouseover="this.style.backgroundColor='#f2f2f2';" onmouseout="this.style.backgroundColor='';">
+		<td>115013</a></td>
+		<td style='width: 15%;'><a href='/115013'>სპეციალური საგანმანათლებლო საჭიროების მქონე პირის ასისტენტი</a></td>
+		<td style='width: 15%;'><a href="/115013/" class="ls"></a></td>
+		<td></td>
+		<td>სსიპ - ჩხოროწყუს მუნიციპალიტეტის ლესიჭინეს თემის №1 საჯარო სკოლა</td>
+		<td>ჩხოროწყუ</td>
+		<td style='min-width: 100px;'>24 დეკემბერი</td>
+		<td style='min-width: 100px;'>8 იანვარი</td>
+	</tr>
+	<tr onmouseover="this.style.backgroundColor='#f2f2f2';" onmouseout="this.style.backgroundColor='';">
+		<td>115012</a></td>
+		<td style='width: 15%;'><a href='/115012'>სპეციალური საგანმანათლებლო საჭიროების მქონე პირის ასისტენტი</a></td>
+		<td style='width: 15%;'><a href="/115012/" class="ls"></a></td>
+		<td></td>
+		<td>სსიპ - დავით გურამიშვილის სახელობის მცხეთის მუნიციპალიტეტის სოფელ საგურამოს საჯარო სკოლა</td>
+		<td>მცხეთა</td>
+		<td style='min-width: 100px;'>24 დეკემბერი</td>
+		<td style='min-width: 100px;'>8 იანვარი</td>
+	</tr>
+	<tr onmouseover="this.style.backgroundColor='#f2f2f2';" onmouseout="this.style.backgroundColor='';">
+		<td>115011</a></td>
+		<td style='width: 15%;'><a href='/115011'>სკოლის ექიმი</a></td>
+		<td style='width: 15%;'><a href="/115011/" class="ls"></a></td>
+		<td></td>
+		<td>სსიპ - დავით გურამიშვილის სახელობის მცხეთის მუნიციპალიტეტის სოფელ საგურამოს საჯარო სკოლა</td>
+		<td>მცხეთა</td>
+		<td style='min-width: 100px;'>24 დეკემბერი</td>
+		<td style='min-width: 100px;'>8 იანვარი</td>
+	</tr>
+	<tr onmouseover="this.style.backgroundColor='#f2f2f2';" onmouseout="this.style.backgroundColor='';">
+		<td>115010</a></td>
+		<td style='width: 15%;'><a href='/115010'>სკოლის ექიმი</a></td>
+		<td style='width: 15%;'><a href="/115010/" class="ls"></a></td>
+		<td></td>
+		<td>სსიპ - ახალქალაქის მუნიციპალიტეტის სოფელ ჩუნჩხის საჯარო სკოლა</td>
+		<td>ახალქალაქი</td>
+		<td style='min-width: 100px;'>24 დეკემბერი</td>
+		<td style='min-width: 100px;'><span class="red">29 დეკემბერი</span></td>
+	</tr>
+	<tr onmouseover="this.style.backgroundColor='#f2f2f2';" onmouseout="this.style.backgroundColor='';">
+		<td>115009</a></td>
+		<td style='width: 15%;'><a href='/115009'>ფსიქოლოგი</a></td>
+		<td style='width: 15%;'><a href="/115009/" class="ls"></a></td>
+		<td></td>
+		<td>სსიპ - კასპის მუნიციპალიტეტის სოფელ თვალადის საჯარო სკოლა</td>
+		<td>კასპი</td>
+		<td style='min-width: 100px;'>24 დეკემბერი</td>
+		<td style='min-width: 100px;'>8 იანვარი</td>
+	</tr>
+	<tr onmouseover="this.style.backgroundColor='#f2f2f2';" onmouseout="this.style.backgroundColor='';">
+		<td>115008</a></td>
+		<td style='width: 15%;'><a href='/115008'>ენისა და მეტყველების თერაპევტი</a></td>
+		<td style='width: 15%;'><a href="/115008/" class="ls"></a></td>
+		<td></td>
+		<td>სსიპ - კასპის მუნიციპალიტეტის სოფელ თვალადის საჯარო სკოლა</td>
+		<td>კასპი</td>
+		<td style='min-width: 100px;'>24 დეკემბერი</td>
+		<td style='min-width: 100px;'>8 იანვარი</td>
+	</tr>
+	<tr onmouseover="this.style.backgroundColor='#f2f2f2';" onmouseout="this.style.backgroundColor='';">
+		<td>115007</a></td>
+		<td style='width: 15%;'><a href='/115007'>სკოლის ექიმი</a></td>
+		<td style='width: 15%;'><a href="/115007/" class="ls"></a></td>
+		<td></td>
+		<td>სსიპ - დაბა ხარაგაულის №2 საჯარო სკოლა</td>
+		<td>ხარაგაული</td>
+		<td style='min-width: 100px;'>24 დეკემბერი</td>
+		<td style='min-width: 100px;'><span class="red">28 დეკემბერი</span></td>
+	</tr>
+	<!-- rows 41-80 removed from this capture -->
+	<tr onmouseover="this.style.backgroundColor='#f2f2f2';" onmouseout="this.style.backgroundColor='';">
+		<td>114967</a></td>
+		<td style='width: 15%;'><a href='/114967'>მასწავლებელი/მაძიებელი</a></td>
+		<td style='width: 15%;'><a href="/114967/" class="ls">ქიმია</a></td>
+		<td></td>
+		<td>შპს საერთაშორისო აკადემია ლოგოსი</td>
+		<td>ვაკე-საბურთალო</td>
+		<td style='min-width: 100px;'>22 დეკემბერი</td>
+		<td style='min-width: 100px;'><span class="red">30 დეკემბერი</span></td>
+	</tr>
+	<tr onmouseover="this.style.backgroundColor='#f2f2f2';" onmouseout="this.style.backgroundColor='';">
+		<td>114966</a></td>
+		<td style='width: 15%;'><a href='/114966'>მასწავლებელი/მაძიებელი</a></td>
+		<td style='width: 15%;'><a href="/114966/" class="ls">უცხოური ენა (რუსული)</a></td>
+		<td>V, VI, VII, VIII</td>
+		<td>შპს საავტორო სკოლა - ქართული სასწავლებელი</td>
+		<td>ძველი თბილისი</td>
+		<td style='min-width: 100px;'>22 დეკემბერი</td>
+		<td style='min-width: 100px;'><span class="red">28 დეკემბერი</span></td>
+	</tr>
+	<tr onmouseover="this.style.backgroundColor='#f2f2f2';" onmouseout="this.style.backgroundColor='';">
+		<td>114965</a></td>
+		<td style='width: 15%;'><a href='/114965'>სკოლის ექიმი</a></td>
+		<td style='width: 15%;'><a href="/114965/" class="ls"></a></td>
+		<td></td>
+		<td>სსიპ - ქალაქ თბილისის №208 საჯარო სკოლა</td>
+		<td>გლდანი-ნაძალადევი</td>
+		<td style='min-width: 100px;'>22 დეკემბერი</td>
+		<td style='min-width: 100px;'>10 დეკემბერი</td>
+	</tr>
+	<tr onmouseover="this.style.backgroundColor='#f2f2f2';" onmouseout="this.style.backgroundColor='';">
+		<td>114964</a></td>
+		<td style='width: 15%;'><a href='/114964'>სპეციალური საგანმანათლებლო საჭიროების მქონე პირის ასისტენტი</a></td>
+		<td style='width: 15%;'><a href="/114964/" class="ls"></a></td>
+		<td></td>
+		<td>სსიპ - მოსე ხონელის სახელობის ქალაქ ხონის №1 საჯარო სკოლა</td>
+		<td>ხონი</td>
+		<td style='min-width: 100px;'>22 დეკემბერი</td>
+		<td style='min-width: 100px;'>31 დეკემბერი</td>
+	</tr>
+	<tr onmouseover="this.style.backgroundColor='#f2f2f2';" onmouseout="this.style.backgroundColor='';">
+		<td>114963</a></td>
+		<td style='width: 15%;'><a href='/114963'>მასწავლებელი/მაძიებელი</a></td>
+		<td style='width: 15%;'><a href="/114963/" class="ls">დაწყებითის მასწავლებელი</a></td>
+		<td>I</td>
+		<td>სსიპ - ქედის მუნიციპალიტეტის სოფელ კვაშტის საჯარო სკოლა</td>
+		<td>ქედა</td>
+		<td style='min-width: 100px;'>22 დეკემბერი</td>
+		<td style='min-width: 100px;'>31 დეკემბერი</td>
+	</tr>
+	<tr onmouseover="this.style.backgroundColor='#f2f2f2';" onmouseout="this.style.backgroundColor='';">
+		<td>114962</a></td>
+		<td style='width: 15%;'><a href='/114962'>მასწავლებელი/მაძიებელი</a></td>
+		<td style='width: 15%;'><a href="/114962/" class="ls">მათემატიკა</a></td>
+		<td>VI, VIII</td>
+		<td>სსიპ - ქედის მუნიციპალიტეტის სოფელ კვაშტის საჯარო სკოლა</td>
+		<td>ქედა</td>
+		<td style='min-width: 100px;'>22 დეკემბერი</td>
+		<td style='min-width: 100px;'>31 დეკემბერი</td>
+	</tr>
+	<tr onmouseover="this.style.backgroundColor='#f2f2f2';" onmouseout="this.style.backgroundColor='';">
+		<td>114961</a></td>
+		<td style='width: 15%;'><a href='/114961'>მასწავლებელი/მაძიებელი</a></td>
+		<td style='width: 15%;'><a href="/114961/" class="ls">ქიმია</a></td>
+		<td>VII, VIII</td>
+		<td>სსიპ - ქედის მუნიციპალიტეტის სოფელ კვაშტის საჯარო სკოლა</td>
+		<td>ქედა</td>
+		<td style='min-width: 100px;'>22 დეკემბერი</td>
+		<td style='min-width: 100px;'>31 დეკემბერი</td>
+	</tr>
+	<tr onmouseover="this.style.backgroundColor='#f2f2f2';" onmouseout="this.style.backgroundColor='';">
+		<td>114960</a></td>
+		<td style='width: 15%;'><a href='/114960'>სპეციალური საგანმანათლებლო საჭიროების მქონე პირის ასისტენტი</a></td>
+		<td style='width: 15%;'><a href="/114960/" class="ls"></a></td>
+		<td></td>
+		<td>სსიპ - სულხან-საბა ორბელიანის სახელობის  ქალაქ ბოლნისის №1 საჯარო სკოლა</td>
+		<td>ბოლნისი</td>
+		<td style='min-width: 100px;'>22 დეკემბერი</td>
+		<td style='min-width: 100px;'>31 დეკემბერი</td>
+	</tr>
+	<tr onmouseover="this.style.backgroundColor='#f2f2f2';" onmouseout="this.style.backgroundColor='';">
+		<td>114959</a></td>
+		<td style='width: 15%;'><a href='/114959'>მასწავლებელი/მაძიებელი</a></td>
+		<td style='width: 15%;'><a href="/114959/" class="ls">მუსიკა</a></td>
+		<td></td>
+		<td>სსიპ - სულხან-საბა ორბელიანის სახელობის  ქალაქ ბოლნისის №1 საჯარო სკოლა</td>
+		<td>ბოლნისი</td>
+		<td style='min-width: 100px;'>22 დეკემბერი</td>
+		<td style='min-width: 100px;'>31 დეკემბერი</td>
+	</tr>
+	<tr onmouseover="this.style.backgroundColor='#f2f2f2';" onmouseout="this.style.backgroundColor='';">
+		<td>114958</a></td>
+		<td style='width: 15%;'><a href='/114958'>მასწავლებელი/მაძიებელი</a></td>
+		<td style='width: 15%;'><a href="/114958/" class="ls">ფიზიკა</a></td>
+		<td></td>
+		<td>სსიპ - სულხან-საბა ორბელიანის სახელობის  ქალაქ ბოლნისის №1 საჯარო სკოლა</td>
+		<td>ბოლნისი</td>
+		<td style='min-width: 100px;'>22 დეკემბერი</td>
+		<td style='min-width: 100px;'>31 დეკემბერი</td>
+	</tr>
+	<tr onmouseover="this.style.backgroundColor='#f2f2f2';" onmouseout="this.style.backgroundColor='';">
+		<td>114957</a></td>
+		<td style='width: 15%;'><a href='/114957'>სპეციალური საგანმანათლებლო საჭიროების მქონე პირის ასისტენტი</a></td>
+		<td style='width: 15%;'><a href="/114957/" class="ls"></a></td>
+		<td></td>
+		<td>სსიპ - ომარ ასლანიძის სახელობის ქობულეთის მუნიციპალიტეტის სოფელ ჯიხანჯურის საჯარო სკოლა</td>
+		<td>ქობულეთი</td>
+		<td style='min-width: 100px;'>22 დეკემბერი</td>
+		<td style='min-width: 100px;'>31 დეკემბერი</td>
+	</tr>
+	<tr onmouseover="this.style.backgroundColor='#f2f2f2';" onmouseout="this.style.backgroundColor='';">
+		<td>114956</a></td>
+		<td style='width: 15%;'><a href='/114956'>მასწავლებელი/მაძიებელი</a></td>
+		<td style='width: 15%;'><a href="/114956/" class="ls">მათემატიკა</a></td>
+		<td>IX, X</td>
+		<td>სსიპ - ხელვაჩაურის მუნიციპალიტეტის სოფელ მახოს საჯარო სკოლა</td>
+		<td>ხელვაჩაური</td>
+		<td style='min-width: 100px;'>22 დეკემბერი</td>
+		<td style='min-width: 100px;'>31 დეკემბერი</td>
+	</tr>
+	<tr onmouseover="this.style.backgroundColor='#f2f2f2';" onmouseout="this.style.backgroundColor='';">
+		<td>114955</a></td>
+		<td style='width: 15%;'><a href='/114955'>მასწავლებელი/მაძიებელი</a></td>
+		<td style='width: 15%;'><a href="/114955/" class="ls">მუსიკა</a></td>
+		<td>I, II, III, IV</td>
+		<td>სსიპ - ხელვაჩაურის მუნიციპალიტეტის სოფელ მახოს საჯარო სკოლა</td>
+		<td>ხელვაჩაური</td>
+		<td style='min-width: 100px;'>22 დეკემბერი</td>
+		<td style='min-width: 100px;'>31 დეკემბერი</td>
+	</tr>
+	<tr onmouseover="this.style.backgroundColor='#f2f2f2';" onmouseout="this.style.backgroundColor='';">
+		<td>114954</a></td>
+		<td style='width: 15%;'><a href='/114954'>მასწავლებელი/მაძიებელი</a></td>
+		<td style='width: 15%;'><a href="/114954/" class="ls">მათემატიკა</a></td>
+		<td>V, XII</td>
+		<td>სსიპ - სულხან-საბა ორბელიანის სახელობის  ქალაქ ბოლნისის №1 საჯარო სკოლა</td>
+		<td>ბოლნისი</td>
+		<td style='min-width: 100px;'>22 დეკემბერი</td>
+		<td style='min-width: 100px;'>31 დეკემბერი</td>
+	</tr>
+	<tr onmouseover="this.style.backgroundColor='#f2f2f2';" onmouseout="this.style.backgroundColor='';">
+		<td>114953</a></td>
+		<td style='width: 15%;'><a href='/114953'>მასწავლებელი/მაძიებელი</a></td>
+		<td style='width: 15%;'><a href="/114953/" class="ls">მუსიკა</a></td>
+		<td></td>
+		<td>სსიპ - ქედის მუნიციპალიტეტის სოფელ კვაშტის საჯარო სკოლა</td>
+		<td>ქედა</td>
+		<td style='min-width: 100px;'>22 დეკემბერი</td>
+		<td style='min-width: 100px;'>31 დეკემბერი</td>
+	</tr>
+	<tr onmouseover="this.style.backgroundColor='#f2f2f2';" onmouseout="this.style.backgroundColor='';">
+		<td>114952</a></td>
+		<td style='width: 15%;'><a href='/114952'>მასწავლებელი/მაძიებელი</a></td>
+		<td style='width: 15%;'><a href="/114952/" class="ls">მათემატიკა</a></td>
+		<td></td>
+		<td>შპს თანამედროვე განათლების აკადემია - სკოლა და ბაღი</td>
+		<td>ვაკე-საბურთალო</td>
+		<td style='min-width: 100px;'>22 დეკემბერი</td>
+		<td style='min-width: 100px;'>31 დეკემბერი</td>
+	</tr>
+	<tr onmouseover="this.style.backgroundColor='#f2f2f2';" onmouseout="this.style.backgroundColor='';">
+		<td>114904</a></td>
+		<td style='width: 15%;'><a href='/114904'>სპეციალური საგანმანათლებლო საჭიროების მქონე პირის ასისტენტი</a></td>
+		<td style='width: 15%;'><a href="/114904/" class="ls"></a></td>
+		<td></td>
+		<td>სსიპ - გალაკტიონ ტაბიძის სახელობის ქალაქ ხაშურის №6 საჯარო სკოლა</td>
+		<td>ხაშური</td>
+		<td style='min-width: 100px;'>22 დეკემბერი</td>
+		<td style='min-width: 100px;'>31 დეკემბერი</td>
+	</tr>
+	<tr onmouseover="this.style.backgroundColor='#f2f2f2';" onmouseout="this.style.backgroundColor='';">
+		<td>114951</a></td>
+		<td style='width: 15%;'><a href='/114951'>ფსიქოლოგი</a></td>
+		<td style='width: 15%;'><a href="/114951/" class="ls"></a></td>
+		<td></td>
+		<td>სსიპ - ქალაქ ქუთაისის №34 საჯარო სკოლა</td>
+		<td>ქუთაისი</td>
+		<td style='min-width: 100px;'>21 დეკემბერი</td>
+		<td style='min-width: 100px;'><span class="red">25 დეკემბერი</span></td>
+	</tr>
+	<tr onmouseover="this.style.backgroundColor='#f2f2f2';" onmouseout="this.style.backgroundColor='';">
+		<td>114950</a></td>
+		<td style='width: 15%;'><a href='/114950'>მასწავლებელი/მაძიებელი</a></td>
+		<td style='width: 15%;'><a href="/114950/" class="ls">სახვითი და გამოყენებითი ხელოვნება</a></td>
+		<td>VI, VIII, IX</td>
+		<td>სსიპ - მცხეთის მუნიციპალიტეტის სოფელ წეროვნის №2 საჯარო სკოლა</td>
+		<td>მცხეთა</td>
+		<td style='min-width: 100px;'>21 დეკემბერი</td>
+		<td style='min-width: 100px;'>31 დეკემბერი</td>
+	</tr>
+	<tr onmouseover="this.style.backgroundColor='#f2f2f2';" onmouseout="this.style.backgroundColor='';">
+		<td>114949</a></td>
+		<td style='width: 15%;'><a href='/114949'>მასწავლებელი/მაძიებელი</a></td>
+		<td style='width: 15%;'><a href="/114949/" class="ls">მათემატიკა</a></td>
+		<td>IX</td>
+		<td>სსიპ - მცხეთის მუნიციპალიტეტის სოფელ წეროვნის №2 საჯარო სკოლა</td>
+		<td>მცხეთა</td>
+		<td style='min-width: 100px;'>21 დეკემბერი</td>
+		<td style='min-width: 100px;'>31 დეკემბერი</td>
+	</tr>
+<table width=\"100%\" style="margin-top: 15px;">
+    <tr>
+        <td> <!-- <a href="/center/?page=schools&amp;p=1">პირველი</a> | --> <!-- | <a href="/center/?page=schools&amp;p=47">ბოლო</a> -->
+            <b>გვერდი 1</b> (სულ: 1050)&nbsp;&nbsp; | <a href="https://teacherjobs.ge/?p=2">შემდეგი</a>          </td>
+    </tr>
+</table>
+<script>
+    window.addEventListener("load", function () {
+        $(".custom-select").selectize();
+        //
+        //
+        //(function () {
+        //    var $district = $("[name='district']"),
+        //        $school = $("[name='school']"),
+        //        schools = //;
+        //
+        //    $district.on("change", function () {
+        //        var school = $school.val();
+        //
+        //        if (!school) {
+        //            // $school.
+        //        }
+        //    });
+        //
+        //})();
+        //
+        //$("[name='district']").on("change", function () {
+        //
+        //});
+    });
+</script>
+<table width="100%">
+    <tr>
+        <td height="24"></td>
+    </tr>
+    <tr>
+        <td height="10" bgcolor="#B3C9D9"></td>
+    </tr>
+    <tr>
+        <td height="3"></td>
+    </tr>
+</table>
+<div style="display: flex; align-items: center; justify-content: space-between; height: 80px;margin: 15px 0;">
+    <div style="display: flex; align-items: center;">
+        <p>&copy; მასწავლებელთა პროფესიული განვითარების ეროვნული ცენტრი, 2019</p>
+        <a href="http://mes.gov.ge/"><img src="/img/glogo.png" style="height: 70px; margin-right: 35px;margin-left: 15px;"></a>
+        <a href="http://tpdc.ge"><img src="/img/tpdc.png" style="height: 70px; margin-right: 35px;"></a>
+    </div>
+    <div>
+        <a href="http://emis.ge" style="text-align: center; display: flex; align-items: center;justify-content: center;">
+            შემუშავებულია <img style="display: inline-block; margin: 0 8px;" src="/img/emis-logo.png"> EMIS
+        </a>
+    </div>
+</div>
+<!--<script type="text/javascript">-->
+<!--    var gaJsHost = (("https:" == document.location.protocol) ? "https://ssl." : "http://www.");-->
+<!--    document.write(unescape("%3Cscript src='" + gaJsHost + "google-analytics.com/ga.js' type='text/javascript'%3E%3C/script%3E"));-->
+<!--</script>-->
+<!--<script type="text/javascript">-->
+<!--    var pageTracker = _gat._getTracker("UA-391287-5");-->
+<!--    pageTracker._initData();-->
+<!--    pageTracker._trackPageview();-->
+<!--</script>-->
+
+    <!-- Google tag (gtag.js) --> <script async src="https://www.googletagmanager.com/gtag/js?id=G-7K7Z703GMW"></script> <script> window.dataLayer = window.dataLayer || []; function gtag(){dataLayer.push(arguments);} gtag('js', new Date()); gtag('config', 'G-7K7Z703GMW'); </script>
+
+
+<script
+    src="https://code.jquery.com/jquery-3.4.1.min.js"
+    integrity="sha256-CSXorXvZcTkaix6Yvo6HppcZGetbYMGWSFlBw8HfCJo="
+    crossorigin="anonymous"></script>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/toastr.js/latest/toastr.min.js"></script>
+<script src="https://code.jquery.com/ui/1.12.1/jquery-ui.js"></script>
+<script src="https://ajax.googleapis.com/ajax/libs/jqueryui/1.11.4/i18n/jquery-ui-i18n.min.js"></script>
+<!-- jQuery Modal -->
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jquery-modal/0.9.1/jquery.modal.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Trumbowyg/2.18.0/trumbowyg.min.js"></script>
+<script src="/js/custom.js?v=8"></script>
+
+<script>
+    var options = $.extend(
+        {},                                  // empty object
+        $.datepicker.regional["ka"] // your custom options
+    );
+    $.datepicker.setDefaults(options);
+</script>
+<script>
+    </script>
+<script src="/js/selectize.min.js"></script>
+<script>
+  (function(s,t,a,n){s[t]||(s[t]=a,n=s[a]=function(){n.q.push(arguments)},
+  n.q=[],n.v=2,n.l=1*new Date)})(window,"InstanaEumObject","ineum");
+
+  ineum('reportingUrl', 'https://eum.emis.ge/eum/');
+  ineum('key', 'CYlE7JcjRaSBbRM9ZJ3CDA');
+  ineum('trackSessions');
+</script>
+<script defer crossorigin="anonymous" src="https://eum.emis.ge/eum/eum.min.js"></script>
+</body>
+</html>

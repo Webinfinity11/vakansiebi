@@ -33,11 +33,7 @@ export function invoiceServiceLabel(invoice: {
   if (custom) return custom;
   return `${placementLabels[invoice.placement_tier ?? 'premium']} განთავსება`;
 }
-export const invoiceContact = {
-  email: 'info@jobx.ge',
-  phone: '579 53 53 20',
-  telephone: '+995579535320',
-} as const;
+export { invoiceContact } from './site-contact';
 export const invoiceStatuses = {
   pending: 'გადახდის მოლოდინში',
   paid: 'გადახდილია',

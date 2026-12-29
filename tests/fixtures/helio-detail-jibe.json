@@ -1,0 +1,43 @@
+{
+ "department_id": null,
+ "end_date": "2027-01-24T06:30:41",
+ "show_location": false,
+ "vacancy_info": null,
+ "cities": [
+  {
+   "is_visible": true,
+   "country": "other",
+   "company_normalized_name": "ltd-jibe",
+   "city_name": "ბოლნისი",
+   "city_id": 13027
+  }
+ ],
+ "is_priority": false,
+ "use_english_title": false,
+ "currency": "gel",
+ "job_type": null,
+ "job_title_local": "ყასაბი",
+ "allow_career_page_publishing": true,
+ "job_title_en": "Butcher",
+ "unit_id": null,
+ "branches": [
+  {
+   "branch_id": 7590,
+   "branch_name": "ბოლნისი",
+   "is_visible": true,
+   "company_normalized_name": "ltd-jibe"
+  }
+ ],
+ "level_id": null,
+ "status": "active",
+ "public_url_token": "45znpljfmkzasw0l",
+ "show_branch": false,
+ "description": "<p><span style=\"color: rgb(114, 114, 114);\">კომპანია \"</span><strong>ჯიბე Cash &amp; Carry</strong><span style=\"color: rgb(114, 114, 114);\">\" აცხადებს ვაკანსიას&nbsp;</span><strong>ყასაბის&nbsp;</strong><span style=\"color: rgb(114, 114, 114);\">პოზიციაზე </span><strong>ბოლნისის ახალ ფილიალში.</strong></p><p><br></p><p><span style=\"color: rgb(114, 114, 114);\">\"ჯიბე Cash &amp; Carry\" არის პირველი და ერთადერთი საბითუმო სავაჭრო ქსელი საქართველოში, რომელიც ემსახურება იურიდიულ პირებს და საცალო მომხმარებლებს</span></p><p><br></p><p><span style=\"color: rgb(114, 114, 114);\">სამუშაო ადგილი: </span><strong>ქ.ბოლნისი, ს.ს. ორბელიანის #163</strong></p><p><span style=\"color: rgb(114, 114, 114);\">სამუშაო გრაფიკი: თვეში 15 სამუშაო დღე 09:00-19:00</span></p><p><span style=\"color: rgb(114, 114, 114);\">ანაზღაურება - დღიური&nbsp;</span><strong>100 ₾</strong></p><p><span style=\"color: rgb(114, 114, 114);\">ვაკანტური ადგილი - 1</span></p><p><br></p><p><span style=\"color: rgb(114, 114, 114);\">ყასაბის ფუნქცია-მოვალეობები:</span></p><p><br></p><p><span style=\"color: rgb(114, 114, 114);\">** პროდუქტის მიღებისას ხორცის ხარისხის შეფასება და შესაბამისი დოკუმენტაციის მოთხოვნა;</span></p><p><span style=\"color: rgb(114, 114, 114);\">** ხორცის დაჭრა ნახევრად ან მეოთხედებად;</span></p><p><span style=\"color: rgb(114, 114, 114);\">** სხვადასხვა სახეობის ხორცის დამუშავება და დახლზე განსათავსებლად მომზადება;</span></p><p><span style=\"color: rgb(114, 114, 114);\">** პროდუქციის იერსახის, ვარგისიანობის და შენახვის ვადის კონტროლი;</span></p><p><span style=\"color: rgb(114, 114, 114);\">** სანიტარულ-ჰიგიენური ნორმების დაცვის უზრუნველყოფა და შესაბამისი ჩეკ-ლისტების წარმოება.</span></p><p><span style=\"color: rgb(114, 114, 114);\">** ყველა სამუშაო პროცესში ჰიგიენისა და ხარისხის სტანდარტების დაცვის კონტროლი;</span></p><p><br></p><p><span style=\"color: rgb(114, 114, 114);\">საკვალიფიკაციო მოთხოვნები: აუცილებელია გამოცდილება</span></p><p><br></p><p><span style=\"color: rgb(114, 114, 114);\">დაინტერესების შემთხვევაში, დაგვიკავშირდით: ტელ: +995 557 30 61 69</span></p>",
+ "company_region": "ge",
+ "company_business_name_en": "Jibe Cash & Carry",
+ "company_name": "LTD Jibe",
+ "company_logo": "https://helio-ai-assets-prod.s3.amazonaws.com/ltd-jibe/logo/mlj3amkz-p3f1xx73.png",
+ "company_normalized_name": "ltd-jibe",
+ "default_currency": "gel",
+ "working_schedules": []
+}

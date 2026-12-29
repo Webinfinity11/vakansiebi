@@ -5,6 +5,7 @@ import {
   popularLandingLinks,
   relatedLandings,
   type Landing,
+  type LandingCount,
 } from '@/lib/seo-landing';
 import { Search } from 'lucide-react';
 import { Suspense } from 'react';
@@ -85,25 +86,45 @@ const priority = (path: string) => {
   return index < 0 ? measuredPriority.length : index;
 };
 
-function DirectoryGroups() {
-  const { ui } = useUi();
-  const links = landingLinks(useSearchDirectory());
-  const groups = [
-    { title: 'სფერო', key: 'category' },
-    { title: 'ქალაქი', key: 'city' },
-    { title: 'სამუშაო პირობები', key: 'conditions' },
-    { title: 'პროფესია', key: 'q' },
-  ].map((group) => ({
+const groupTitles = [
+  { title: 'სფერო', key: 'category' },
+  { title: 'ქალაქი', key: 'city' },
+  { title: 'სამუშაო პირობები', key: 'conditions' },
+  { title: 'პროფესია', key: 'q' },
+];
+function groupLinks(rows: readonly LandingCount[] | null) {
+  // Each address is read once, not once for every group it might belong to.
+  const links = landingLinks(rows).map((link) => ({
+    link,
+    params: new URLSearchParams(link.path.split('?')[1]),
+  }));
+  return groupTitles.map((group) => ({
     ...group,
     links: links
-      .filter(({ path }) => {
-        const params = new URLSearchParams(path.split('?')[1]);
-        return group.key === 'conditions'
+      .filter(({ params }) =>
+        group.key === 'conditions'
           ? !['category', 'city', 'q'].some((key) => params.has(key))
-          : params.has(group.key);
-      })
+          : params.has(group.key),
+      )
+      .map(({ link }) => link)
       .sort((a, b) => priority(a.path) - priority(b.path)),
   }));
+}
+/* The footer is drawn several times while a page starts (the waiting shell,
+   the real board, then its first update). The directory only changes with its
+   rows, so the sorted groups are worked out once per set of rows. */
+const groupsByRows = new WeakMap<object, ReturnType<typeof groupLinks>>();
+let groupsWithoutRows: ReturnType<typeof groupLinks> | undefined;
+function directoryGroups(rows: readonly LandingCount[] | null) {
+  if (!rows) return (groupsWithoutRows ||= groupLinks(null));
+  let groups = groupsByRows.get(rows);
+  if (!groups) groupsByRows.set(rows, (groups = groupLinks(rows)));
+  return groups;
+}
+
+function DirectoryGroups() {
+  const { ui } = useUi();
+  const groups = directoryGroups(useSearchDirectory());
   return groups
     .filter((group) => group.links.length > 0)
     .map(({ title, key, links: groupLinks }) => (

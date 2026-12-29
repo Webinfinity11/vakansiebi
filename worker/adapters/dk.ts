@@ -7,6 +7,11 @@ import type { ListedLink, ListingInfo, SourceModule } from './module';
 // `GET /api/public/vacancy/v2/search?page=N` pages the published vacancies and
 // `GET /api/public/vacancy/get_by_id/{id}` returns one. CV counters, user ids and
 // payment fields are never read.
+//
+// The board renews a vacancy by moving `created_at` to the renewal day (midnight) under the
+// same id: 78 of the 158 it listed on 2026-12-28 were older ids dated again in December. The
+// listing is ordered by that date, newest first, and a bulk renewal (42 in one day) pushes
+// that day's new vacancies past the first page.
 type Named = { text?: unknown; name?: unknown } | null | undefined;
 type Detail = {
   id?: unknown;
@@ -64,6 +69,16 @@ function posInt(v: unknown, max: number) {
 const amount = (v: unknown) => posInt(v, 100000000);
 const live = (d: Detail | null | undefined) =>
   !!d && d.status === 'published' && d.deleted_at == null;
+function listed(text: string) {
+  const items = json<Listing>(text)?.vacancy?.data;
+  const result = new Map<string, Detail>();
+  for (const item of Array.isArray(items) ? items : []) {
+    const id = posInt(item?.id, Number.MAX_SAFE_INTEGER);
+    if (id && live(item) && !result.has(String(id)))
+      result.set(String(id), item);
+  }
+  return result;
+}
 
 function json<T>(text: string): T | null {
   try {
@@ -127,23 +142,27 @@ export const dk: SourceModule = {
     };
   },
   listLinks(text): ListedLink[] {
-    const result = new Map<string, ListedLink>();
-    const items = json<Listing>(text)?.vacancy?.data;
-    for (const item of Array.isArray(items) ? items : []) {
-      const id = posInt(item?.id, Number.MAX_SAFE_INTEGER);
-      if (!id || !live(item) || result.has(String(id))) continue;
+    return [...listed(text)].map(([id, item]) => {
       const city = named(item.VacancyLocation);
-      result.set(String(id), {
-        externalId: String(id),
-        url: this.publicUrl(String(id)),
+      const datePosted = tbilisiDay(item.created_at);
+      return {
+        externalId: id,
+        url: this.publicUrl(id),
         hints: {
+          ...(datePosted ? { datePosted } : {}),
           ...(city ? { city } : {}),
           salaried: !!salary(item).salaryMin,
         },
-      });
-    }
-    return [...result.values()];
+      };
+    });
   },
+  // `get_by_id` answers 401 "Unauthenticated." for a vacancy that is no longer public and 404
+  // only for an id that never existed; a public one needs no sign-in. Until 2026-12-28 the 401
+  // read as "cannot tell" and stopped every run's removal check at the first withdrawn id.
+  goneStatuses: [401],
+  // A listing entry carries the same fields as `get_by_id`.
+  listedDocuments: (text) =>
+    new Map([...listed(text)].map(([id, item]) => [id, JSON.stringify(item)])),
   parseDetail(text, url): Vacancy {
     const d = json<Detail>(text);
     if (!d || String(d.id) !== this.externalId(new URL(url)))

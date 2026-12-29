@@ -65,6 +65,15 @@ export function importVacancyDateReason(
     vacancy.deadline >= today
   )
     return null;
+  // Helio publishes an end date and no posting date. An open vacancy on a known employer's
+  // board enters with that unexpired deadline; its posting date stays honestly unknown.
+  if (
+    !vacancy.datePosted &&
+    vacancy.source === 'helio-ai.com' &&
+    /^\d{4}-\d{2}-\d{2}$/.test(vacancy.deadline) &&
+    vacancy.deadline >= today
+  )
+    return null;
   return importDateReason(vacancy.datePosted, today);
 }
 

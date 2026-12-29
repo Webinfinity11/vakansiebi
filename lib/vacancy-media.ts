@@ -14,6 +14,8 @@ const logoHosts = new Set([
   'libertybank.ge',
   'www.infobatumi.ge',
   'psp.ge',
+  'jobify.ge',
+  'api.bemor.io',
 ]);
 
 export function isLocalLogoUrl(value: unknown): value is string {

@@ -3,6 +3,7 @@
 import { usePathname, useSearchParams } from 'next/navigation';
 import { useEffect, useRef } from 'react';
 import { analyticsPage, analyticsReferrer } from '@/lib/google-analytics';
+import { useVisitorReady } from './use-visitor-ready';
 
 type Metrika = {
   (...args: unknown[]): void;
@@ -20,6 +21,8 @@ export function YandexMetrika({ counterId }: { counterId: number }) {
   const searchParams = useSearchParams();
   const started = useRef(false);
   const previousPage = useRef('');
+  const loaded = useRef(false);
+  const ready = useVisitorReady();
 
   useEffect(() => {
     if (process.env.NODE_ENV !== 'production' || !Number.isInteger(counterId))
@@ -49,10 +52,6 @@ export function YandexMetrika({ counterId }: { counterId: number }) {
         referrer: analyticsReferrer(document.referrer),
         url: page,
       });
-      const tag = document.createElement('script');
-      tag.async = true;
-      tag.src = `https://mc.yandex.ru/metrika/tag.js?id=${counterId}`;
-      document.head.append(tag);
       started.current = true;
     } else if (previousPage.current !== page) {
       // Moving between vacancies never reloads the page, so each one is its own hit.
@@ -63,6 +62,18 @@ export function YandexMetrika({ counterId }: { counterId: number }) {
     }
     previousPage.current = page;
   }, [pathname, searchParams, counterId]);
+
+  /* The queue above records the visit at once; the tag that replays it waits
+     for the reader's first gesture or a quiet moment after loading, so it does
+     not compete with the page for a phone's main thread. */
+  useEffect(() => {
+    if (!ready || loaded.current || !started.current) return;
+    loaded.current = true;
+    const tag = document.createElement('script');
+    tag.async = true;
+    tag.src = `https://mc.yandex.ru/metrika/tag.js?id=${counterId}`;
+    document.head.append(tag);
+  }, [ready, pathname, searchParams, counterId]);
 
   return null;
 }

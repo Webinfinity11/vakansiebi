@@ -27,6 +27,8 @@ import { reconcileAndNotify } from './automation';
 import { archiveRemovedByHand, sweepRemovals } from './removal-sweep';
 import {
   candidateSources,
+  archiveSources,
+  ARCHIVE_CONFIRMATIONS,
   checkRemovals,
   countShadowAbsences,
   markRemovalCandidates,
@@ -57,6 +59,9 @@ import {
 } from './http';
 import { discoverItems, stageVacancy } from './importer';
 import { refreshEmployerBoard } from './employer-board';
+import { refreshRenewed } from './renewals';
+import { sweepDayArchives } from './day-archives';
+import { retireCarried } from './carried';
 import {
   acquireSourceLease,
   releaseSourceLease,
@@ -167,9 +172,29 @@ export async function runSource(
       [source],
     );
     const paginated = (discoverySources as readonly string[]).includes(source);
-    const listUrl = paginated
-      ? discoveryListingUrl(source as DiscoverySource)
-      : activeConfig.list;
+    // An employer-board source has no first page: this run's boards start at the stored
+    // cursor, which moves before each read so that a board that fails is not tried first again.
+    const employerBoards = Boolean(modules[source]?.employerBoards);
+    const boardCount = employerBoards
+      ? modules[source]!.listingInfo('').totalPages || 0
+      : 0;
+    const boardCursor = Number(config.discovery_cursor) || 0;
+    const boardUrl = (offset: number) =>
+      modules[source]!.listingUrl(1 + ((boardCursor + offset) % boardCount));
+    if (employerBoards && !boardCount) throw Error('No employer boards configured');
+    // Copies another board's record now covers leave before anything new is read.
+    if (employerBoards) removed += await retireCarried(source);
+    const passBoard = () =>
+      db().query(
+        'UPDATE sources SET discovery_cursor=discovery_cursor+1 WHERE id=$1',
+        [source],
+      );
+    const listUrl = employerBoards
+      ? boardUrl(0)
+      : paginated
+        ? discoveryListingUrl(source as DiscoverySource)
+        : activeConfig.list;
+    if (employerBoards) await passBoard();
     const html = await sourceFetch(source, listUrl);
     const links: ListedLink[] = listLinks(source, html, listUrl);
     const listingVacancies = modules[source]?.listingSnapshot
@@ -185,16 +210,22 @@ export async function runSource(
       : (modules[source]?.closedListingIds?.(html) || []).map((externalId) => ({
           externalId,
         }));
-    if (!firstObserved.length)
+    if (!firstObserved.length && !employerBoards)
       throw Error(
         'Listing returned no vacancy links; source structure may have changed',
       );
     const info = paginated
       ? readDiscoveryInfo(source as DiscoverySource, html)
       : null;
+    // A board that re-dates renewed vacancies is read to its last page: a renewal moves an
+    // id we already know to the top, so "two pages of nothing new" says nothing there.
+    const listedDocuments = modules[source]?.listedDocuments
+      ? new Map(modules[source].listedDocuments(html))
+      : null;
     const guard = new DiscoveryPageGuard();
     guard.accept(firstObserved);
     let knownPages = 0;
+    let pagesRead = 1;
     const rememberPage = async (
       url: string,
       pageLinks: ListedLink[],
@@ -259,7 +290,12 @@ export async function runSource(
     const extraPages =
       countQuality?.hold || pageBudget === 0
         ? []
-        : paginated
+        : employerBoards
+          ? Array.from(
+              { length: Math.min(pageBudget, boardCount - 1) },
+              (_, i) => boardUrl(i + 1),
+            )
+          : paginated
           ? planDiscoveryPages(source as DiscoverySource, info!, 0, pageBudget)
               .urls
           : [
@@ -283,12 +319,15 @@ export async function runSource(
       links,
       importWindowStart(),
     ).paidTier;
+    let boardFailures = 0;
     for (const extra of extraPages) {
       if (
-        (knownPages >= 2 && !paidTier) ||
-        Date.now() - startedAt >= budgetMs * 0.2
+        (knownPages >= 2 && !paidTier && !listedDocuments && !employerBoards) ||
+        // Listing pages are all the reading an employer-board source does before details.
+        Date.now() - startedAt >= budgetMs * (employerBoards ? 0.6 : 0.2)
       )
         break;
+      if (employerBoards) await passBoard();
       try {
         const pageHtml = await sourceFetch(source, extra);
         const pageLinks = listLinks(source, pageHtml, extra);
@@ -298,7 +337,7 @@ export async function runSource(
         const observed = pageLinks.length
           ? pageLinks
           : closedIds.map((externalId) => ({ externalId }));
-        const accepted = guard.accept(observed);
+        const accepted = employerBoards ? 'accepted' : guard.accept(observed);
         if (accepted !== 'accepted') {
           discoveryWarning =
             'Pagination returned ' + accepted + ' page; stopping discovery';
@@ -309,7 +348,12 @@ export async function runSource(
           break;
         }
         await rememberPage(extra, pageLinks, observed);
+        pagesRead++;
         links.push(...pageLinks);
+        for (const [id, document] of modules[source]?.listedDocuments?.(
+          pageHtml,
+        ) || [])
+          listedDocuments?.set(id, document);
         // A newest-first listing has passed the import window once every card it prints
         // is dated before it; deeper pages only hold older postings. Inside a paid tier
         // the next tier starts from today again, so known or old pages do not end it.
@@ -321,22 +365,39 @@ export async function runSource(
         );
         paidTier = position.paidTier;
         if (paidTier) knownPages = 0;
-        else if (position.past) break;
+        else if (position.past && !listedDocuments && !employerBoards) break;
+        boardFailures = 0;
       } catch (e) {
         discoveryWarning = 'Listing page: ' + (e as Error).message;
-        break;
+        // One employer's board being down says nothing about the next; three in a row do.
+        if (!employerBoards || ++boardFailures >= 3) break;
       }
     }
+
     discovered = new Set(links.map((a) => a.externalId)).size;
+    if (listedDocuments?.size)
+      changed += (await refreshRenewed(source, listedDocuments, links)).renewed;
     // Only recent unseen records; completed snapshots and the historical backlog
     // are never queued. Migration 033 retires the pre-switch backlog once.
     // A complete single-response listing nominates absent records; confirming them
     // spends part of the existing detail allowance. No extra listing requests.
     const listedIds = links.map((link) => link.externalId);
-    if (!discoveryWarning && candidateSources.includes(source)) {
+    // A paginated board's walk is a whole listing only when it reached the last page.
+    const wholeListing =
+      !paginated || (!!info?.totalPages && pagesRead >= info.totalPages);
+    if (!discoveryWarning && wholeListing && candidateSources.includes(source)) {
       await markRemovalCandidates(source, listedIds);
       removalCheck = await checkRemovals(
         source, removalAllowance(limit), startedAt + budgetMs,
+      );
+      recheckAttempts += removalCheck.attempted;
+      removed += removalCheck.removed;
+    }
+    // Day-archive boards: once a day the archives nominate, every run confirms.
+    if (!discoveryWarning && archiveSources.includes(source)) {
+      await sweepDayArchives(source, startedAt + budgetMs * 0.5);
+      removalCheck = await checkRemovals(
+        source, ARCHIVE_CONFIRMATIONS, startedAt + budgetMs,
       );
       recheckAttempts += removalCheck.attempted;
       removed += removalCheck.removed;
@@ -393,7 +454,7 @@ export async function runSource(
         if (outcome === 'suppressed') suppressed++;
         if (outcome === 'changed') changed++;
         if (outcome === 'unchanged') unchanged++;
-        if (outcome === 'linked') linked++;
+        if (outcome === 'linked' || outcome === 'duplicate') linked++;
         if (outcome === 'expired') expired++;
         if (outcome === 'outside_window' || outcome === 'undated')
           dateSkipped++;
@@ -465,6 +526,7 @@ export async function runSource(
     if (!discoveryWarning && !stoppedEarly) {
       removalRotation = await rotateRemovalChecks(source, startedAt + budgetMs);
       recheckAttempts += removalRotation.attempted;
+      removed += removalRotation.removed;
     }
     // Once a day the whole listing shows which imported vacancies the board removed early.
     removalSweep = await sweepRemovals(source);
