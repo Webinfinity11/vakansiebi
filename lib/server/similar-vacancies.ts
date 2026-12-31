@@ -1,3 +1,4 @@
+import { keepCacheReadAlive } from './cache-read';
 import { unstable_cache } from 'next/cache';
 import { publicRead, searchPlan } from './search-plan';
 import { publicJobs } from './jobs';
@@ -62,7 +63,7 @@ export async function cachedSimilarVacancies(
   let timer: ReturnType<typeof setTimeout> | undefined;
   try {
     const cached = unstable_cache(
-      () => similarVacancies(job),
+      () => keepCacheReadAlive(similarVacancies(job)),
       ['similar-vacancies-v2', job.id],
       { revalidate: 3600, tags: ['company-branding'] },
     );

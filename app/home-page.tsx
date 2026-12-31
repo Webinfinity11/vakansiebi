@@ -1,3 +1,4 @@
+import { keepCacheReadAlive } from '@/lib/server/cache-read';
 import { englishSearchPath } from '@/lib/locale-path';
 import {
   englishLandingIndexable,
@@ -54,7 +55,7 @@ import {
    searches stay uncached here. */
 const sharedLandingJobs = unstable_cache(
   async (query: string) => {
-    const result = await publicJobs(new URLSearchParams(query));
+    const result = await keepCacheReadAlive(publicJobs(new URLSearchParams(query)));
     // The board never reads source history; keep the stored entry small.
     return {
       ...result,

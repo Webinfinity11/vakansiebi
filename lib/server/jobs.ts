@@ -1,3 +1,4 @@
+import { keepCacheReadAlive } from "./cache-read";
 import { displayProjection } from "./vacancy-cache";
 import { submissionWaits } from "./submission-queue";
 import { saveJobQuestions } from "./job-questions";
@@ -80,7 +81,7 @@ function loadShared(
   return key === null
     ? loadPublicJobs(params, preview, options, revision)
     : sharedCache(["public-jobs-v1", key], [publicJobsTag], sharedListingSeconds, () =>
-        loadPublicJobs(params, preview, options, revision),
+        keepCacheReadAlive(loadPublicJobs(params, preview, options, revision)),
       );
 }
 type PublicJobsOptions = {
