@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
 import test from 'node:test';
 import { db } from '../lib/server/db';
-import { getVacancyPage } from '../lib/server/vacancy-page';
+import { getDisplayVacancy, getVacancyPage } from '../lib/server/vacancy-page';
 import { publicJobs } from '../lib/server/jobs';
 import { jobPosting } from '../lib/seo';
 
@@ -47,6 +47,8 @@ void test(
       );
       const before = await getVacancyPage(id);
       assert.equal(before?.companyOwned, false);
+      assert.deepEqual(await getDisplayVacancy(id), before);
+      assert.equal((await getDisplayVacancy(id, true))?.title, 'Draft title');
       await pool.query(
         'INSERT INTO company_job_ownership(job_id,company_key) VALUES($1,$2)',
         [id, key],
@@ -54,12 +56,15 @@ void test(
       const after = await getVacancyPage(id, false);
       assert.ok(after && before);
       assert.equal(after.companyOwned, true);
+      assert.equal((await getDisplayVacancy(id))?.companyOwned, true);
       assert.equal(after.title, vacancy.title);
       assert.equal((await getVacancyPage(id, true))?.title, 'Draft title');
       assert.deepEqual(jobPosting(after), jobPosting(before));
       const saved = await publicJobs(new URLSearchParams({ ids: id }));
       assert.equal(saved.jobs[0]?.id, id);
       assert.equal(Object.hasOwn(saved.jobs[0], 'companyOwned'), false);
+      await pool.query("UPDATE jobs SET status='pending' WHERE id=$1", [id]);
+      assert.equal(await getDisplayVacancy(id), null);
     } finally {
       await pool.query('DELETE FROM company_job_ownership WHERE job_id=$1', [
         id,

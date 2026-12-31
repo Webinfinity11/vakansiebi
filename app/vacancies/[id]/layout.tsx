@@ -1,7 +1,7 @@
 import type { ReactNode } from 'react';
 import { notFound, permanentRedirect } from 'next/navigation';
 import { isAdmin } from '@/lib/server/auth';
-import { getVacancyPage } from '@/lib/server/vacancy-page';
+import { getDisplayVacancy } from '@/lib/server/vacancy-page';
 import { vacancyIdFrom, vacancySegment } from '@/lib/vacancy-navigation';
 
 /* Whether this vacancy exists has to be settled here, above the skeleton. The
@@ -36,7 +36,7 @@ export default async function VacancyLayout({
     notFound();
   }
   const id = vacancyIdFrom(asked);
-  const job = id ? await getVacancyPage(id) : null;
+  const job = id ? await getDisplayVacancy(id) : null;
   const admin = await isAdmin();
   if (!job && !admin) notFound();
   /* A layout is not given the query string, so redirecting would drop it; the

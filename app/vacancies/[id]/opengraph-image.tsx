@@ -1,7 +1,7 @@
 import { readFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { ImageResponse } from 'next/og';
-import { getVacancyPage } from '@/lib/server/vacancy-page';
+import { getDisplayVacancy } from '@/lib/server/vacancy-page';
 import { vacancyIdFrom } from '@/lib/vacancy-navigation';
 import { compactSalary } from '@/lib/vacancy-presentation';
 
@@ -51,7 +51,7 @@ export default async function Image({
     decoded = '';
   }
   const id = decoded ? vacancyIdFrom(decoded) : null;
-  const job = id ? await getVacancyPage(id, false).catch(() => null) : null;
+  const job = id ? await getDisplayVacancy(id, false).catch(() => null) : null;
   const { georgianMedium, georgianBold, latinMedium, latinBold, logoSrc } =
     await cardAssets();
   // These ASCII equivalents preserve the salary qualifiers without requesting

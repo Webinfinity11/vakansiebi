@@ -1,3 +1,4 @@
+import { displayProjection } from "./vacancy-cache";
 import { submissionWaits } from "./submission-queue";
 import { saveJobQuestions } from "./job-questions";
 import type { JobQuestion } from "../job-questions";
@@ -86,7 +87,8 @@ type PublicJobsOptions = {
   jobIds?: readonly string[];
   /** Internal detail/recommendation reads do not need the saved-list status query. */
   skipSavedAvailability?: boolean;
-  /** Only for full, uncached vacancy detail reads. */
+  /** Only the public display of one vacancy may reuse its search projection. */
+  cacheDetail?: boolean;
   includeOwnership?: boolean;
 };
 export async function publicJobs(
@@ -213,18 +215,25 @@ async function loadPublicJobs(
         SELECT m.id,m.p_title FROM members m WHERE m.group_key=j.group_key
         ORDER BY m.posted_at DESC NULLS LAST,m.id LIMIT 1
       ) canonical ON true`;
+  const displayId = options.cacheDetail && !preview && !summary && !countsOnly &&
+    !options.jobIds && params.size === 1 && params.get("ids");
+  const cacheable = displayId && z.uuid().safeParse(displayId).success;
+  const revisionField = cacheable ? "record.xmin::text AS row_revision," : "";
   const statement = countsOnly
     ? metrics
     : metrics.slice(0, cut) +
-      `, ranked AS (SELECT j.id, row_number() OVER (ORDER BY ${priority}${ordering},j.id) AS ord FROM ${listingRows}), page AS (SELECT r.ord,j.id,j.promotion_rank,j.placement_expires_at,${boosted ? "j.promotion_rank>0" : "false"} AS priority_placement,(j.needs_review AND EXISTS(SELECT 1 FROM audit_log changed WHERE changed.job_id=j.id AND changed.action='source.changed' AND changed.created_at>j.published_at)) AS source_changed,${projection} AS published,j.created_at,${sources} AS sources${canonicalFields} FROM ranked r JOIN searchable j ON j.id=r.id JOIN jobs record ON record.id=r.id ${canonicalJoin} WHERE r.ord > $${args.length + 2} AND r.ord <= $${args.length + 2} + $${args.length + 1})` +
+      `, ranked AS (SELECT j.id, row_number() OVER (ORDER BY ${priority}${ordering},j.id) AS ord FROM ${listingRows}), page AS (SELECT r.ord,j.id,${revisionField}j.promotion_rank,j.placement_expires_at,${boosted ? "j.promotion_rank>0" : "false"} AS priority_placement,(j.needs_review AND EXISTS(SELECT 1 FROM audit_log changed WHERE changed.job_id=j.id AND changed.action='source.changed' AND changed.created_at>j.published_at)) AS source_changed,${projection} AS published,j.created_at,${sources} AS sources${canonicalFields} FROM ranked r JOIN searchable j ON j.id=r.id JOIN jobs record ON record.id=r.id ${canonicalJoin} WHERE r.ord > $${args.length + 2} AND r.ord <= $${args.length + 2} + $${args.length + 1})` +
       metrics.slice(cut) +
       `, (SELECT COALESCE(jsonb_agg(to_jsonb(pg) - 'ord' ORDER BY pg.ord),'[]'::jsonb) FROM page pg) AS page_rows`;
-  const measured = (
+  const measure = async () => (
     await publicRead(
       statement,
       countsOnly ? args : [...args, limit, (page - 1) * limit],
     )
   ).rows[0];
+  const measured = cacheable
+    ? await displayProjection(displayId, measure)
+    : await measure();
   const count = measured.total;
   const search: SearchMeta = {
     categories: measured.categories,

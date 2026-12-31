@@ -12,7 +12,7 @@ import { siteName } from "@/lib/site-brand";
 import { vacancyTitle } from "@/lib/vacancy-title";
 import { notFound } from "next/navigation";
 import { isAdmin } from "@/lib/server/auth";
-import { getVacancyPage } from "@/lib/server/vacancy-page";
+import { getDisplayVacancy } from "@/lib/server/vacancy-page";
 import { employerPages } from "@/lib/server/employers";
 import {
   safeReturnPath,
@@ -59,7 +59,7 @@ async function load({ params, searchParams }: Props) {
   }
   const id = vacancyIdFrom(decoded);
   if (!id) notFound();
-  const job = await getVacancyPage(id, preview);
+  const job = await getDisplayVacancy(id, preview);
   if (!job) notFound();
   // Resolve the cached directory so the employer link is present on a first visit.
   const employers = preview ? null : await employerPages().catch(() => null);
